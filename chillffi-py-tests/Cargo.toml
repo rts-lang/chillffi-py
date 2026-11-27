@@ -39,6 +39,12 @@ cc = "1.2"
 # Locates cl.exe/link.exe on Windows (the suite compiles the C helper libraries
 # for the python tests); unused elsewhere.
 
+[dev-dependencies]
+
+serde_json = "1"
+# Parses `--message-format=json` output of the nested `cargo build --lib` to
+# locate the built cdylib artifact (the same channel maturin/neon use).
+
 # ======================================================================================================================
 
 [lints]

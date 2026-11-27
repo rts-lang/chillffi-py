@@ -43,6 +43,7 @@
 //     `target-dir` воркспейса: так переиспользуются уже собранные зависимости.
 // =================================================================================================
 
+use serde_json::Value;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -271,40 +272,64 @@ fn buildModule() -> Result<PathBuf, String>
 /// Достаёт путь к `cdylib` из JSON-вывода cargo (`--message-format=json`).
 ///
 /// Cargo печатает по одному JSON-объекту на артефакт; нам нужен тот, где
-/// `package` — `chillffi-py`, а `crate-type` — `cdylib`. Разбираем без serde: ищем
-/// строковые литералы, оканчивающиеся на `.so`/`.dll`/`.dylib`.
+/// пакет — `chillffi-py`, а `crate_types` содержит `cdylib`. Разбираем JSON как JSON
+/// (`serde_json`), а не строковым поиском: без пробелов/разделителей он ломался
+/// на Windows и на новом cargo (`crate_types` с пробелами, `manifest_path` с `\`).
 ///
-/// Ориентируемся на manifest_path пакета: у path-зависимости package_id выглядит
-/// как `path+file:///...#<version>` — без имени пакета.
+/// Пакет опознаём по `manifest_path` (тот же признак, что и раньше, но честным
+/// сравнением путей — разделители и пробелы больше не важны). Имя артефакта —
+/// из `filenames` с расширением `.so`/`.dll`/`.dylib` (`.lib`/`.d` пропускаем).
 fn artifactFromCargoJson(json: &str) -> Option<PathBuf>
 {
-  let manifest: String = format!("/{MainPackage}/Cargo.toml");
+  let manifest: PathBuf = workspaceDir().join(MainPackage).join("Cargo.toml");
 
   for line in json.lines()
   {
-    if !line.contains("\"reason\":\"compiler-artifact\"") { continue; }
-    if !line.contains("\"crate_types\":[\"cdylib\"]") { continue; }
-    if !line.contains(&manifest) { continue; }
+    let Ok(message) = serde_json::from_str::<Value>(line) else { continue; };
 
-    let mut rest: &str = line;
+    if message.get("reason").and_then(Value::as_str) != Some("compiler-artifact") { continue; }
+    if !isCdylib(&message) { continue; }
 
-    while let Some(start) = rest.find('"')
+    let Some(manifestPath) = message.get("manifest_path").and_then(Value::as_str) else { continue; };
+    if !samePath(Path::new(manifestPath), &manifest) { continue; }
+
+    let Some(filenames) = message.get("filenames").and_then(Value::as_array) else { continue; };
+
+    for filename in filenames
     {
-      let after: &str = &rest[start + 1..];
-      let Some(end) = after.find('"') else { break; };
-      let value: &str = &after[..end];
-      rest = &after[end + 1..];
+      let Some(filename) = filename.as_str() else { continue; };
+      let extension: Option<&str> = Path::new(filename).extension().and_then(|extension| extension.to_str());
 
-      if value.ends_with(".so") ||
-         value.ends_with(".dll") ||
-         value.ends_with(".dylib")
+      if matches!(extension, Some("so") | Some("dll") | Some("dylib"))
       {
-        return Some(PathBuf::from(value));
+        return Some(PathBuf::from(filename));
       }
     }
   }
 
   None
+}
+
+/// Есть ли в сообщении `crate_types` тип `cdylib` (в самом сообщении или в `target`).
+fn isCdylib(message: &Value) -> bool
+{
+  let types: Option<&Value> =
+    message.get("crate_types").or_else(|| message.get("target").and_then(|target| target.get("crate_types")));
+
+  types
+    .and_then(Value::as_array)
+    .is_some_and(|types| types.iter().any(|kind| kind.as_str() == Some("cdylib")))
+}
+
+/// Один и тот же путь? Сравниваем после canonicalize, если он возможен:
+/// разделители (`/` и `\`) Path учитывает сам, регистр буквы диска на Windows — нет.
+fn samePath(left: &Path, right: &Path) -> bool
+{
+  match (left.canonicalize(), right.canonicalize())
+  {
+    (Ok(left), Ok(right)) => left == right,
+    _ => left == right,
+  }
 }
 
 /// Имя файла модуля в `site-packages`: `chillffi.so` / `chillffi.pyd`.
