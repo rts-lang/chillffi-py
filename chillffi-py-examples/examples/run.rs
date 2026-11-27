@@ -548,22 +548,27 @@ fn isFresh(source: &Path, output: &Path) -> bool
 
 /// Запускает питон-скрипт примера интерпретатором из `venv`.
 ///
-/// Вывод — на лету (`stdio` наследуется), код возврата скрипта становится кодом
-/// возврата самого раннера.
+/// Вывод во время работы, на случай зависания.
 fn runScript(script: &Path) -> Result<(), String>
 {
   let python: PathBuf = venvPython(&venvDir());
 
-  let status: std::io::Result<ExitStatus> =
-    Command::new(&python).arg(script).current_dir(workspaceDir()).status();
+  let status: std::io::Result<ExitStatus> = Command::new(&python)
+    .arg("-u")
+    .arg(script)
+    .current_dir(workspaceDir())
+    .status();
 
-  let Ok(status) = status else {
-    return Err(format!("не удалось запустить {} ({})", script.display(), python.display()));
-  };
-
-  if !status.success() { return Err(format!("exit status: {status}")); }
-
-  Ok(())
+  match status
+  {
+    Ok(status) if status.success() => Ok(()),
+    Ok(status) => Err(format!("{}: {status}", script.display())),
+    Err(error) => Err(format!(
+      "не удалось запустить {} ({}): {error}",
+      script.display(),
+      python.display()
+    )),
+  }
 }
 
 // =================================================================================================

@@ -522,30 +522,27 @@ fn isFresh(source: &Path, output: &Path) -> bool
 
 /// Запускает питон-скрипт теста интерпретатором из `venv`.
 ///
-/// Вывод собирается и печатается только при падении (как в libtest);
-/// ненулевой код возврата скрипта — ошибка теста.
+/// Вывод во время работы, на случай зависания.
 fn runScript(script: &Path) -> Result<(), String>
 {
   let python: PathBuf = venvPython(&venvDir());
 
-  let output: std::io::Result<std::process::Output> =
-    Command::new(&python).arg(script).current_dir(workspaceDir()).output();
+  let status: std::io::Result<ExitStatus> = Command::new(&python)
+    .arg("-u")
+    .arg(script)
+    .current_dir(workspaceDir())
+    .status();
 
-  let Ok(output) = output else {
-    return Err(format!("не удалось запустить {} ({})", script.display(), python.display()));
-  };
-
-  if !output.status.success()
+  match status
   {
-    return Err(format!(
-      "{}\n--- stdout ---\n{}\n--- stderr ---\n{}",
-      output.status,
-      String::from_utf8_lossy(&output.stdout).trim_end(),
-      String::from_utf8_lossy(&output.stderr).trim_end()
-    ));
+    Ok(status) if status.success() => Ok(()),
+    Ok(status) => Err(format!("{}: {status}", script.display())),
+    Err(error) => Err(format!(
+      "не удалось запустить {} ({}): {error}",
+      script.display(),
+      python.display()
+    )),
   }
-
-  Ok(())
 }
 
 // =================================================================================================
