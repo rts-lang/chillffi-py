@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "chillffi"
 version = "0.1.0"
 description = "A simple isolated dynamic FFI framework for Python"
-requires-python = ">=3.10"
+requires-python = ">=3.10" # todo Я бы обьяснил тут, что это из-за `type | type` они есть в 3.10 только + поддержка.
 
 [tool.maturin]
 module-name = "chillffi"
