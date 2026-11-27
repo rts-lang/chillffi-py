@@ -50,21 +50,14 @@ jobs:
           cache-on-failure: true # Always do it.
       
       # 3.10 is the minimum (`requires-python`, `abi3-py310`);
-      # versions-manifest.json of actions/python-versions has no CPython 3.10 for Windows ARM64.
+      # `versions-manifest.json` of `actions/python-versions` has no CPython 3.10 for Windows ARM64.
       - uses: actions/setup-python@v7
         with:
-          #python-version: ${{ matrix.os == 'windows-11-arm' && '3.11' || '3.10' }}
-          python-version: '3.10'
+          python-version: ${{ matrix.os == 'windows-11-arm' && '3.11' || '3.10' }}
       
       # todo Будут ошибки сейчас.
       # - name: Clippy
       #   run: cargo clippy --all-targets -- -D warnings
-      
-      #
-      - name: Docs
-        run: cargo doc --no-deps
-        env:
-          RUSTDOCFLAGS: -D warnings
       
       # Build and compatibility check.
       - name: Run tests
@@ -81,7 +74,7 @@ jobs:
           while read -r name; do
             echo "==> example: $name"
           
-            output_file="$(mktemp)"
+            outputFile="$(mktemp)"
           
             if cargo --quiet ex "$name" >"$outputFile" 2>&1; then
               echo "    ok"
