@@ -29,9 +29,15 @@ code pointer, тело исполняется в клоне — там же, г�
 """
 # ======================================================================================================================
 
+import os
 import struct
+import sys
 
-import chillffi
+TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDir, "platform"))
+
+import chillffi  # noqa: E402
+from platformData import LibcPath  # noqa: E402
 
 Data: bytes = struct.pack("5i", 3, 1, 4, 1, 5)
 
@@ -40,7 +46,7 @@ Data: bytes = struct.pack("5i", 3, 1, 4, 1, 5)
 
 def noCaptures() -> None:
   with chillffi.Scope() as scope:
-    libc: chillffi.Library = scope.load("libc.so.6")
+    libc: chillffi.Library = scope.load(LibcPath)
     buf: chillffi.Memory = scope.alloc(20)         # AllocatedMemory: данные в клоне
 
     buf.write(Data)
@@ -76,7 +82,7 @@ def flip() -> None:
 def multipleCapturedVariables() -> None:
   global Descending
   with chillffi.Scope() as scope:
-    libc: chillffi.Library = scope.load("libc.so.6")
+    libc: chillffi.Library = scope.load(LibcPath)
     buf: chillffi.Memory = scope.alloc(20)
 
     buf.write(Data)
@@ -114,7 +120,7 @@ def multipleCapturedVariables() -> None:
   assert frozen == (5, 4, 3, 1, 1), frozen
   assert refreshed == (1, 1, 3, 4, 5), refreshed
   print(f"ok: multi-capture comparator (bias={Bias}, descending={registeredAt}) ->", sortedData)
-  print("ok: same handle after host flip ->", frozen, "(снимок Copy)")
+  print("ok: same handle after host flip ->", frozen, "(Copy snapshot)")
   print("ok: re-registered after flip ->", refreshed)
 
 # ======================================================================================================================
@@ -124,7 +130,7 @@ def multipleCapturedVariables() -> None:
 
 def errors() -> None:
   with chillffi.Scope() as scope:
-    libc: chillffi.Library = scope.load("libc.so.6")
+    libc: chillffi.Library = scope.load(LibcPath)
     buf: chillffi.Memory = scope.alloc(20)
 
     def boom(a: int, b: int) -> int:
@@ -134,7 +140,7 @@ def errors() -> None:
     buf.write(Data)
     try:
       libc.qsort.arg(buf).arg(5).arg(4).arg(bad).result()
-      raise SystemExit("исключение колбэка НЕ всплыло — плохо")
+      raise SystemExit("callback exception did NOT propagate - bad")
     except RuntimeError as e:
       print("ok: exception containment ->", str(e)[:60], "...")
 
@@ -150,7 +156,7 @@ def errors() -> None:
     after: tuple[int, ...] = struct.unpack("5i", buf.read())
 
   assert after == (1, 1, 3, 4, 5)
-  print("ok: клон жив после паники колбэка ->", after)
+  print("ok: clone alive after callback panic ->", after)
 
 # ======================================================================================================================
 

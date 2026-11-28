@@ -30,7 +30,7 @@ def string() -> None:
     result: int = libc.strnlen.arg("hello world").result("usize")
 
   assert result == 11, f"strnlen != 11 ({result})"
-  print('ok: strnlen("hello world") =', result, " (ptr + len: один аргумент = 2 C-аргумента, как &str в Rust)")
+  print('ok: strnlen("hello world") =', result, " (ptr + len: one argument = 2 C arguments, like &str in Rust)")
 
 # ======================================================================================================================
 # `CString`/`&CStr` → один `\0`-терминированный указатель.
@@ -45,7 +45,7 @@ def cString() -> None:
     result: int = libc.strlen.arg(chillffi.CString("chillffi")).result("usize")
 
   assert result == 8, f"strlen != 8 ({result})"
-  print('ok: strlen(chillffi.CString("chillffi")) =', result, " (1 C-аргумент: указатель, как c\"...\" в Rust)")
+  print('ok: strlen(chillffi.CString("chillffi")) =', result, " (1 C argument: pointer, like c\"...\" in Rust)")
 
 # ======================================================================================================================
 # `Vec<u8>`/`&[u8]` → сырой указатель.
@@ -59,7 +59,7 @@ def rawString() -> None:
     result: int = libc.atoi.arg(b"12345\0").result("i32")
 
   assert result == 12345, f"atoi != 12345 ({result})"
-  print('ok: atoi(b"12345\\0") =', result, " (1 C-аргумент: указатель, без авто-длины/NUL)")
+  print('ok: atoi(b"12345\\0") =', result, " (1 C argument: pointer, no auto-length/NUL)")
 
 # ======================================================================================================================
 

@@ -18,6 +18,7 @@ Rust-версия лежит в `examples/platform/mod.rs` (общий ката�
 """
 # ======================================================================================================================
 
+import platform
 import sys
 
 # ======================================================================================================================
@@ -56,6 +57,7 @@ class Linux:
   WriteSymbolName = "write"
   PipeSymbolName = "pipe"
   StrdupSymbolName = "strdup"
+  GetPidSymbolName = "getpid"
 
   TimeLibPath = LibcPath
   TimeSymbolName = "clock_gettime"
@@ -85,7 +87,7 @@ class Macos:
   EtcHostnameString = "/etc/hosts"
   EtcHostnameCString = "/etc/hosts"
   # На Intel у stat — 64-битный вариант, на arm64 — обычный.
-  StatSymbolName = "stat$INODE64" if sys.maxsize <= 2**32 else "stat"
+  StatSymbolName = "stat$INODE64" if platform.machine() == "x86_64" else "stat"
 
   OpenSymbolName = "open"
   CloseSymbolName = "close"
@@ -93,6 +95,7 @@ class Macos:
   WriteSymbolName = "write"
   PipeSymbolName = "pipe"
   StrdupSymbolName = "strdup"
+  GetPidSymbolName = "getpid"
 
   TimeLibPath = LibcPath
   TimeSymbolName = "clock_gettime"
@@ -131,6 +134,7 @@ class Windows:
   WriteSymbolName = "_write"
   PipeSymbolName = "_pipe"
   StrdupSymbolName = "_strdup"
+  GetPidSymbolName = "_getpid"
 
   # В UCRT нет clock_gettime — GetSystemTimeAsFileTime пишет FILETIME
   # (u64 тиков по 100нс от 1601-01-01) вместо timespec из двух полей.
@@ -159,6 +163,8 @@ else:
   raise RuntimeError(f"chillffi-py tests: unsupported platform '{sys.platform}'")
 
 # Константы наружу — как `use crate::platform::...` в Rust-примерах.
+IsWindows = Current.IsWindows
+
 LibcPath = Current.LibcPath
 LibmPath = Current.LibmPath
 
@@ -174,6 +180,7 @@ ReadSymbolName = Current.ReadSymbolName
 WriteSymbolName = Current.WriteSymbolName
 PipeSymbolName = Current.PipeSymbolName
 StrdupSymbolName = Current.StrdupSymbolName
+GetPidSymbolName = Current.GetPidSymbolName
 
 TimeLibPath = Current.TimeLibPath
 TimeSymbolName = Current.TimeSymbolName

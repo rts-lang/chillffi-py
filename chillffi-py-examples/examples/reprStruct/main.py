@@ -122,8 +122,8 @@ def readStructBufferTooSmall() -> None:
     except RuntimeError as e:
       refused = str(e)
 
-  assert refused and "readStruct: buffer is" in refused, f"малый буфер не отклонён: {refused}"
-  print("ok: readStruct в маленький буфер ->", refused[:80])
+  assert refused and "readStruct: buffer is" in refused, f"small buffer not rejected: {refused}"
+  print("ok: readStruct into a small buffer ->", refused[:80])
 
 # ======================================================================================================================
 

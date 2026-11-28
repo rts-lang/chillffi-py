@@ -87,7 +87,7 @@ def structAsCallParameter() -> None:
     dataMem: chillffi.Memory = scope.allocStruct(dataShape)
     scope.writeDynamicStruct(dataMem.address(), dataShape,
                              [chillffi.I32(len(values)), chillffi.Pointer(valuesMem)])
-    assert dataMem.length() == 16, f"allocStruct вернул {dataMem.length()} байт (ожидали 16)"
+    assert dataMem.length() == 16, f"allocStruct returned {dataMem.length()} bytes (expected 16)"
 
     lib.process.arg(dataMem).result()
 
@@ -151,7 +151,7 @@ def nestedStructShapeIsSized() -> None:
     mem: chillffi.Memory = scope.allocStruct(shape)
     size: int = mem.length()
 
-  assert size > 0, f"allocStruct вернул размер {size}"
+  assert size > 0, f"allocStruct returned size {size}"
   print(f"ok: nested Type.Structure shape sized to {size} bytes (extraction not yet public)")
 
 # ======================================================================================================================

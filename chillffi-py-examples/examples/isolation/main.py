@@ -29,7 +29,7 @@ def segfaultIsContained() -> None:
     lib: chillffi.Library = scope.load(platformExt("libcrash"))
     try:
       lib.triggerSegfault.result()
-      raise SystemExit("упавший клон НЕ сообщил об ошибке — плохо")
+      raise SystemExit("crashed clone did NOT report an error - bad")
     except RuntimeError as e:
       assert "ZygoteCommunicationFailed" in str(e), f"unexpected error: {e}"
       print("ok: segfault contained —", str(e)[:100])
@@ -43,7 +43,7 @@ def abortIsContained() -> None:
     lib: chillffi.Library = scope.load(platformExt("libcrash"))
     try:
       lib.triggerAbort.result()
-      raise SystemExit("упавший клон НЕ сообщил об ошибке — плохо")
+      raise SystemExit("crashed clone did NOT report an error - bad")
     except RuntimeError as e:
       assert "ZygoteCommunicationFailed" in str(e), f"unexpected error: {e}"
       print("ok: abort() contained —", str(e)[:100])

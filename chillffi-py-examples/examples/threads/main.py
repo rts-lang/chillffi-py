@@ -19,7 +19,7 @@ TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
 import chillffi  # noqa: E402
-from platformData import LibcPath, LibmPath  # noqa: E402
+from platformData import GetPidSymbolName, LibcPath, LibmPath  # noqa: E402
 
 # ======================================================================================================================
 # `Scope` создан на main; `getpid` с worker-потока — тот же pid клона.
@@ -27,10 +27,10 @@ from platformData import LibcPath, LibmPath  # noqa: E402
 def sameCloneFromOtherThread() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    mainPid: int = libc.getpid.result("i32")
+    mainPid: int = getattr(libc, GetPidSymbolName).result("i32")
 
     def other() -> int:
-      return libc.getpid.result("i32")
+      return getattr(libc, GetPidSymbolName).result("i32")
 
     with ThreadPoolExecutor(max_workers=1) as pool:
       otherPid: int = pool.submit(other).result()
@@ -55,7 +55,7 @@ def concurrentCallsOneScope() -> None:
     for result in results:
       assert abs(result - 2.0) < 1e-12, f"sqrt(4.0) != 2.0 ({result})"
 
-    clonePid: int = scope.load(LibcPath).getpid.result("i32")
+    clonePid: int = getattr(scope.load(LibcPath), GetPidSymbolName).result("i32")
   print("ok: 8 calls / 4 threads, one clone pid =", clonePid)
 
 # `asyncio.to_thread` уводит вызов в пул; клон тот же.
@@ -70,7 +70,7 @@ def asyncioToThread() -> None:
 
       result: int = await asyncio.to_thread(call)
       assert result == 5, f"abs(-5) != 5 ({result})"
-      clonePid: int = await asyncio.to_thread(lambda: libc.getpid.result("i32"))
+      clonePid: int = await asyncio.to_thread(lambda: getattr(libc, GetPidSymbolName).result("i32"))
       assert clonePid > 0
       print("ok: asyncio.to_thread, clone pid =", clonePid)
 
@@ -88,7 +88,7 @@ def twoScopesParallel() -> None:
       libc: chillffi.Library = scope.load(LibcPath)
       barrier.wait()
       root: float = libm.sqrt.arg(value).result("f64")
-      pid: int = libc.getpid.result("i32")
+      pid: int = getattr(libc, GetPidSymbolName).result("i32")
       return root, pid
 
   with ThreadPoolExecutor(max_workers=2) as pool:

@@ -40,7 +40,12 @@ HandlerAddress: int = 0
 # Rust: `println!` внутри замыкания — печать из клона доходит до хоста (stderr).
 def signalHandlerBody(signum: int) -> None:
   import sys
-  sys.stderr.write("[handler] called directly via scope.pointer(...), signum = %d\n" % signum)
+  # На Windows stderr клона может быть недоступен: исключение из `write` стало бы
+  # паникой колбэка (`a registered callback panicked`). Печать — только пример.
+  try:
+    sys.stderr.write("[handler] called directly via scope.pointer(...), signum = %d\n" % signum)
+  except OSError:
+    pass
 
 # Rust: `callback!(scope, |signum: i32|)` -> `libc.signal.arg(SignalNumber).arg(handler)`,
 # затем `libc.signal.arg(SignalNumber).arg(Pointer(0)).result(Pointer)` возвращает адрес

@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.join(TestDir, "platform"))
 import chillffi  # noqa: E402
 from platformData import (  # noqa: E402
   CloseSymbolName,
+  IsWindows,
   LibcPath,
   PipeSymbolName,
   ReadSymbolName,
@@ -54,7 +55,7 @@ def rustOwnedInput() -> None:
     length: int = libc.strlen.arg(chillffi.CString("hello from rust")).result("usize")
 
   assert length == 15, f"strlen != 15 ({length})"
-  print("ok: rust-owned input   — IPC-копия живёт только на время вызова, len =", length)
+  print("ok: rust-owned input   - IPC copy lives only for the call, len =", length)
 
 # ======================================================================================================================
 # 2. Аллокация chillffi (`scope.alloc`).
@@ -71,7 +72,12 @@ def chillffiAllocation() -> None:
     # Имена символов платформозависимы (Windows: `_pipe`) — берём из platformData.
     pipe = getattr(libc, PipeSymbolName)
     fdsMem: chillffi.Memory = scope.alloc(8)
-    result: int = pipe.arg(fdsMem).result("i32")
+    # Rust: `#[cfg(windows)]` — `_pipe(int *pfds, unsigned psize, int textmode)`:
+    # размер буфера и режим (`_O_BINARY`) обязательны, иначе CRT падает (fast fail).
+    if IsWindows:
+      result: int = pipe.arg(fdsMem).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result("i32")
+    else:
+      result: int = pipe.arg(fdsMem).result("i32")
     assert result == 0, f"pipe() failed ({result})"
 
     fdsBytes: bytes = fdsMem.read()
@@ -81,8 +87,10 @@ def chillffiAllocation() -> None:
     # Второй буфер, который мы тоже владеем — C пишет в него через read().
     bufMem: chillffi.Memory = scope.alloc(2)
 
-    getattr(libc, WriteSymbolName).arg(writeFd).arg(b"hi").arg(2).result()
-    getattr(libc, ReadSymbolName).arg(readFd).arg(bufMem).arg(2).result()
+    # Rust: `arg::<usize>(2)` на unix, `arg::<u32>(2)` на Windows (`_read`/`_write` берут `unsigned`).
+    count = chillffi.U32(2) if IsWindows else 2
+    getattr(libc, WriteSymbolName).arg(writeFd).arg(b"hi").arg(count).result()
+    getattr(libc, ReadSymbolName).arg(readFd).arg(bufMem).arg(count).result()
 
     readBytes: bytes = bufMem.read()
 
@@ -148,7 +156,7 @@ def cOwnsFullLifecycle() -> None:
 
   assert sumValue == 60, f"processOwned != 60 ({sumValue})"
   assert length == 5, f"measureOwnedCopy != 5 ({length})"
-  print(f"ok: C owns lifecycle   — processOwned={sumValue}, measureOwnedCopy={length} (free не из Python)")
+  print(f"ok: C owns lifecycle   - processOwned={sumValue}, measureOwnedCopy={length} (free is not from Python)")
 
 # ======================================================================================================================
 

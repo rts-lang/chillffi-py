@@ -174,15 +174,15 @@ fn ensureVenv() -> Result<PathBuf, String>
 
   if python.exists()
   {
-    println!("  venv уже есть: {}", venv.display());
+    println!("  venv already exists: {}", venv.display());
     return Ok(python);
   }
 
-  println!("  создаю venv {}", venv.display());
+  println!("  creating venv {}", venv.display());
 
   // Интерпретатор для создания `venv`: можно указать свой.
   let base: String =
-    env::var("СhillffiPython")
+    env::var("ChillffiPython")
       .or_else(|_| env::var("PYTHON"))
       .unwrap_or_else(|_| "python3".to_string());
 
@@ -192,7 +192,7 @@ fn ensureVenv() -> Result<PathBuf, String>
   if !matches!(status, Ok(status) if status.success()) || !python.exists()
   {
     return Err(format!(
-      "не удалось создать venv через '{base} -m venv {}' — укажи интерпретатор через СhillffiPython",
+      "failed to create venv via '{base} -m venv {}' - set the interpreter via ChillffiPython",
       venv.display()
     ));
   }
@@ -220,7 +220,7 @@ fn buildModule() -> Result<PathBuf, String>
   let cargo: String = env::var("CARGO").unwrap_or_else(|_| "cargo".into());
 
   println!(
-    "  собираю модуль (cargo build --lib -p {MainPackage}, профиль {})",
+    "  building module (cargo build --lib -p {MainPackage}, profile {})",
     if release { "release" } else { "test" }
   );
 
@@ -245,22 +245,22 @@ fn buildModule() -> Result<PathBuf, String>
   let output: std::io::Result<std::process::Output> = command.output();
 
   let Ok(output) = output else {
-    return Err(format!("не удалось запустить вложенную сборку ({cargo} build --lib)"));
+    return Err(format!("failed to start nested build ({cargo} build --lib)"));
   };
 
   let stdout: String = String::from_utf8_lossy(&output.stdout).into_owned();
   let stderr: String = String::from_utf8_lossy(&output.stderr).trim().to_string();
 
   if !output.status.success() {
-    return Err(format!("не удалось собрать модуль ({cargo} build --lib): {stderr}"));
+    return Err(format!("failed to build module ({cargo} build --lib): {stderr}"));
   }
 
   // Путь к артефакту cargo сообщает сам — гадать про раскладку `target-dir` не надо.
   let module: PathBuf = artifactFromCargoJson(&stdout)
-    .ok_or_else(|| "не удалось найти cdylib в выводе вложенной сборки".to_string())?;
+    .ok_or_else(|| "cdylib not found in nested build output".to_string())?;
 
   if !module.exists() {
-    return Err(format!("модуль не найден после сборки: {}", module.display()));
+    return Err(format!("module not found after build: {}", module.display()));
   }
 
   Ok(module)
@@ -346,11 +346,11 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
     Command::new(venvPython).args(["-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"]).output();
 
   let Ok(output) = output else {
-    return Err(format!("не удалось получить site-packages из {}", venvPython.display()));
+    return Err(format!("failed to get site-packages from {}", venvPython.display()));
   };
 
   if !output.status.success() {
-    return Err(format!("не удалось получить site-packages из {}", venvPython.display()));
+    return Err(format!("failed to get site-packages from {}", venvPython.display()));
   }
 
   let purelib: PathBuf = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim().to_string());
@@ -359,10 +359,10 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
   if let Some(parent) = target.parent() { let _ = fs::create_dir_all(parent); }
 
   if fs::copy(module, &target).is_err() {
-    return Err(format!("не удалось скопировать модуль в {}", target.display()));
+    return Err(format!("failed to copy module to {}", target.display()));
   }
 
-  println!("  модуль установлен: {}", target.display());
+  println!("  module installed: {}", target.display());
   Ok(())
 }
 
@@ -436,7 +436,7 @@ fn compileDir(dir: &Path) -> Result<(), String>
     let compiled: bool = compileUnix(&path, &output);
 
     if !compiled {
-      return Err(format!("не удалось скомпилировать {}", path.display()));
+      return Err(format!("failed to compile {}", path.display()));
     }
   }
 
@@ -538,7 +538,7 @@ fn runScript(script: &Path) -> Result<(), String>
     Ok(status) if status.success() => Ok(()),
     Ok(status) => Err(format!("{}: {status}", script.display())),
     Err(error) => Err(format!(
-      "не удалось запустить {} ({}): {error}",
+      "failed to run {} ({}): {error}",
       script.display(),
       python.display()
     )),

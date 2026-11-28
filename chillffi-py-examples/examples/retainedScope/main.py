@@ -19,6 +19,7 @@ import chillffi  # noqa: E402
 from platformData import (  # noqa: E402
   EtcHostnameCString,
   EtcHostnameString,
+  GetPidSymbolName,
   LibcPath,
   StatSize,
   StatSymbolName,
@@ -36,7 +37,7 @@ def retainedScopeAcrossMultipleOperations() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
 
-    clonePid: int = getattr(libc, "getpid").result("i32")
+    clonePid: int = getattr(libc, GetPidSymbolName).result("i32")
 
     statMem: chillffi.Memory = scope.alloc(StatSize)
     # Rust: `EtcHostnameCString` — литерал `c"..."` (`&CStr`, один NUL-указатель);
@@ -47,7 +48,7 @@ def retainedScopeAcrossMultipleOperations() -> None:
     bytesOut: bytes = statMem.read()
 
     # Тот же клон: pid не изменился.
-    clonePidAgain: int = getattr(libc, "getpid").result("i32")
+    clonePidAgain: int = getattr(libc, GetPidSymbolName).result("i32")
     assert clonePidAgain == clonePid, f"scope retention broken: {clonePid} != {clonePidAgain}"
 
   size: int = int.from_bytes(bytesOut[StSizeOffset:StSizeOffset + 8], sys.byteorder)

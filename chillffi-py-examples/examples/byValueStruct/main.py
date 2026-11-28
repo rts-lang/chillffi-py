@@ -34,7 +34,7 @@ def pointSum() -> None:
     lib: chillffi.Library = scope.load(platformExt("libbyvalue"))
 
     point: chillffi.StructValue = chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])
-    assert len(point) == 2 and not point.isEmpty(), "StructValue построен неверно"
+    assert len(point) == 2 and not point.isEmpty(), "StructValue built incorrectly"
 
     sumValue: int = lib.pointSum.arg(point).result("i32")
 

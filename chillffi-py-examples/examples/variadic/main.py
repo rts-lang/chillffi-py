@@ -55,7 +55,7 @@ def variadicWithoutFixedArgsFails() -> None:
     libc: chillffi.Library = scope.load(SprintfLibPath)
     try:
       libc.sprintf.variadic().arg(chillffi.CString("hello")).result("i32")
-      raise SystemExit("вариативный вызов без фиксированных аргументов НЕ упал — плохо")
+      raise SystemExit("variadic call without fixed arguments did NOT fail - bad")
     except RuntimeError as e:
       assert "variadic" in str(e).lower(), f"unexpected error: {e}"
       print("ok: variadic without fixed args ->", str(e)[:90])

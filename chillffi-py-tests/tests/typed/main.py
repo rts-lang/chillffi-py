@@ -55,10 +55,10 @@ def typedWidths() -> None:
     rolled: int = libtyped.roll8.arg(chillffi.U8(255)).result(chillffi.U8)
 
   assert typedResult == -7, f"neg32(I32(7)) != -7 ({typedResult})"
-  assert shortError and "короткая запись" in shortError, f"neg32(7) не отклонён: {shortError}"
+  assert shortError and "короткая запись" in shortError, f"neg32(7) not rejected: {shortError!a}"
   assert rolled == 0, f"roll8(U8(255)) != 0 ({rolled})"
-  print("ok: neg32(7) ->", shortError[:56], "...")
-  print("ok: neg32.arg(I32(7)).result(I32) ->", typedResult, " (короткая запись отклонена)")
+  print("ok: neg32(7) rejected")
+  print("ok: neg32.arg(I32(7)).result(I32) ->", typedResult, " (short form rejected)")
   print("ok: roll8(U8(255)) ->", rolled)
 
 # ======================================================================================================================
@@ -102,9 +102,9 @@ def typedStrings() -> None:
   assert length == 11, f"countBytes(String('hello world')) != 11 ({length})"
   assert first == ord("a"), f"firstByte(String('abc')) != 97 ({first})"
   assert cLength == 2, f"countBytes(CString('hey'), Usize(2)) != 2 ({cLength})"
-  print("ok: countBytes(String('hello world')) ->", length, "(один питоновский аргумент = ptr+len)")
+  print("ok: countBytes(String('hello world')) ->", length, "(one Python argument = ptr+len)")
   print("ok: firstByte(String('abc')) ->", first)
-  print("ok: CString/Usize явно ->", cLength)
+  print("ok: CString/Usize explicit ->", cLength)
 
 # ======================================================================================================================
 # Pointer: адреса действуют в пространстве клона; NULL — легальный указатель.
@@ -152,7 +152,7 @@ def ctypesInterop() -> None:
     # Класс-токены в .result(): c_int32 == I32 == "i32".
     viaToken: int = libtyped.neg32.arg(chillffi.I32(7)).result("i32")
     viaClass: int = libtyped.neg32.arg(chillffi.I32(7)).result(chillffi.I32)
-    assert viaToken == viaClass == -7, f"result-токены разошлись: {viaToken} / {viaClass}"
+    assert viaToken == viaClass == -7, f"result tokens diverged: {viaToken} / {viaClass}"
 
     # `c_char_p` -> `CString`; NULL (`c_char_p(None)` / `c_void_p()`) -> `Pointer(0)`.
     cLength: int = libtyped.countBytes.arg(ctypes.c_char_p(b"via ctypes")).arg(chillffi.Usize(10)).result(chillffi.Usize)
@@ -201,14 +201,14 @@ def boundaries() -> None:
     except (ValueError, RuntimeError) as error:
       unknownRet = str(error)
 
-  assert rangeError and "out of range" in rangeError, f"I8(300) не дал ошибку диапазона: {rangeError}"
-  assert hostPointerError and "невалиден в клоне" in hostPointerError, f"c_void_p(хост) не отклонён: {hostPointerError}"
-  assert byrefError and "byref" in byrefError, f"byref не отклонён: {byrefError}"
-  assert unknownRet and "не читаются как результат" in unknownRet, f".result(CString) не отклонён: {unknownRet}"
+  assert rangeError and "out of range" in rangeError, f"I8(300) did not raise a range error: {rangeError}"
+  assert hostPointerError and "невалиден в клоне" in hostPointerError, f"c_void_p(host) not rejected: {hostPointerError!a}"
+  assert byrefError and "byref" in byrefError, f"byref not rejected: {byrefError!a}"
+  assert unknownRet and "не читаются как результат" in unknownRet, f".result(CString) not rejected: {unknownRet!a}"
   print("ok: I8(300) ->", rangeError)
-  print("ok: c_void_p(адрес хоста) ->", hostPointerError)
-  print("ok: byref(c_int) ->", byrefError)
-  print("ok: .result(chillffi.CString) ->", unknownRet)
+  print("ok: c_void_p(host address) rejected")
+  print("ok: byref(c_int) rejected")
+  print("ok: .result(chillffi.CString) rejected")
 
 # ======================================================================================================================
 # Опечатки в типе и загрузка модуля.
@@ -230,8 +230,8 @@ def moduleSurface() -> None:
     except (ValueError, RuntimeError) as error:
       unknownToken = str(error)
 
-  assert unknownToken and "unknown result type" in unknownToken, f"result('i3') не отклонён: {unknownToken}"
-  print("ok: .value/__int__/__repr__/__float__ у типов работают")
+  assert unknownToken and "unknown result type" in unknownToken, f"result('i3') not rejected: {unknownToken}"
+  print("ok: .value/__int__/__repr__/__float__ of the types work")
   print("ok: .result('i3') ->", unknownToken)
 
 # ======================================================================================================================

@@ -81,7 +81,7 @@ impl PyLib
   /// и вызов происходят на финализаторе в клоне, ошибки пути/символа/типа —
   /// там же. Имя из переменной достаётся штатным `getattr(lib, symbolName)` —
   /// это тот же `__getattr__`. Имена, затенённые методами обвязки (`path`,
-  /// `unload`), из Python недостижимы.
+  /// `unload`), и имена на `__...` / `_..._`, из Python недостижимы.
   fn __getattr__(&self, name: &str) -> PyResult<PyCall>
   {
     if !self.slot.isOpen() {
@@ -89,14 +89,15 @@ impl PyLib
     }
     self.checkLoaded()?;
     // Python-протоколы probing'ают приватные имена (`__deepcopy__`,
-    // `_ipython_canary_...`): билдер вместо AttributeError их ломает.
-    // Настоящие символы с `_` (`_exit`, `_environ`) недоступны вместе
-    // с именами, затенёнными методами обвязки.
-    if name.starts_with('_')
+    // `_repr_html_`, `_ipython_canary_method_should_not_exist_`): билдер вместо
+    // AttributeError их ломает. Поэтому закрыты имена на `__...` и `_..._`.
+    // Настоящие символы с одним `_` в начале (`_exit`, `_pipe`, `_stat64` —
+    // обычные для Windows UCRT) достижимы.
+    if name.starts_with('_') && (name.starts_with("__") || name.ends_with('_'))
     {
       return Err(PyAttributeError::new_err(format!(
-        "Library has no attribute '{name}': symbols starting with '_' and \
-         names shadowed by Library methods are unreachable"
+        "Library has no attribute '{name}': names starting with '__', names \
+         starting and ending with '_' and names shadowed by Library methods are unreachable"
       )));
     }
     Ok(PyCall::named(self.slot.clone(), self.path.clone(), name.to_string(), self.unloaded.clone()))

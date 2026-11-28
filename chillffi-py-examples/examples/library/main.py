@@ -41,7 +41,7 @@ def explicitUnload() -> None:
     except RuntimeError as e:
       assert "LibraryNotFound" in str(e), f"{what}: unexpected error: {e}"
       return
-    raise SystemExit(f"{what}: использование выгруженной библиотеки НЕ упало — плохо")
+    raise SystemExit(f"{what}: use of an unloaded library did NOT fail - bad")
 
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
@@ -54,11 +54,11 @@ def explicitUnload() -> None:
 
     libm.unload()
 
-    assertUnloaded("билдер до unload", lambda: sqrtBuilder.arg(16.0).result("f64"))
+    assertUnloaded("builder before unload", lambda: sqrtBuilder.arg(16.0).result("f64"))
     assertUnloaded("__getattr__", lambda: libm.sqrt)
     assertUnloaded("CallBuilder __call__", lambda: sqrtBuilder(4.0))
-    assertUnloaded("незакрытая цепочка", lambda: pending.result("f64"))
-    assertUnloaded("повторный unload()", lambda: libm.unload())
+    assertUnloaded("unfinished chain", lambda: pending.result("f64"))
+    assertUnloaded("repeated unload()", lambda: libm.unload())
 
     # Другой хэндл той же библиотеки в том же скоупе не затронут.
     other: chillffi.Library = scope.load(LibmPath)
@@ -85,7 +85,7 @@ def libraryLoadFailed() -> None:
     bogus: chillffi.Library = scope.load("libTotallyDoesNotExist9000")
     try:
       bogus.whatever.result()
-      raise SystemExit("вызов несуществующей библиотеки НЕ упал — плохо")
+      raise SystemExit("call to a missing library did NOT fail - bad")
     except RuntimeError as e:
       assert "LibraryLoadFailed" in str(e), f"unexpected error: {e}"
       print("ok: LibraryLoadFailed —", str(e)[:110])
@@ -98,7 +98,7 @@ def symbolNotFound() -> None:
     libm: chillffi.Library = scope.load(LibmPath)
     try:
       libm.thisSymbolDoesNotExistAnywhere.result()
-      raise SystemExit("вызов несуществующего символа НЕ упал — плохо")
+      raise SystemExit("call to a missing symbol did NOT fail - bad")
     except RuntimeError as e:
       assert "SymbolNotFound" in str(e), f"unexpected error: {e}"
       print("ok: SymbolNotFound —", str(e)[:110])
