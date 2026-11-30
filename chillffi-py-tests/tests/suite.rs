@@ -210,8 +210,8 @@ fn ensureVenv() -> Result<PathBuf, String>
 /// только сам крейт.
 ///
 /// Профиль: у тестового таргета нет переменной `PROFILE` (это привилегия build-скриптов),
-/// поэтому ориентируемся на debug-assertions: dev/test -> профиль "test",
-/// release -> профиль "release".
+/// поэтому ориентируемся на debug-assertions: `dev/test` -> профиль `test`,
+/// release -> профиль `release`.
 fn buildModule() -> Result<PathBuf, String>
 {
   let workspace: PathBuf = workspaceDir();
@@ -228,7 +228,7 @@ fn buildModule() -> Result<PathBuf, String>
   command
     .current_dir(&workspace)
     .args(["build", "--lib", "--package", MainPackage, "--message-format=json"])
-    // Cargo.lock не трогаем — иначе два cargo будут драться за один файл.
+    // `Cargo.lock` не трогаем — иначе два cargo будут драться за один файл.
     .arg("--locked");
 
   if release {
