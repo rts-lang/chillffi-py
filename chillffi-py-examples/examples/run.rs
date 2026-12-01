@@ -1,14 +1,14 @@
 // =================================================================================================
-// examples/run.rs — единственный `.rs`-файл для всех примеров.
+// `examples/run.rs` — единственный `.rs`-файл для всех примеров.
 //
-// Примеров-таргетов у cargo не будет: ни одного `examples/<имя>.rs` и ни одного
+// Примеров-таргетов у `cargo` не будет: ни одного `examples/<имя>.rs` и ни одного
 // `examples/<имя>/main.rs`. Все примеры — это питон-скрипты `examples/<имя>/main.py`,
 // и запускаются они отсюда.
 //
 // Запуск:
 //
-//   cargo ex <имя>                        — один пример;
-//   cargo run --package chillffi-py-examples --example run -- <имя>
+//   `cargo ex <имя>` — один пример;
+//   `cargo run --package chillffi-py-examples --example run -- <имя>`
 //
 // Алиас `ex` (в `.cargo/config.toml`) раскрывается в
 // `run --package chillffi-py-examples --example run --`, поэтому имя примера
@@ -42,15 +42,13 @@
 //     отдельным вложенным `cargo build --lib --package chillffi-py` в общий
 //     `target-dir` воркспейса: так переиспользуются уже собранные зависимости.
 // =================================================================================================
-
 use serde_json::Value;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, ExitStatus};
-
 // =================================================================================================
-// Harness
+// Harness.
 
 /// Имя пакета основного крейта — его `cdylib` собирает обвязка и ставит в `venv`.
 const MainPackage: &str = "chillffi-py";
@@ -118,7 +116,7 @@ fn prepare() -> Result<(), String>
 }
 
 // =================================================================================================
-// Окружение: пути
+// Окружение: пути.
 
 /// Корень этого крейта (`chillffi-py-examples`).
 fn ownDir() -> PathBuf
@@ -161,7 +159,7 @@ fn venvPython(venv: &Path) -> PathBuf
 }
 
 // =================================================================================================
-// Окружение: `venv`
+// Окружение: `venv`.
 
 /// Создаёт `virtualenv`, если его ещё нет, и возвращает путь к интерпретатору.
 fn ensureVenv() -> Result<PathBuf, String>
@@ -198,7 +196,7 @@ fn ensureVenv() -> Result<PathBuf, String>
 }
 
 // =================================================================================================
-// Окружение: модуль (`cdylib`)
+// Окружение: модуль (`cdylib`).
 
 /// Собирает `cdylib` крейта `chillffi-py` вложенным `cargo build --lib` и возвращает путь к `.so`/`.dll`.
 ///
@@ -209,7 +207,7 @@ fn ensureVenv() -> Result<PathBuf, String>
 /// собиралось дважды.
 ///
 /// Профиль: у примера нет переменной `PROFILE` (это привилегия build-скриптов),
-/// поэтому ориентируемся на debug-assertions: dev/test -> профиль "test",
+/// поэтому ориентируемся на debug-assertions: `dev`/`test` -> профиль "test",
 /// release -> профиль "release".
 fn buildModule() -> Result<PathBuf, String>
 {
@@ -359,7 +357,9 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
   let purelib: PathBuf = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim().to_string());
   let target: PathBuf = purelib.join(moduleFileName());
 
-  if let Some(parent) = target.parent() { let _ = fs::create_dir_all(parent); }
+  if let Some(parent) = target.parent() {
+    let _ = fs::create_dir_all(parent);
+  }
 
   if fs::copy(module, &target).is_err() {
     return Err(format!("failed to copy module to {}", target.display()));
@@ -389,7 +389,7 @@ fn writeMarker() -> Result<(), String>
 }
 
 // =================================================================================================
-// Окружение: C-помощники
+// Окружение: C-помощники.
 
 /// Флаги и расширение общей библиотеки для текущей платформы.
 #[cfg(not(windows))]

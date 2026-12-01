@@ -1,5 +1,5 @@
 // =================================================================================================
-// tests/suite.rs — запуск питон-тестов по `cargo test`.
+// `tests/suite.rs` — запуск питон-тестов по `cargo test`.
 //
 // Тесты — это `tests/<имя>/main.py` (рядом могут лежать C-помощники). Таргет объявлен с
 // `harness = false`: это обычная программа со своим `main`, а код возврата
@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, ExitStatus};
 
 // =================================================================================================
-// Harness
+// Harness.
 
 /// Имя пакета основного крейта — его `cdylib` собирает обвязка и ставит в `venv`.
 const MainPackage: &str = "chillffi-py";
@@ -127,7 +127,7 @@ fn testNames() -> Vec<String>
 }
 
 // =================================================================================================
-// Окружение: пути
+// Окружение: пути.
 
 /// Корень этого крейта (`chillffi-py-tests`).
 fn ownDir() -> PathBuf
@@ -164,7 +164,7 @@ fn venvPython(venv: &Path) -> PathBuf
 }
 
 // =================================================================================================
-// Окружение: `venv`
+// Окружение: `venv`.
 
 /// Создаёт `virtualenv`, если его ещё нет, и возвращает путь к интерпретатору.
 fn ensureVenv() -> Result<PathBuf, String>
@@ -356,7 +356,9 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
   let purelib: PathBuf = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim().to_string());
   let target: PathBuf = purelib.join(moduleFileName());
 
-  if let Some(parent) = target.parent() { let _ = fs::create_dir_all(parent); }
+  if let Some(parent) = target.parent() {
+    let _ = fs::create_dir_all(parent);
+  }
 
   if fs::copy(module, &target).is_err() {
     return Err(format!("failed to copy module to {}", target.display()));
@@ -367,7 +369,7 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
 }
 
 // =================================================================================================
-// Окружение: C-помощники
+// Окружение: C-помощники.
 
 /// Флаги и расширение общей библиотеки для текущей платформы.
 #[cfg(not(windows))]
@@ -390,7 +392,7 @@ fn compileTests(dir: &Path) -> Result<(), String>
     return Ok(());
   }
 
-  // Каталог для .obj/.lib на Windows.
+  // Каталог для `.obj`/`.lib` на Windows.
   #[cfg(windows)]
   let _ = fs::create_dir_all(objDir());
 
@@ -518,7 +520,7 @@ fn isFresh(source: &Path, output: &Path) -> bool
 }
 
 // =================================================================================================
-// Запуск теста
+// Запуск теста.
 
 /// Запускает питон-скрипт теста интерпретатором из `venv`.
 ///
