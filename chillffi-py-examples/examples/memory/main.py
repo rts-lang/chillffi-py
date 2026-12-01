@@ -13,9 +13,7 @@
    своего кода. Указатель наружу не уходит.
 
 Аллокатор C намеренно не обёрнут в RAII: только C знает истинную форму
-аллокации. chillffi не притворяется владельцем того, что не создавал.
-
-C-помощник собирает `run.rs` (запуск примера) -> `examples/memory/libowned.so`
+аллокации. `chillffi` не притворяется владельцем того, что не создавал.
 """
 # ======================================================================================================================
 
@@ -25,8 +23,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import (  # noqa: E402
+import chillffi # noqa: E402
+from platformData import ( # noqa: E402
   CloseSymbolName,
   IsWindows,
   LibcPath,

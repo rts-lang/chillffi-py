@@ -9,7 +9,7 @@
 /// `<sys.executable> -I -c "import ctypes,sys; ctypes.CDLL(<этот .so>).chillffiRunZygote(sys.argv[1].encode())"`.
 ///
 /// `name`: Имя `IpcOneShotServer`: IPC-эндпоинт, который слушает `runtime` и к которому
-/// подключается зигота. Приходит из `argv[1]`; C-строка, non-null, NUL-terminated.
+/// подключается зигота. Приходит из `argv[1]`; C-строка, `non-null`, `NUL`-terminated.
 ///
 /// Не возвращает: Уходит в control loop зиготы (`chillffi::runAsZygoteNamed` → `!`).
 #[unsafe(no_mangle)]

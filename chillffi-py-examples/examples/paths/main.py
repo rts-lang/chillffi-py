@@ -14,8 +14,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import platformExt  # noqa: E402
+import chillffi # noqa: E402
+from platformData import platformExt # noqa: E402
 
 PathsDir: str = os.path.join(TestDir, "paths")
 
@@ -58,7 +58,7 @@ def scopePath() -> None:
 def globalPath() -> None:
   chillffi.addGlobalSearchPath(PathsDir)
 
-  # Скоуп без локального `addSearchPath` — имя резолвится глобальным списком.
+  # `scope` без локального `addSearchPath` — имя резолвится глобальным списком.
   with chillffi.Scope() as scope:
     libprint: chillffi.Library = scope.load(platformExt("libprint"))
     result: int = libprint.print.arg(b"global path\n").arg(11).result("usize")

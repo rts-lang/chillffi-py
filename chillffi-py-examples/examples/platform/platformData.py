@@ -60,7 +60,7 @@ class Linux:
   TimeLibPath = LibcPath
   TimeSymbolName = "clock_gettime"
 
-  SignalNumber = 10  # SIGUSR1
+  SignalNumber = 10 # SIGUSR1
 
   SprintfLibPath = LibcPath
   SprintfSymbolName = "sprintf"
@@ -141,7 +141,7 @@ class Windows:
   FileTimeUnixEpoch = 116444736000000000
 
   # SIGUSR1 тут нет; UCRT принимает SIGTERM.
-  SignalNumber = 15  # SIGTERM
+  SignalNumber = 15 # SIGTERM
 
   SprintfLibPath = "ntdll.dll"
   SprintfSymbolName = "sprintf"

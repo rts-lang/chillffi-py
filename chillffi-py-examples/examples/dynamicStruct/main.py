@@ -16,8 +16,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import (  # noqa: E402
+import chillffi # noqa: E402
+from platformData import ( # noqa: E402
   ClockRealtime,
   FileTimeUnixEpoch,
   TimeLibPath,

@@ -25,8 +25,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import LibcPath, SignalNumber  # noqa: E402
+import chillffi # noqa: E402
+from platformData import LibcPath, SignalNumber # noqa: E402
 
 # Адрес буфера клона для roundtrip-теста — глобал, чтобы тело колбэка
 # захватило его снимком при регистрации (как Rust-замыкание захватывает `addr`).

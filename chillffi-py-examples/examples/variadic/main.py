@@ -11,8 +11,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import SprintfLibPath  # noqa: E402
+import chillffi # noqa: E402
+from platformData import SprintfLibPath # noqa: E402
 
 # ======================================================================================================================
 
@@ -27,11 +27,11 @@ def sprintfVariadic() -> None:
 
     written: int = (
       libc.sprintf
-      .arg(mem)                               # char *str          — фиксированный 1
-      .arg(chillffi.CString("Hello %s %d!"))  # const char *fmt    — фиксированный 2 (NUL-терминированный, как c"..." в Rust)
-      .variadic()                             # <- всё после этого — вариативное
-      .arg(chillffi.CString("world"))         # %s — тоже NUL-указатель, один C-аргумент
-      .arg(42)                                # %d
+      .arg(mem)                              # char *str          — фиксированный 1
+      .arg(chillffi.CString("Hello %s %d!")) # const char *fmt    — фиксированный 2 (NUL-терминированный, как c"..." в Rust)
+      .variadic()                            # <- всё после этого — вариативное
+      .arg(chillffi.CString("world"))        # %s — тоже NUL-указатель, один C-аргумент
+      .arg(42)                               # %d
       .result("i32")
     )
 

@@ -27,21 +27,21 @@ TypedDir: str = os.path.dirname(os.path.abspath(__file__))
 # `platformData` общий с примерами и лежит в крейте примеров — копии здесь нет.
 sys.path.insert(0, os.path.join(TypedDir, "..", "..", "..", "chillffi-py-examples", "examples", "platform"))
 
-import chillffi  # noqa: E402
-from platformData import platformExt  # noqa: E402
+import chillffi # noqa: E402
+from platformData import platformExt # noqa: E402
 
 # ======================================================================================================================
-# Ширина аргумента: голый int уходит i64, а C ждёт int32 — `chillffi.I32` объявляет ширину.
-# neg32: int32-аргумент и int32-результат; roll8: uint8.
 
+# Ширина аргумента: голый `int` уходит `i64`, а C ждёт `int32` — `chillffi.I32` объявляет ширину.
+# `neg32`: `int32`-аргумент и `int32`-результат; `roll8`: `uint8`.
 def typedWidths() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
     # Короткой записи нет: тип результата не угадывается — API требует
-    # финализатор (отрицательный int32 без явного типа читался бы как
-    # 4294967289 — старшие биты rax вне ABI-контракта).
+    # финализатор (отрицательный `int32` без явного типа читался бы как
+    # `4294967289` — старшие биты `rax` вне ABI-контракта).
     shortError: str | None = None
     try:
       libtyped.neg32(7)
@@ -51,7 +51,7 @@ def typedWidths() -> None:
     # Явный тип аргумента и результата: `arg::<i32>(7)`, `result::<i32>()`.
     typedResult: int = libtyped.neg32.arg(chillffi.I32(7)).result(chillffi.I32)
 
-    # uint8: 255 + 1 = 0 ровно потому, что аргумент ушёл как u8.
+    # `uint8`: `255 + 1 = 0` ровно потому, что аргумент ушёл как `u8`.
     rolled: int = libtyped.roll8.arg(chillffi.U8(255)).result(chillffi.U8)
 
   assert typedResult == -7, f"neg32(I32(7)) != -7 ({typedResult})"
@@ -62,9 +62,15 @@ def typedWidths() -> None:
   print("ok: roll8(U8(255)) ->", rolled)
 
 # ======================================================================================================================
-# float-ширина и bool.
-# halff: float (f32); twiced: double (f64); truthy: `_Bool`.
 
+# `float`-ширина и `bool`:
+#
+# - `halff`: `float (f32)`;
+#
+# - `twiced`: `double (f64)`; 
+#
+# - `truthy``: `_Bool`.
+#
 def typedFloatBool() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
@@ -83,9 +89,16 @@ def typedFloatBool() -> None:
   print("ok: truthy(Bool(True)) ->", truth)
 
 # ======================================================================================================================
-# Строковые: `String` (ptr+len — два C-аргумента из одного питоновского), `CString`, `RawString`.
-# `countBytes`/`firstByte`: `(const char*, size_t)` из одного `chillffi.String`.
 
+# Строковые:
+#
+# - `String` (ptr+len — два C-аргумента из одного питоновского),
+#
+# - `CString`,
+#
+# - `RawString`.
+#
+# `countBytes`/`firstByte`: `(const char*, size_t)` из одного `chillffi.String`.
 def typedStrings() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
@@ -107,9 +120,9 @@ def typedStrings() -> None:
   print("ok: CString/Usize explicit ->", cLength)
 
 # ======================================================================================================================
-# Pointer: адреса действуют в пространстве клона; NULL — легальный указатель.
-# `fill`: запись в память клона по адресу (`Memory` или адрес от C); `isNull`: `NULL`.
 
+# `Pointer`: адреса действуют в пространстве клона; `NULL` — легальный указатель.
+# `fill`: запись в память клона по адресу (`Memory` или адрес от C); `isNull`: `NULL`.
 def typedPointers() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
@@ -135,9 +148,9 @@ def typedPointers() -> None:
   print("ok: isNull(Pointer(0)) ->", null, "; isNull(Pointer(mem)) ->", nonNull)
 
 # ======================================================================================================================
-# ctypes-интероп: инстансы как аргументы (тип из `_type_`), классы в `.result()`.
-# `c_int32` -> `i32`, `c_float` -> `f32`, `c_bool` -> `Bool`, `c_char_p` -> `CString`, NULL -> `Pointer(0)`.
 
+# ctypes-интероп: инстансы как аргументы (тип из `_type_`), классы в `.result()`.
+# `c_int32` -> `i32`, `c_float` -> `f32`, `c_bool` -> `Bool`, `c_char_p` -> `CString`, `NULL` -> `Pointer(0)`.
 def ctypesInterop() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
@@ -169,9 +182,9 @@ def ctypesInterop() -> None:
   print("ok: c_char_p -> CString ->", cLength, "; c_void_p() -> NULL ->", null)
 
 # ======================================================================================================================
+
 # Границы: свои типы проверяют диапазон; ctypes-адреса хоста отклоняются.
 # `I8(300)` — ошибка диапазона; `c_void_p`(адрес хоста) — ошибка изоляции.
-
 def boundaries() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
@@ -211,9 +224,9 @@ def boundaries() -> None:
   print("ok: .result(chillffi.CString) rejected")
 
 # ======================================================================================================================
-# Опечатки в типе и загрузка модуля.
-# Типы есть, repr-ы осмысленные, `.result()` ловит незнакомые токены.
 
+# Опечатки в типе и загрузка модуля.
+# Типы есть, `repr`-ы осмысленные, `.result()` ловит незнакомые токены.
 def moduleSurface() -> None:
   assert chillffi.I32(-7).value == -7 and int(chillffi.U8(255)) == 255
   assert chillffi.F32(2.5).value == 2.5 and chillffi.Bool(True).value is True

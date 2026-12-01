@@ -17,8 +17,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import platformExt  # noqa: E402
+import chillffi # noqa: E402
+from platformData import platformExt # noqa: E402
 
 ErrnoDir: str = os.path.join(TestDir, "errno")
 
@@ -32,7 +32,7 @@ def callErrno() -> None:
 
     result: int = (
       liberrno.failWithErrno
-      .arg(2)  # ENOENT
+      .arg(2) # ENOENT
       .errno()
       .result("i32")
     )
@@ -57,7 +57,7 @@ def callErrnoDirectCall() -> None:
     # Короткая запись отклоняется — подсказка ведёт в цепочку.
     shortError: str | None = None
     try:
-      liberrno.failWithErrno(9)   # EBADF
+      liberrno.failWithErrno(9) # EBADF
     except RuntimeError as error:
       shortError = str(error)
 
@@ -152,7 +152,7 @@ def globalErrno() -> None:
     # Голый вызов (без `.errno()` и без скоупа) — наследует глобальный дефолт.
     globalResult: int = (
       liberrno.failWithErrno
-      .arg(9)  # EBADF
+      .arg(9) # EBADF
       .result("i32")
     )
     errnoGlobal: int | None = scope.lastErrno()
@@ -160,7 +160,7 @@ def globalErrno() -> None:
     # Per-call `.noErrno()` перебивает глобальный: последний вызов не захватывал.
     noErrnoResult: int = (
       liberrno.failWithErrno
-      .arg(2)  # ENOENT
+      .arg(2) # ENOENT
       .noErrno()
       .result("i32")
     )
@@ -170,7 +170,7 @@ def globalErrno() -> None:
     scope.setReadErrno(False)
     scopeFalseResult: int = (
       liberrno.failWithErrno
-      .arg(2)  # ENOENT
+      .arg(2) # ENOENT
       .result("i32")
     )
     errnoAfterScopeFalse: int | None = scope.lastErrno()
@@ -178,7 +178,7 @@ def globalErrno() -> None:
     scope.setReadErrno(True)
     scopeTrueResult: int = (
       liberrno.failWithErrno
-      .arg(9)  # EBADF
+      .arg(9) # EBADF
       .result("i32")
     )
     errnoAfterScopeTrue: int | None = scope.lastErrno()
@@ -206,7 +206,7 @@ def globalErrno() -> None:
 
     afterResult: int = (
       liberrno.failWithErrno
-      .arg(2)  # ENOENT
+      .arg(2) # ENOENT
       .result("i32")
     )
     errnoAfter: int | None = scope.lastErrno()

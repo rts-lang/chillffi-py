@@ -16,8 +16,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import platformExt  # noqa: E402
+import chillffi # noqa: E402
+from platformData import platformExt # noqa: E402
 
 ByValueDir: str = os.path.join(TestDir, "byValueStruct")
 

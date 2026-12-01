@@ -16,8 +16,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import (  # noqa: E402
+import chillffi # noqa: E402
+from platformData import ( # noqa: E402
   ClockRealtime,
   FileTimeUnixEpoch,
   TimeLibPath,
@@ -25,7 +25,7 @@ from platformData import (  # noqa: E402
 )
 
 # Разбор `timespec: { time_t tv_sec; long tv_nsec; }` — `#[repr(C)] Clock`
-# в Rust: раскладку декларирует ctypes (`c_long` = 64 бита на unix LP64).
+# в Rust: раскладку декларирует ctypes (`c_long` = `64` бита на `unix LP64`).
 # `_fields_` фиксируется при определении класса — формы задаются условно,
 # как два `#[cfg(unix)]`/`#[cfg(windows)]`-варианта `struct Clock` в Rust.
 if FileTimeUnixEpoch is None:
@@ -114,7 +114,7 @@ def writeThenReadStructRoundtrip() -> None:
 def readStructBufferTooSmall() -> None:
   refused: str | None = None
   with chillffi.Scope() as scope:
-    mem: chillffi.Memory = scope.alloc(8)  # Sample требует `16`
+    mem: chillffi.Memory = scope.alloc(8) # Sample требует `16`
     try:
       mem.readStruct(Sample)
     except RuntimeError as e:

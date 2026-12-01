@@ -34,8 +34,8 @@ import sys
 TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TestDir, "platform"))
 
-import chillffi  # noqa: E402
-from platformData import LibcPath  # noqa: E402
+import chillffi # noqa: E402
+from platformData import LibcPath # noqa: E402
 
 Data: bytes = struct.pack("5i", 3, 1, 4, 1, 5)
 
@@ -45,7 +45,7 @@ Data: bytes = struct.pack("5i", 3, 1, 4, 1, 5)
 def noCaptures() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    buf: chillffi.Memory = scope.alloc(20)  # AllocatedMemory: данные в клоне
+    buf: chillffi.Memory = scope.alloc(20) # AllocatedMemory: данные в клоне
 
     buf.write(Data)
 
@@ -66,8 +66,8 @@ def noCaptures() -> None:
 
 # ======================================================================================================================
 
-Bias: int = 3           # сдвигает каждое значение перед сравнением
-Descending: bool = True # переворачивает порядок
+Bias: int = 3 # Сдвигает каждое значение перед сравнением
+Descending: bool = True # Переворачивает порядок
 
 def flip() -> None:
   global Descending
