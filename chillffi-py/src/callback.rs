@@ -196,7 +196,7 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
 /// кладёт в аргументы, валидны в пространстве клона — тело разыменовывает
 /// их ctypes-ом.
 ///
-/// Ограничения (аналог «captures строго Copy» в `chillffi`):
+/// Ограничения (аналог `captures строго Copy` в `chillffi`):
 ///  * без free-переменных (`co_freevars` пуст) — захваты через default-args
 ///    или глобальные имена уровня модуля (снимок `co_names ∩ __globals__`
 ///    уезжает pickle-ом);

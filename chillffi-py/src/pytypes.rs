@@ -380,7 +380,7 @@ pub(crate) fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue
 // =================================================================================================
 // `ctypes`-инстансы → `FfiArgValue` (интероп).
 
-/// `ctypes`-инстанс → `FfiArgValue`; `None` — «это не ctypes», идём в обычные ветки.
+/// `ctypes`-инстанс → `FfiArgValue`; `None` — `это не ctypes`, идём в обычные ветки.
 ///
 /// Таблица по `_type_` (коду `ctypes._SimpleCData`):
 ///   '?'→Bool, 'b/B/h/H/i/I/l/L/q/Q'→целые нужной ширины ('l/L' — c_long:

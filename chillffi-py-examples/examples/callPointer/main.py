@@ -60,7 +60,7 @@ def callPointerOnSignalReturnedHandler() -> None:
     libc.signal.arg(chillffi.I32(SignalNumber)).arg(handler).result()
 
     # Снимаем обработчик (`SIG_DFL`) и забираем то, что `signal()` отдаёт как
-    # «прежний» — ровно адрес, который установили строкой выше. Адрес —
+    # `прежний` — ровно адрес, который установили строкой выше. Адрес —
     # в пространстве клона, наружу его не достать, только позвать через FFI.
     old: int = libc.signal.arg(chillffi.I32(SignalNumber)) \
       .arg(chillffi.Pointer(0)).result(chillffi.Pointer)

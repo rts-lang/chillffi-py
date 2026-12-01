@@ -363,7 +363,7 @@ impl PyCall
     }
   }
 
-  /// Ошибка «библиотека выгружена» для цели билдера.
+  /// Ошибка `библиотека выгружена` для цели билдера.
   fn unloadedErr(&self) -> FFIError
   {
     FFIError::LibraryNotFound

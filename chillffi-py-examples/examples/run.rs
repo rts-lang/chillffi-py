@@ -369,7 +369,7 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
   Ok(())
 }
 
-/// Маркер «тестовое окружение подготовлено» — `<корень воркспейса>/target/py-suite/prepared.txt`.
+/// Маркер `тестовое окружение подготовлено` — `<корень воркспейса>/target/py-suite/prepared.txt`.
 fn writeMarker() -> Result<(), String>
 {
   let dir: PathBuf = suiteDir();
