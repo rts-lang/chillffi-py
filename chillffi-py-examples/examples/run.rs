@@ -1,3 +1,8 @@
+use serde_json::Value;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, ExitStatus};
 // =================================================================================================
 // `examples/run.rs` — единственный `.rs`-файл для всех примеров.
 //
@@ -7,12 +12,18 @@
 //
 // Запуск:
 //
-//   `cargo ex <имя>` — один пример;
-//   `cargo run --package chillffi-py-examples --example run -- <имя>`
+// - `cargo ex <имя>`: Конкретный пример с его выводом;
+//
+// - `cargo exs`: Все примеры, кратко;
+//
+// - `cargo exv`: Все примеры, но с полным выводом из каждого.
 //
 // Алиас `ex` (в `.cargo/config.toml`) раскрывается в
 // `run --package chillffi-py-examples --example run --`, поэтому имя примера
-// приходит в `argv[1]`.
+// приходит в `argv[1]`. Алиас `exs` добавляет к этому флаг `--all` —
+// тогда в `argv[1]` приходит `--all`, и запускаются все примеры; алиас `exv`
+// добавляет ещё и `--verbose` — вывод примеров не перехватывается, а идёт
+// в консоль как есть.
 //
 // Логика (перенесена из `tests/suite.rs`):
 //
@@ -42,28 +53,42 @@
 //     отдельным вложенным `cargo build --lib --package chillffi-py` в общий
 //     `target-dir` воркспейса: так переиспользуются уже собранные зависимости.
 // =================================================================================================
-use serde_json::Value;
-use std::env;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, ExitStatus};
-// =================================================================================================
 // Harness.
 
 /// Имя пакета основного крейта — его `cdylib` собирает обвязка и ставит в `venv`.
 const MainPackage: &str = "chillffi-py";
 
+/// Флаг «запустить все примеры» (`cargo exs`).
+const AllFlag: &str = "--all";
+
+/// Флаг «показывать вывод примеров» (`cargo exv`).
+const VerboseFlag: &str = "--verbose";
+
+/// Как показывать вывод примера.
+enum Output
+{
+  /// Поток в консоль, как есть: видно всё, включая зависание (для CI).
+  Stream,
+  /// Перехват: в консоль — только статус, вывод примера — при ошибке.
+  Capture,
+}
+
 fn main() -> ExitCode
 {
-  // 1. Имя примера — из `argv[1]`.
-  let name: String = match env::args().nth(1)
+  // 1. Режим запуска: `--all` — все примеры, иначе — один пример по имени.
+  let args: Vec<String> = env::args().skip(1).collect();
+
+  let all: bool = args.iter().any(|arg| arg == AllFlag);
+  let verbose: bool = args.iter().any(|arg| arg == VerboseFlag);
+
+  if all {
+    return runAll(verbose);
+  }
+
+  let Some(name) = args.first().filter(|name| !name.is_empty()) else
   {
-    Some(name) if !name.is_empty() => name,
-    _ =>
-    {
-      eprintln!("usage: cargo ex <example-name>");
-      return ExitCode::from(2);
-    }
+    eprintln!("usage: cargo ex <example-name> | cargo exs | cargo exv");
+    return ExitCode::from(2);
   };
 
   println!("example: {name}");
@@ -76,7 +101,7 @@ fn main() -> ExitCode
   }
 
   // 3. Сам пример.
-  let script: PathBuf = examplesDir().join(&name).join("main.py");
+  let script: PathBuf = examplesDir().join(name).join("main.py");
 
   if !script.exists()
   {
@@ -84,7 +109,7 @@ fn main() -> ExitCode
     return ExitCode::FAILURE;
   }
 
-  match runScript(&script)
+  match runScript(&script, Output::Stream)
   {
     Ok(()) => ExitCode::SUCCESS,
     Err(error) =>
@@ -93,6 +118,114 @@ fn main() -> ExitCode
       ExitCode::FAILURE
     }
   }
+}
+
+/// Запускает все примеры подряд: `cargo exs` (кратко) или `cargo exv` (с выводом).
+///
+/// Подготовка окружения — один раз на все примеры, дальше каждый скрипт
+/// запускается отдельно. Упавшие примеры не прерывают прогон: итог по всем
+/// примерам — в конце.
+///
+/// Вывод: по умолчанию (`cargo exs`) — только статусы, как `cargo test`:
+/// вывод примера перехватывается и печатается, только если пример упал.
+/// С `--verbose` (`cargo exv`) — вывод идёт в консоль как есть: это режим для
+/// CI, где по логу видно, на каком примере всё встало.
+fn runAll(verbose: bool) -> ExitCode
+{
+  // 1. Подготовка окружения. Ошибка подготовки — примеры не запустятся.
+  if let Err(error) = prepare()
+  {
+    eprintln!("Setup failed: {error}");
+    return ExitCode::FAILURE;
+  }
+
+  // 2. Все примеры: `examples/<имя>/main.py`, по алфавиту.
+  let names: Vec<String> = exampleNames();
+
+  if names.is_empty()
+  {
+    eprintln!("No examples found in {}", examplesDir().display());
+    return ExitCode::FAILURE;
+  }
+
+  println!("\nrunning {} examples:", names.len());
+  // Пустая строка после заголовка — в обоих режимах одинаково.
+  println!();
+
+  let mut failed: Vec<String> = Vec::new();
+
+  for name in &names
+  {
+    let script: PathBuf = examplesDir().join(name).join("main.py");
+
+    let output: Output = if verbose { Output::Stream } else { Output::Capture };
+
+    match runScript(&script, output)
+    {
+      Ok(()) => println!("example {name} ... ok"),
+      Err(error) =>
+      {
+        println!("example {name} ... FAILED");
+        println!("{error}");
+        failed.push(name.clone());
+      }
+    }
+
+    if verbose {
+      // Пустая строка — отбивка между примерами.
+      println!();
+    }
+  }
+
+  let passed: usize = names.len() - failed.len();
+
+  if !verbose {
+    // Пустая строка перед итогом: в кратком режиме отбивки между примерами нет.
+    println!();
+  }
+
+  if failed.is_empty()
+  {
+    println!("example result: ok. {passed} passed; 0 failed\n");
+    return ExitCode::SUCCESS;
+  }
+
+  println!("failures:\n");
+
+  for name in &failed {
+    println!("    {name}");
+  }
+
+  println!("example result: FAILED. {passed} passed; {} failed\n", failed.len());
+  ExitCode::FAILURE
+}
+
+/// Имена примеров: подкаталоги `examples/`, в которых лежит `main.py`.
+///
+/// Каталог `platform` — общий модуль `platformData.py`, а не пример, поэтому
+/// его (и любой другой каталог без `main.py`) в список не попадает.
+fn exampleNames() -> Vec<String>
+{
+  let mut names: Vec<String> = Vec::new();
+
+  let Ok(entries) = fs::read_dir(examplesDir()) else {
+    return names;
+  };
+
+  for entry in entries.flatten()
+  {
+    let path: PathBuf = entry.path();
+
+    if path.is_dir() && path.join("main.py").exists()
+    {
+      if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+        names.push(name.to_string());
+      }
+    }
+  }
+
+  names.sort();
+  names
 }
 
 /// Глобальная подготовка: всё, что нужно примеру, но не нужно обычной сборке.
@@ -548,26 +681,67 @@ fn isFresh(source: &Path, output: &Path) -> bool
 
 /// Запускает питон-скрипт примера интерпретатором из `venv`.
 ///
-/// Вывод во время работы, на случай зависания.
-fn runScript(script: &Path) -> Result<(), String>
+/// `Output::Stream` — вывод идёт в консоль как есть: видно всё, включая
+/// зависание примера (режим для CI). `Output::Capture` — вывод перехватывается
+/// и показывается, только если пример упал (краткий режим, как `cargo test`).
+fn runScript(script: &Path, output: Output) -> Result<(), String>
 {
   let python: PathBuf = venvPython(&venvDir());
 
-  let status: std::io::Result<ExitStatus> = Command::new(&python)
+  let mut command: Command = Command::new(&python);
+  command
     .arg("-u")
     .arg(script)
-    .current_dir(workspaceDir())
-    .status();
+    .current_dir(workspaceDir());
 
-  match status
+  match output
   {
-    Ok(status) if status.success() => Ok(()),
-    Ok(status) => Err(format!("{}: {status}", script.display())),
-    Err(error) => Err(format!(
-      "failed to run {} ({}): {error}",
-      script.display(),
-      python.display()
-    )),
+    Output::Stream =>
+    {
+      let status: std::io::Result<ExitStatus> = command.status();
+
+      match status
+      {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(format!("{}: {status}", script.display())),
+        Err(error) => Err(format!(
+          "failed to run {} ({}): {error}",
+          script.display(),
+          python.display()
+        )),
+      }
+    }
+    Output::Capture =>
+    {
+      let output: std::io::Result<std::process::Output> = command.output();
+
+      let Ok(output) = output else {
+        return Err(format!("failed to run {}", script.display()));
+      };
+
+      if output.status.success() {
+        return Ok(());
+      }
+
+      // Вывод примера — часть сообщения об ошибке: в кратком режиме больше
+      // нечего показать, поэтому терять его нельзя.
+      let stdout: String = String::from_utf8_lossy(&output.stdout).into_owned();
+      let stderr: String = String::from_utf8_lossy(&output.stderr).into_owned();
+
+      let mut message: String = format!("{}: {}", script.display(), output.status);
+
+      for stream in [&stdout, &stderr]
+      {
+        let text: &str = stream.trim_end();
+
+        if !text.is_empty() {
+          message.push('\n');
+          message.push_str(text);
+        }
+      }
+
+      Err(message)
+    }
   }
 }
 

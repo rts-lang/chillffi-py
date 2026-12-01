@@ -65,33 +65,4 @@ jobs:
       
       # Examples check.
       - name: Run examples
-        shell: bash
-        run: |
-          set -uo pipefail
-          
-          failed=0
-          
-          while read -r name; do
-            echo "==> example: $name"
-          
-            outputFile="$(mktemp)"
-          
-            if cargo --quiet ex "$name" >"$outputFile" 2>&1; then
-              echo "    ok"
-              rm -f "$outputFile"
-            else
-              echo "    FAILED"
-              cat "$outputFile"
-              rm -f "$outputFile"
-              failed=1
-            fi
-          
-          done < <(
-            for script in chillffi-py-examples/examples/*/main.py; do
-              basename "$(dirname "$script")"
-            done |
-              tr -d '\r' |
-              sort -u
-          )
-          
-          exit "$failed"
+        run: cargo exv

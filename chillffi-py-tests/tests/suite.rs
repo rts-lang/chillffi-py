@@ -1,3 +1,8 @@
+use serde_json::Value;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, ExitStatus};
 // =================================================================================================
 // `tests/suite.rs` — запуск питон-тестов по `cargo test`.
 //
@@ -21,14 +26,6 @@
 // (`chillffi-py-examples/examples/run.rs`): `venv` — `<корень воркспейса>/.venv`, `cdylib`
 // собирается вложенным `cargo build --lib --package chillffi-py` в общий `target-dir`.
 // =================================================================================================
-
-use serde_json::Value;
-use std::env;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, ExitStatus};
-
-// =================================================================================================
 // Harness.
 
 /// Имя пакета основного крейта — его `cdylib` собирает обвязка и ставит в `venv`.
@@ -46,7 +43,7 @@ fn main() -> ExitCode
   // 2. Все тесты: `tests/<имя>/main.py`, по алфавиту.
   let names: Vec<String> = testNames();
 
-  println!("\nrunning {} python tests", names.len());
+  println!("\nrunning {} python tests:", names.len());
 
   let mut failed: Vec<String> = Vec::new();
 

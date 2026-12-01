@@ -1,2 +1,7 @@
 [alias]
 ex = "run --package chillffi-py-examples --example run --"
+# `cargo ex <example>` — конкретный пример с его выводом.
+exs = "ex --all"
+# `cargo exs` — все примеры подряд, кратко.
+exv = "ex --all --verbose"
+# `cargo exv` — все примеры подряд, но с полным выводом из каждого.
