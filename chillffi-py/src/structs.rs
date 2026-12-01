@@ -5,8 +5,7 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyBytes, PyType};
 // =================================================================================================
-// structs.rs — движок структур: `Type` и `StructValue`
-// (зеркало `chillffi/src/ffi/types`).
+// `structs.rs` — движок структур: `Type` и `StructValue` (зеркало `chillffi/src/ffi/types`).
 //
 // Три уровня структур ядра, все проброшены:
 //
@@ -159,7 +158,7 @@ impl PyFfiType
   }
 
   /// Сравнение форм (ядро не даёт `PartialEq` для `Type` наружу — сравниваем
-  /// канонический Debug).
+  /// канонический `Debug`).
   fn __eq__(&self, other: &Bound<'_, PyAny>) -> PyResult<bool>
   {
     match other.cast::<PyFfiType>()
@@ -214,15 +213,15 @@ pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
 }
 
 // =================================================================================================
-// StructValue (python): DynamicList/StructValue ядра — один класс
+// `StructValue` (python): `DynamicList`/`StructValue` ядра — один класс.
 
 /// Структура: по значению в `.arg()` и результат `.resultStruct([...])` /
 /// `scope.readDynamicStruct(...)` — один класс, как в ядре (`DynamicList` и
 /// `StructValue` там — одна representation).
 ///
 /// Построение — список полей, типы inferred из значений (`StructValue::new`
-/// в Rust: `Arg::from(10i32)` здесь `chillffi.I32(10)` — голый int ушёл бы
-/// как i64 и сломал бы ABI-классификацию):
+/// в Rust: `Arg::from(10i32)` здесь `chillffi.I32(10)` — голый `int` ушёл бы
+/// как `i64` и сломал бы ABI-классификацию):
 ///
 /// ```python
 /// point = chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])
@@ -279,7 +278,7 @@ impl PyStructValue
     self.fields.is_empty()
   }
 
-  /// Поле по индексу (прочитанное значение: int/float/bool/адрес/StructValue).
+  /// Поле по индексу (прочитанное значение: `int`/`float`/`bool`/`адрес`/`StructValue`).
   fn get(&self, py: Python<'_>, index: isize) -> PyResult<Py<PyAny>>
   {
     let values: &Vec<Py<PyAny>> = self.received()?;
@@ -408,7 +407,7 @@ pub(crate) fn structValueToPython(
         structValueToPython(py, &inner, nested)?
       }
 
-      // Целые: знак по семантике типа (i64 → Int, u64 → UInt), как `dispatch`.
+      // Целые: знак по семантике типа (`i64` → `Int`, `u64` → `UInt`), как `dispatch`.
       FfiType::I8 =>
       {
         let v: i8 = structValue.get::<i8>(index).map_err(toTypeErr)?;
@@ -509,8 +508,8 @@ fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec
   Ok(fields)
 }
 
-/// Построенная в Python структура → `Vec<Arg>` ядра (для
-/// `Scope::writeDynamicStruct` — значения полей там идут списком `Arg`).
+/// Построенная в Python структура → `Vec<Arg>` ядра
+/// (для `Scope::writeDynamicStruct` — значения полей там идут списком `Arg`).
 pub(crate) fn argsFromPy(values: &Bound<'_, PyAny>) -> PyResult<Vec<chillffi::ffi::types::primitive::Arg>>
 {
   let mut args: Vec<chillffi::ffi::types::primitive::Arg> = Vec::new();

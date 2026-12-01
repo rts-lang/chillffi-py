@@ -5,20 +5,20 @@
 
 // Модули: реализация разложена по тематике.
 //
-//   scope.rs    — удерживаемый scope, `Scope` и движок структур (`allocStruct`,
+//   `scope.rs`    — удерживаемый scope, `Scope` и движок структур (`allocStruct`,
 //                 `readDynamicStruct`/`writeDynamicStruct`, `readMemory`);
-//   library.rs  — `Library` и `CallBuilder`;
-//   args.rs     — типизированные аргументы вызова;
-//   bridge.rs   — вызов символа и выбор типа результата;
-//   callback.rs — питоновская функция как C function pointer;
-//   memory.rs   — блок памяти в куче клона + `readStruct`/`writeStruct`;
-//   structs.rs  — `Type` и `StructValue`: движок структур (зеркало
+//   `library.rs`  — `Library` и `CallBuilder`;
+//   `args.rs`     — типизированные аргументы вызова;
+//   `bridge.rs`   — вызов символа и выбор типа результата;
+//   `callback.rs` — питоновская функция как C function pointer;
+//   `memory.rs`   — блок памяти в куче клона + `readStruct`/`writeStruct`;
+//   `structs.rs`  — `Type` и `StructValue`: движок структур (зеркало
 //                 `chillffi/src/ffi/types`);
-//   error.rs    — `FFIError` → `PyErr`;
-//   errnoPolicy.rs — глобальный уровень errno-политики (`setGlobalReadErrno`);
-//   pytypes.rs  — питоновские типы FFI (зеркало `Type` из `chillffi`) + интероп ctypes;
-//   pathResolver.rs — глобальный резолвер путей (`addGlobalSearchPath`);
-//   zygote.rs   — entry зиготы.
+//   `error.rs`    — `FFIError` → `PyErr`;
+//   `errnoPolicy.rs` — глобальный уровень errno-политики (`setGlobalReadErrno`);
+//   `pytypes.rs`  — питоновские типы FFI (зеркало `Type` из `chillffi`) + интероп ctypes;
+//   `pathResolver.rs` — глобальный резолвер путей (`addGlobalSearchPath`);
+//   `zygote.rs`   — entry зиготы.
 
 // =================================================================================================
 mod args;
@@ -49,7 +49,7 @@ pub use crate::zygote::chillffiRunZygote;
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
 // =================================================================================================
-// setup
+// Setup.
 
 /// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать Main Zygote
 /// (host — интерпретатор, у `chillffi` нет своего `main()`/`ctor` здесь).
@@ -79,7 +79,7 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
         std::ffi::OsString::from(bootstrap)
       ]
     );
-    // false (уже настроено, повторный `import`) — молча игнорируем.
+    // `false` (уже настроено, повторный `import`) — молча игнорируем.
   }
 
   module.add("__version__", env!("CARGO_PKG_VERSION"))?;

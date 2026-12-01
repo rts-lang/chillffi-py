@@ -7,7 +7,7 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 // =================================================================================================
-// args.rs — типизированные аргументы вызова.
+// `args.rs` — типизированные аргументы вызова.
 //
 // `FfiArgValue` — Python-объект → типизированный C-аргумент (`pyToFfiArg`),
 // приклеивание к билдеру — `pushArg` / `pushVariadicArg`.
@@ -51,7 +51,7 @@ pub enum FfiArgValue
   CString(std::ffi::CString),
   RawString(Vec<u8>),
 
-  /// `Value::String` — utf8-байты; клон передаст C как (`ptr`, `len`).
+  /// `Value::String` — `utf8`-байты; клон передаст C как (`ptr`, `len`).
   String(String),
 
   /// Зарегистрированный в клоне колбэк (`Value::Function(id)`).
@@ -63,13 +63,13 @@ pub enum FfiArgValue
   /// Структура по значению (`Value::Struct`) — `chillffi.StructValue([...])`.
   /// Поля — те же `FfiArgValue`; `worker` сериализует в транзитный буфер
   /// (`structLayout` + `writeStructAt` на клоне). Полем строки могут быть только
-  /// CString/RawString (один указатель); голый `str` (ptr+len) полем быть
+  /// `CString`/`RawString` (один указатель); голый `str` (`ptr`+`len`) полем быть
   /// не может — как в Rust.
   Struct(Vec<FfiArgValue>)
 }
 
 /// Динамический аргумент → типизированный.
-/// bool проверяется до int: в Python bool — подкласс int.
+/// `bool` проверяется до `int`: в Python `bool` — подкласс `int`.
 /// Наши типы (`chillffi.I32(...)` и т.д.) и ctypes-инстансы проверяются
 /// до голых int/float — явный тип перебивает конвертацию по значению.
 pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
@@ -79,12 +79,12 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   }
 
   // Структура по значению (`chillffi.StructValue([...])`) → `Value::Struct`.
-  // Вложенные структуры — рекурсивно (поля уже сконвертированы в #[new]).
+  // Вложенные структуры — рекурсивно (поля уже сконвертированы в `#[new]`).
   if let Ok(structRef) = object.cast::<crate::structs::PyStructValue>() {
     return Ok(FfiArgValue::Struct(structRef.borrow().fields.clone()));
   }
 
-  // Зарегистрированный колбэк → `Value::Function(id)` (clone резолвит в code pointer).
+  // Зарегистрированный колбэк → `Value::Function(id)` (`clone` резолвит в code `pointer`).
   if let Ok(callbackRef) = object.cast::<PyCallback>() {
     return Ok(FfiArgValue::Callback(callbackRef.borrow().handle));
   }
@@ -99,7 +99,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
     return Ok(arg);
   }
 
-  // ctypes-инстансы: тип берётся из `_type_` (`c_int32` → `i32`, `c_char_p` → `CString`,
+  // `ctypes`-инстансы: тип берётся из `_type_` (`c_int32` → `i32`, `c_char_p` → `CString`,
   // `NULL`-указатели → `Pointer(0)`; хост-адреса отклоняются — изоляция).
   if let Some(arg) = ctypesArg(&object)? {
     return Ok(arg);
@@ -125,8 +125,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   // C-аргумента (`const char*`, `size_t`) — как `&str` в Rust (`Value::String`).
   // `NUL` внутри легален: длина идёт рядом, `NUL`-терминация не требуется.
   // `NUL`-терминированные параметры — явно `chillffi.CString(...)` (ветка выше).
-  if let Ok(s) = object.extract::<String>()
-  {
+  if let Ok(s) = object.extract::<String>() {
     return Ok(FfiArgValue::String(s));
   }
   Err(PyRuntimeError::new_err(format!(
@@ -183,30 +182,30 @@ pub fn pushVariadicArg<'a, 'g>(builder: VariadicCallBuilder<'a, 'g>, arg: &FfiAr
 
 /// `FfiArgValue` → публичный `chillffi::Arg`. Общий конвертер для всех путей:
 /// поля `StructValue`, значения `Scope::writeDynamicStruct` и пути через
-/// `Scope::callPointer` (bridge.rs). `Struct` — рекурсивно.
+/// `Scope::callPointer` (`bridge.rs`). `Struct` — рекурсивно.
 pub(crate) fn valueToArg(value: &FfiArgValue) -> Arg
 {
   match value
   {
-    FfiArgValue::U64(v)      => Arg::from(*v),
-    FfiArgValue::U32(v)      => Arg::from(*v),
-    FfiArgValue::U16(v)      => Arg::from(*v),
-    FfiArgValue::U8(v)       => Arg::from(*v),
-    FfiArgValue::Usize(v)    => Arg::from(*v),
-    FfiArgValue::I64(v)      => Arg::from(*v),
-    FfiArgValue::I32(v)      => Arg::from(*v),
-    FfiArgValue::I16(v)      => Arg::from(*v),
-    FfiArgValue::I8(v)       => Arg::from(*v),
-    FfiArgValue::Isize(v)    => Arg::from(*v),
-    FfiArgValue::F64(v)      => Arg::from(*v),
-    FfiArgValue::F32(v)      => Arg::from(*v),
-    FfiArgValue::Bool(v)     => Arg::from(*v),
-    FfiArgValue::CString(v)    => Arg::from(v.clone()),
-    FfiArgValue::RawString(v)  => Arg::from(v.clone()),
-    FfiArgValue::String(v)     => Arg::from(v.clone()),
-    FfiArgValue::Callback(v)   => Arg::from(*v),
-    FfiArgValue::Pointer(v)    => Arg::from(FfiPointer(*v)),
-    FfiArgValue::Struct(v)     => Arg::from(FfiStructValue::new(v.iter().map(valueToArg)))
+    FfiArgValue::U64(v)       => Arg::from(*v),
+    FfiArgValue::U32(v)       => Arg::from(*v),
+    FfiArgValue::U16(v)       => Arg::from(*v),
+    FfiArgValue::U8(v)        => Arg::from(*v),
+    FfiArgValue::Usize(v)     => Arg::from(*v),
+    FfiArgValue::I64(v)       => Arg::from(*v),
+    FfiArgValue::I32(v)       => Arg::from(*v),
+    FfiArgValue::I16(v)       => Arg::from(*v),
+    FfiArgValue::I8(v)        => Arg::from(*v),
+    FfiArgValue::Isize(v)     => Arg::from(*v),
+    FfiArgValue::F64(v)       => Arg::from(*v),
+    FfiArgValue::F32(v)       => Arg::from(*v),
+    FfiArgValue::Bool(v)      => Arg::from(*v),
+    FfiArgValue::CString(v)   => Arg::from(v.clone()),
+    FfiArgValue::RawString(v) => Arg::from(v.clone()),
+    FfiArgValue::String(v)    => Arg::from(v.clone()),
+    FfiArgValue::Callback(v)  => Arg::from(*v),
+    FfiArgValue::Pointer(v)   => Arg::from(FfiPointer(*v)),
+    FfiArgValue::Struct(v)    => Arg::from(FfiStructValue::new(v.iter().map(valueToArg)))
   }
 }
 

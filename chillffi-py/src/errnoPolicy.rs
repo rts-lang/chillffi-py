@@ -1,8 +1,7 @@
 use pyo3::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 // =================================================================================================
-// errnoPolicy.rs — глобальный уровень errno-политики
-// (зеркало `chillffi/src/errnoPolicy.rs`).
+// `errnoPolicy.rs` — глобальный уровень errno-политики (зеркало `chillffi/src/errnoPolicy.rs`).
 //
 // Приоритет уровней: per-call (`.errno()`/`.noErrno()`, `library.rs`) >
 // скоуп (`scope.setReadErrno`, `scope.rs`) > глобальный дефолт (этот файл).

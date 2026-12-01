@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBytes, PyType};
 use std::sync::Arc;
 // =================================================================================================
-// memory.rs — блок памяти в куче клона.
+// `memory.rs` — блок памяти в куче клона.
 //
 // `Memory` — проброс `AllocatedMemory` + `Scope::readMemory`/`writeMemory`:
 // данные живут в клоне, хост читает/пишет их через IPC. Освобождение — RAII.
@@ -125,8 +125,8 @@ impl PyMemory
       )));
     }
 
-    // Читаем только байты, нужные типу — не весь блок (как readStruct в ядре).
-    // Чтение идёт на потоке-владельце клона (ScopeSlot::withScope).
+    // Читаем только байты, нужные типу — не весь блок (как `readStruct` в ядре).
+    // Чтение идёт на потоке-владельце клона (`ScopeSlot::withScope`).
     let address: usize = self.address;
     let slot: Arc<ScopeSlot> = self.slot.clone();
     let bytes: Vec<u8> = py.detach(move ||
@@ -179,7 +179,7 @@ impl PyMemory
       )));
     }
 
-    // Байты инстанса (buffer protocol) — как bytemuck::bytes_of в Rust.
+    // Байты инстанса (buffer protocol) — как `bytemuck::bytes_of` в Rust.
     let bytes: Bound<'_, PyAny> = py.import("builtins")?.getattr("bytes")?.call1((value,))?;
     let data: Vec<u8> = bytes.extract()?;
     let address: usize = self.address;

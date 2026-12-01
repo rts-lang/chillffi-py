@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBytes, PyDict, PyModule, PyTuple};
 use std::sync::Arc;
 // =================================================================================================
-// callback.rs — питоновская функция как C function pointer.
+// `callback.rs` — питоновская функция как C function `pointer`.
 //
 // Тело уезжает в клон маршаленным кодом + pickled-окружением и исполняется там
 // же, где живут данные. Хост-сторона — `buildCallbackSendable`, клон-сторона —
@@ -17,13 +17,13 @@ use std::sync::Arc;
 // =================================================================================================
 
 /// Тег сайта колбэка: декодер `pyCallbackDecode` применяется в клоне
-/// только к payload с этим тегом.
+/// только к `payload` с этим тегом.
 const CALLBACK_SITE_TAG: &str = "chillffi-py:pyCallback";
 const CALLBACK_CODE_MAX: usize = 4096;
 const CALLBACK_DEFAULTS_MAX: usize = 512;
 const CALLBACK_GLOBALS_MAX: usize = 1024;
 
-// Коды типов в payload (своя кодировка — байты едят бит-копией).
+// Коды типов в `payload` (своя кодировка — байты едят бит-копией).
 const TAG_VOID: u8 = 0;
 const TAG_I8: u8 = 1;
 const TAG_I16: u8 = 2;
@@ -192,7 +192,7 @@ pub fn buildCallbackSendable(
   returnType: (u8, FfiType)
 ) -> PyResult<Sendable>
 {
-  // Тело должно быть честной функцией: __code__ / __defaults__ / __globals__.
+  // Тело должно быть честной функцией: `__code__` / `__defaults__` / `__globals__`.
   let codeObj: Bound<'_, PyAny> = callbackFn.getattr("__code__").map_err(|_|
     PyRuntimeError::new_err(
       "callback must be a plain function or lambda (with __code__): functools.partial and callable objects are not supported"
@@ -206,7 +206,7 @@ pub fn buildCallbackSendable(
     )));
   }
 
-  // Тело: marshal(code) — то, что реально исполнится в клоне.
+  // Тело: `marshal(code)` — то, что реально исполнится в клоне.
   let marshalMod: Bound<'_, PyModule> = py.import("marshal")?;
   let codeBytes: Vec<u8> = marshalMod.call_method1("dumps", (codeObj.clone(),))?.extract()?;
   if codeBytes.len() > CALLBACK_CODE_MAX
@@ -216,7 +216,7 @@ pub fn buildCallbackSendable(
     )));
   }
 
-  // Захваты через default-args: pickle(__defaults__).
+  // Захваты через default-args: `pickle(__defaults__)`.
   let pickled: Vec<u8> =
   {
     let pickleMod: Bound<'_, PyModule> = py.import("pickle")?;
@@ -236,9 +236,9 @@ pub fn buildCallbackSendable(
     }
   };
 
-  // Захваты через глобальные имена: снимок co_names ∩ __globals__ (pickle).
-  // Это питоновский аналог «captures строго Copy» из `chillffi`: значения
-  // должны быть picklable (int/str/bool/...).
+  // Захваты через глобальные имена: снимок `co_names` ∩ `__globals__` (`pickle`).
+  // Это питоновский аналог `captures строго Copy` из `chillffi`: значения
+  // должны быть picklable (`int`/`str`/`bool`/...).
   let globalsBytes: Vec<u8> =
   {
     let pickleMod: Bound<'_, PyModule> = py.import("pickle")?;
@@ -247,8 +247,8 @@ pub fn buildCallbackSendable(
     let snapshot: Bound<'_, PyDict> = PyDict::new(py);
     for name in &names
     {
-      // В снимок идут только picklable-значения: имена импортов (модули)
-      // в co_names попадают, но не сериализуются — тело импортирует их само.
+      // В снимок идут только `picklable`-значения: имена импортов (модули)
+      // в `co_names` попадают, но не сериализуются — тело импортирует их само.
       if let Some(value) = fnGlobals.get_item(name)?
       {
         if pickleMod.call_method1("dumps", (value.clone(),)).is_ok() {
@@ -285,7 +285,7 @@ pub fn buildCallbackSendable(
   state.globals[..globalsBytes.len()].copy_from_slice(&globalsBytes);
 
   // Тот же механизм, что у `callback!` внутри: fn-указатель декодера этого
-  // `.so` → смещение относительно moduleBase; клон разрешает его по своей базе
+  // `.so` → смещение относительно `moduleBase`; клон разрешает его по своей базе
   // того же `.so` и вызывает наш `decodeImpl`.
   type DecodeFnSignature = fn(u64, u64, &[u8]) -> Result<ErasedCallable, CallError>;
   let decodeFn: DecodeFnSignature = pyCallbackDecode;
@@ -303,9 +303,9 @@ pub fn buildCallbackSendable(
 }
 
 /// Клон-сторона: вызывается из `chillffi::ffi::callback::decode` (`worker.rs`,
-/// при `RegisterCallback`) через разрешённый по moduleBase fn-указатель.
+/// при `RegisterCallback`) через разрешённый по `moduleBase` fn-указатель.
 /// Проверяет оба тега — как `decodeImpl` из `callback!` — и собирает
-/// `ErasedCallable` с конкретным Output-типом по returnType.
+/// `ErasedCallable` с конкретным Output-типом по `returnType`.
 fn pyCallbackDecode(
   siteTag: u64,
   argsOutputTag: u64,
@@ -473,7 +473,7 @@ impl PyCallbackResult for FfiPointer
 }
 
 /// Один C-аргумент → питоновский объект (под GIL клона).
-/// Указатель остаётся адресом клона — тело разыменовывает его ctypes-ом.
+/// Указатель остаётся адресом клона — тело разыменовывает его `ctypes`-ом.
 fn callbackArgToPython(
   py: Python<'_>,
   args: &DynamicList,
@@ -529,12 +529,12 @@ fn callbackArgToPython(
   })
 }
 
-/// Исполнение питоновского тела в клоне: распаковка marshal/pickle,
+/// Исполнение питоновского тела в клоне: распаковка `marshal`/`pickle`,
 /// сборка функции, вызов, плоский результат. Работает под GIL того же
 /// интерпретатора, что поднял зиготу (`python -I -c "...chillffiRunZygote..."`):
 /// ctypes отпустил GIL на время `chillffiRunZygote`, поэтому
 /// `PyGILState_Ensure` трэмполина честно захватывает его обратно —
-/// тот же шаблон, что у ctypes-callbacks.
+/// тот же шаблон, что у `ctypes`-callbacks.
 fn runCallbackPython(
   py: Python<'_>,
   state: &PyCallbackState,
@@ -575,7 +575,7 @@ fn runCallbackPython(
         }
       }
 
-      // Функция: FunctionType(code, globals, name=None, argdefs, closure=None).
+      // Функция: `FunctionType(code, globals, name=None, argdefs, closure=None)`.
       let defaultsObj: Py<PyAny> = if state.defaultsLen > 0
       {
         let defaultsBytes: &[u8] = &state.defaults[..state.defaultsLen as usize];
@@ -621,9 +621,9 @@ fn runCallbackPython(
         }
         Err(err) =>
         {
-          // Исключение питоновского тела: traceback в stderr клона (виден
-          // на терминале), затем ошибка уходит как CallbackPanicked →
-          // `FFIError` на хосте — зеркально панике closure в Rust.
+          // Исключение питоновского тела: `traceback` в `stderr` клона (виден
+          // на терминале), затем ошибка уходит как `CallbackPanicked` →
+          // `FFIError` на хосте — зеркально панике `closure` в Rust.
           let stderr: Result<Bound<'_, PyAny>, _> =
             py.import("sys").and_then(|sys| sys.getattr("stderr"));
           if let Ok(stderr) = stderr {
@@ -645,7 +645,7 @@ fn runCallbackPython(
 }
 
 /// Типизированный вход для `ErasedCallable::fromStateAndFn` — Output-тип
-/// фиксируется в pyCallbackDecode по returnType. Паника ловится
+/// фиксируется в pyCallbackDecode по `returnType`. Паника ловится
 /// `catch_unwind` в трэмполине `chillffi` → CallbackPanicked → `FFIError`.
 fn callPyCallback<T: chillffi::ffi::types::primitive::FfiPrimitive + PyCallbackResult>(
   state: &PyCallbackState,

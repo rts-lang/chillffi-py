@@ -1,6 +1,6 @@
 use pyo3::prelude::*;
 // =================================================================================================
-// pathResolver.rs — глобальный резолвер путей (проброс `chillffi/src/pathResolver.rs`).
+// `pathResolver.rs` — глобальный резолвер путей (проброс `chillffi/src/pathResolver.rs`).
 //
 // Уровней два: локальный — `scope.addSearchPath(dir)` (`scope.rs`),
 // глобальный — `chillffi.addGlobalSearchPath(dir)` (этот файл). Сам резолв

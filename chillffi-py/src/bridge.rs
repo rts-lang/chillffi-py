@@ -17,7 +17,7 @@ use pyo3::types::PyAny;
 // и вариативным билдером.
 // =================================================================================================
 
-/// Результат вызова в Rust-представлении; в Python конвертируется после detach.
+/// Результат вызова в Rust-представлении; в Python конвертируется после `detach`.
 #[derive(Debug)]
 pub enum RetVal
 {
@@ -45,7 +45,7 @@ pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyRe
 }
 
 // =================================================================================================
-// bridge.rs: callPointerWithScope
+// `bridge.rs`: `callPointerWithScope`.
 
 /// Наши `FfiArgValue` → публичный `chillffi::Arg` для `Scope::callPointer`
 /// (делегирует `valueToArg`, `args.rs`).
@@ -111,7 +111,7 @@ pub fn callPointerWithScope(
 }
 
 // =================================================================================================
-// bridge.rs: callExternalWithScope
+// `bridge.rs`: `callExternalWithScope`.
 
 /// Загружает библиотеку в удерживаемом scope
 /// и зовёт её метод. Один и тот же scope на всём протяжении `with`-блока
@@ -148,8 +148,8 @@ pub fn callExternalStructWithScope(
 }
 
 /// Общая сборка цепочки: библиотека в удерживаемом scope, фиксированные
-/// аргументы → consuming `.variadic()` при заданной границе → errno-флаг.
-/// Билдер заимствует локальные scope/lib — наружу не выходит: финализатор
+/// аргументы → consuming `.variadic()` при заданной границе → `errno`-флаг.
+/// Билдер заимствует локальные `scope`/`lib` — наружу не выходит: финализатор
 /// применяется здесь же, внутри заимствования (замыкание получает готовый
 /// билдер). Всё исполняется на потоке-владельце клона (`ScopeSlot::withScope`),
 /// поэтому вызов безопасен с любого потока хоста.
@@ -165,7 +165,9 @@ fn withBuilder<R>(
 where
   R: Send + 'static
 {
-  if !slot.isOpen() { return Err(FFIError::Other("scope is closed".to_string())); }
+  if !slot.isOpen() {
+    return Err(FFIError::Other("scope is closed".to_string()));
+  }
 
   let split: usize = fixedArgs.unwrap_or(args.len());
   if fixedArgs.is_some() && split >= args.len()
@@ -186,8 +188,7 @@ where
     let lib: Library<'_> = scope.load(&libraryPath)?;
     let mut builder: CallBuilder<'_, '_> = lib.call(&methodName);
 
-    for arg in &args[..split]
-    {
+    for arg in &args[..split] {
       builder = pushArg(builder, arg);
     }
     let errnoBuilder: Expect<'_, '_> = match fixedArgs
@@ -195,8 +196,7 @@ where
       Some(_) =>
       {
         let mut variadic: VariadicCallBuilder<'_, '_> = builder.variadic();
-        for arg in &args[split..]
-        {
+        for arg in &args[split..] {
           variadic = pushVariadicArg(variadic, arg);
         }
         Expect::Variadic(if errno { variadic.errno() } else { variadic })
@@ -208,13 +208,16 @@ where
 }
 
 // -------------------------------------------------------------------------------------------------
-// Диспетчер типа результата
+// Диспетчер типа результата.
 
 /// Единый интерфейс над обычным и вариативным билдером — в `chillffi` у обоих
 /// одинаковые финализаторы `.result::<T>()` / `.void()`.
 enum Expect<'a, 'g>
 {
+  // todo desc
   Normal(CallBuilder<'a, 'g>),
+  
+  // todo desc
   Variadic(VariadicCallBuilder<'a, 'g>)
 }
 

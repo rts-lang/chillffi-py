@@ -19,7 +19,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 // =================================================================================================
-// scope.rs — удерживаемый FFI-скоуп и его питоновская обёртка.
+// `scope.rs` — удерживаемый FFI-скоуп и его питоновская обёртка.
 //
 // `ScopeSlot` — ленивый слот. `FFIScope` живёт на выделенном потоке-владельце:
 // стек зигот `chillffi` thread-local, поэтому клон нельзя ни перенести, ни позвать
@@ -79,12 +79,10 @@ impl ScopeSlot
   {
     let mut txSlot: MutexGuard<'_, Option<Sender<WorkerMsg>>> =
       self.tx.lock().expect("scope mutex poisoned");
-    if self.closed.load(Ordering::SeqCst)
-    {
+    if self.closed.load(Ordering::SeqCst) {
       return Err(FFIError::Other("scope is closed".to_string()));
     }
-    if txSlot.is_some()
-    {
+    if txSlot.is_some() {
       return Ok(());
     }
 
@@ -143,8 +141,7 @@ impl ScopeSlot
     {
       let txSlot: MutexGuard<'_, Option<Sender<WorkerMsg>>> =
         self.tx.lock().expect("scope mutex poisoned");
-      if self.closed.load(Ordering::SeqCst)
-      {
+      if self.closed.load(Ordering::SeqCst) {
         return Err(FFIError::Other("scope is closed".to_string()));
       }
       let tx: Sender<WorkerMsg> = txSlot
@@ -194,7 +191,7 @@ impl ScopeSlot
     *self.readErrno.lock().expect("errno mutex poisoned")
   }
 
-  /// Errno последней операции на клоне этого скоупа (не thread-local вызывающего).
+  /// Errno последней операции на клоне этого скоупа (не `thread-local` вызывающего).
   pub fn lastErrno(&self) -> Option<i32>
   {
     *self.lastErrno.lock().expect("errno mutex poisoned")
@@ -212,18 +209,15 @@ impl ScopeSlot
     {
       let mut txSlot: MutexGuard<'_, Option<Sender<WorkerMsg>>> =
         self.tx.lock().expect("scope mutex poisoned");
-      if self.closed.swap(true, Ordering::SeqCst)
-      {
+      if self.closed.swap(true, Ordering::SeqCst) {
         return;
       }
       txSlot.take()
     };
-    if let Some(tx) = tx
-    {
+    if let Some(tx) = tx {
       let _ = tx.send(WorkerMsg::Shutdown);
     }
-    if let Some(handle) = self.worker.lock().expect("worker mutex poisoned").take()
-    {
+    if let Some(handle) = self.worker.lock().expect("worker mutex poisoned").take() {
       let _ = handle.join();
     }
   }
@@ -232,12 +226,10 @@ impl ScopeSlot
 // todo desc
 fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 {
-  if let Some(message) = payload.downcast_ref::<&str>()
-  {
+  if let Some(message) = payload.downcast_ref::<&str>() {
     return (*message).to_string();
   }
-  if let Some(message) = payload.downcast_ref::<String>()
-  {
+  if let Some(message) = payload.downcast_ref::<String>() {
     return message.clone();
   }
   "scope worker panicked".to_string()
@@ -262,6 +254,7 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 #[pyclass(name = "Scope")]
 pub struct Scope
 {
+  // todo desc
   slot: Arc<ScopeSlot>
 }
 
@@ -415,7 +408,7 @@ impl Scope
   /// по адресу клона под формой из рантайма. Значения — список аргументов
   /// (те же, что в `.arg()`); поле-указатель — `chillffi.Pointer(...)` с
   /// адресом клона; ширина значения должна совпадать с типом поля
-  /// (`chillffi.I32(...)` под `Type.I32` — голый int ушёл бы как i64).
+  /// (`chillffi.I32(...)` под `Type.I32` — голый `int` ушёл бы как `i64`).
   ///
   /// ```python
   /// scope.writeDynamicStruct(data.address(), shape, [chillffi.I32(len(values)), chillffi.Pointer(valuesMem)])
@@ -445,7 +438,7 @@ impl Scope
   /// `chillffi` `Scope::readMemory` (статический в Rust) — читает `length`
   /// байт по произвольному адресу клона. Для блоков `scope.alloc` есть
   /// удобный `Memory.read()`; этот метод — про адреса, вернувшиеся из C
-  /// (поле-указатель структуры, calloc, ...).
+  /// (поле-указатель структуры, `calloc`, ...).
   ///
   /// ```python
   /// valuesPtr = fields.get(1)  # int *values из struct Data
@@ -501,7 +494,7 @@ impl Scope
   }
 
   /// `chillffi` `Scope::callback` + `callback!` — питоновская функция как
-  /// C function pointer. Тело уезжает в клон байтами (marshal/pickle) и
+  /// C function `pointer`. Тело уезжает в клон байтами (`marshal`/`pickle`) и
   /// исполняется тем же интерпретатором, что поднял зиготу, — там же,
   /// где живут данные. Сигнатура: "i32(pointer,pointer)", токены как у
   /// `.result()`: `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void`.
@@ -546,7 +539,7 @@ impl Scope
   }
 
   /// Проброс `Scope::load`: резолвит путь (локальный resolver скоупа → глобальный
-  /// → как дано) и возвращает хэндл библиотеки, привязанный к этому скоупу.
+  /// → как дано) и возвращает хэндл библиотеки, привязанный к этому `scope`.
   /// Сам dlopen не происходит ни здесь, ни вообще на стороне хоста: клон
   /// загружает библиотеку лениво при первом вызове и кэширует по пути.
   fn load(&self, py: Python<'_>, libraryPath: String) -> PyResult<PyLib>
@@ -583,7 +576,7 @@ impl Scope
 
 /// Адрес в пространстве клона для `scope.pointer(addr)`:
 /// `int` (то, что вернул C — `signal()`/`calloc`, или `Memory.address()`),
-/// либо сам `Memory`/`chillffi.Pointer`. Голый int — как `impl Into<usize>`
+/// либо сам `Memory`/`chillffi.Pointer`. Голый `int` — как `impl Into<usize>`
 /// в Rust: валидность адреса — на вызывающем (изоляция переживёт промах).
 fn addressValue(object: &Bound<'_, PyAny>) -> PyResult<usize>
 {

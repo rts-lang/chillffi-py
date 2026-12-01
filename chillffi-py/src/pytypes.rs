@@ -1,14 +1,14 @@
-// pytypes.rs — питоновские типы FFI: зеркало `Type` из `chillffi`
-// (`chillffi.I32(-7)`, `chillffi.Pointer(...)`, строковые типы) + интероп
-// с ctypes (инстансы как аргументы, классы в `.result()`).
-// =================================================================================================
 use crate::args::FfiArgValue;
 use crate::memory::PyMemory;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyType};
 // =================================================================================================
-// Числовые типы: I8..I64, Isize, U8..U64, Usize, F32, F64, Bool
+// `pytypes.rs` — питоновские типы FFI: зеркало `Type` из `chillffi`
+// (`chillffi.I32(-7)`, `chillffi.Pointer(...)`, строковые типы) + интероп
+// с `ctypes` (инстансы как аргументы, классы в `.result()`).
+// =================================================================================================
+// Числовые типы: `I8..I64`, `Isize`, `U8..U64`, `Usize`, `F32`, `F64`, `Bool`.
 
 /// Реализует типизированный целочисленный pyclass:
 /// Python int с проверкой диапазона (выход за границу — ошибка).
@@ -94,14 +94,14 @@ macro_rules! typedFloat
     #[pymethods]
     impl $class
     {
-      /// Python int|float.
+      /// Python `int`|`float`.
       #[new]
       fn new(value: f64) -> Self
       {
         Self { value: value as $rust }
       }
 
-      /// Значение как Python float (f64).
+      /// Значение как Python `float` (`f64`).
       #[getter]
       fn value(&self) -> f64
       {
@@ -137,7 +137,7 @@ pub(crate) struct TypedBool
 #[pymethods]
 impl TypedBool
 {
-  /// Python bool.
+  /// Python `bool`.
   #[new]
   fn new(value: bool) -> Self
   {
@@ -165,7 +165,7 @@ impl TypedBool
 }
 
 // =================================================================================================
-// Pointer: сырой адрес в пространстве клона (Value::Pointer)
+// `Pointer`: сырой адрес в пространстве клона (`Value::Pointer`).
 
 /// `Pointer` — один C-аргумент, сырой адрес (`void*`).
 ///
@@ -209,7 +209,7 @@ impl TypedPointer
     Ok(Self { address: address as usize })
   }
 
-  /// Адрес как Python int.
+  /// Адрес как Python `int`.
   #[getter]
   fn value(&self) -> usize
   {
@@ -230,7 +230,7 @@ impl TypedPointer
 }
 
 // =================================================================================================
-// Строковые типы: CString / RawString / String (ptr+len)
+// Строковые типы: `CString` / `RawString` / `String` (`ptr`+`len`).
 
 /// `CString` — один C-аргумент, `NUL`-терминированный (`const char*`).
 /// Явный тип — как литерал `c"..."` в Rust: `NUL`-терминированные параметры
@@ -246,7 +246,7 @@ pub(crate) struct TypedCString
 #[pymethods]
 impl TypedCString
 {
-  /// `str` (utf8) или `bytes`; `NUL` внутри — ошибка.
+  /// `str` (`utf8`) или `bytes`; `NUL` внутри — ошибка.
   #[new]
   fn new(value: &Bound<'_, PyAny>) -> PyResult<Self>
   {
@@ -317,7 +317,7 @@ impl TypedRawString
 /// (как `&str` в Rust): `lib.call("strnlen").arg("hello world")` вместо
 /// ручного `arg(mem).arg(len)`. Явный тип — когда вид типа нужен в вызове.
 ///
-/// Только `str` (utf8): произвольные байты — это `RawString`/`Memory`.
+/// Только `str` (`utf8`): произвольные байты — это `RawString`/`Memory`.
 #[pyclass(name = "String")]
 pub(crate) struct TypedString
 {
@@ -328,7 +328,7 @@ pub(crate) struct TypedString
 #[pymethods]
 impl TypedString
 {
-  /// `str` (utf8).
+  /// `str` (`utf8`).
   #[new]
   fn new(text: String) -> Self
   {
@@ -350,7 +350,7 @@ impl TypedString
 }
 
 // =================================================================================================
-// Наши типы → FfiArgValue
+// Наши типы → `FfiArgValue`.
 
 /// Наши pyclass-значения → `FfiArgValue`. Явный тип перебивает конвертацию
 /// по значению: `chillffi.I32(-7)` уходит как `arg::<i32>()`, а не как `i64`.
@@ -378,7 +378,7 @@ pub(crate) fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue
 }
 
 // =================================================================================================
-// ctypes-инстансы → FfiArgValue (интероп)
+// `ctypes`-инстансы → `FfiArgValue` (интероп).
 
 /// `ctypes`-инстанс → `FfiArgValue`; `None` — «это не ctypes», идём в обычные ветки.
 ///
@@ -418,7 +418,7 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
     "q" => Ok(Some(FfiArgValue::I64(value.extract::<i64>()?))),
     "l" =>
     {
-      // `c_long`: 64 бита на unix (LP64), 32 на Windows — как там его объявляет `ctypes`.
+      // `c_long`: `64` бита на unix (`LP64`), `32` на Windows — как там его объявляет `ctypes`.
       if cfg!(target_os = "windows") {
         Ok(Some(FfiArgValue::I32(value.extract::<i64>()? as i32)))
       } else {
@@ -489,7 +489,7 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
 /// Не `_SimpleCData`: `byref()`, `Array`, `Structure`, `POINTER(...)` — свой разбор.
 fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
-  // byref(obj) — CArgObject: указатель на память хоста, в клоне невалиден.
+  // `byref(obj)` — `CArgObject`: указатель на память хоста, в клоне невалиден.
   let typeName: String = object.get_type().name()?.to_string();
   if typeName == "CArgObject"
   {
@@ -555,7 +555,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 }
 
 // =================================================================================================
-// .result(): строка | класс нашего типа | класс ctypes → токен диспетчера
+// `.result()`: строка | класс нашего типа | класс `ctypes` → токен диспетчера.
 
 /// Класс нашего типа → токен `.result()`.
 fn expectTokenOfName(name: &str) -> Option<&'static str>

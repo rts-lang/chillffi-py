@@ -15,10 +15,11 @@ use pyo3::types::PyTuple;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 // =================================================================================================
-// library.rs — питоновские обёртки над библиотекой и её символами:
+// `library.rs` — питоновские обёртки над библиотекой и её символами:
+//
 // `PyLib` и цепочка вызова `PyCall`.
 // =================================================================================================
-// PyLib (python): проброс методов library
+// `PyLib` (python): проброс методов `library`.
 
 /// Хэндл библиотеки внутри скоупа: хранит (скоуп, путь),
 /// а все методы пробрасываются в `chillffi` на вызове.
@@ -147,7 +148,7 @@ pub fn unloadedError(path: &str) -> PyErr
 #[pyclass(name = "CallBuilder")]
 pub struct PyCall
 {
-  /// Скоуп, в котором живёт вызов.
+  /// `scope`, в котором живёт вызов.
   slot: Arc<ScopeSlot>,
 
   /// Флаг `unload()` библиотеки-владельца. У `Pointer`-цели библиотеки нет —
@@ -212,7 +213,7 @@ impl PyCall
   /// Граница фиксированных аргументов заморожена здесь: все последующие
   /// `.arg()` уходят в `...`. Float в `...` корректны (`ffi_prep_cif_var`);
   /// C применяет default argument promotions в вариативной части
-  /// (f32 → double, малые целые → int) — передавай уже повышенные типы.
+  /// (`f32` → `double`, малые целые → `int`) — передавай уже повышенные типы.
   /// Только для символ-целей: вариативной формы
   /// у `Scope::callPointer` в `chillffi` нет.
   fn variadic(mut slf: PyRefMut<'_, Self>) -> PyResult<Py<Self>>
@@ -226,7 +227,8 @@ impl PyCall
         ".variadic() is only for symbol calls: chillffi has no variadic form of Scope::callPointer"
       ));
     }
-    if slf.args.is_empty() {
+    if slf.args.is_empty()
+    {
       return Err(PyRuntimeError::new_err(
         ".variadic() with no fixed arguments: a C variadic function has at least one fixed argument"
       ));
@@ -235,14 +237,14 @@ impl PyCall
     Ok(slf.into())
   }
 
-  /// Принудительно читать errno после вызова (см. `Scope::lastErrno`).
+  /// Принудительно читать `errno` после вызова (см. `Scope::lastErrno`).
   fn errno(mut slf: PyRefMut<'_, Self>) -> Py<Self>
   {
     slf.errno = Some(true);
     slf.into()
   }
 
-  /// Принудительно не читать errno.
+  /// Принудительно не читать `errno`.
   fn noErrno(mut slf: PyRefMut<'_, Self>) -> Py<Self>
   {
     slf.errno = Some(false);
@@ -263,8 +265,8 @@ impl PyCall
   /// Infer нет ни в какой форме: регистр возврата C ABI позволяет читать
   /// одни и те же байты под любым типом, поэтому тип не выводится из
   /// значений аргументов — `strtod` с не-float аргументами дал бы 0 вместо
-  /// 2.5, `sqrtf(16.0)` — мусор вместо 4.0, отрицательный `i32` —
-  /// 4294967295 вместо -1.
+  /// `2.5`, `sqrtf(16.0)` — мусор вместо` 4.0`, отрицательный `i32` —
+  /// `4294967295` вместо `-1`.
   #[pyo3(signature = (expect = None))]
   fn result(&self, py: Python<'_>, expect: Option<&Bound<'_, PyAny>>) -> PyResult<Py<PyAny>>
   {
@@ -279,11 +281,11 @@ impl PyCall
 
   /// Билдер нельзя вызвать как функцию: короткой записи `lib.name(...)` нет.
   /// Ошибка подсказывает перейти на цепочку: тип результата в скобках не
-  /// угадывается, а varargs/errno выражаются только в цепочке.
+  /// угадывается, а `varargs`/`errno` выражаются только в цепочке.
   #[pyo3(signature = (*_args))]
   fn __call__(&self, _args: &Bound<'_, PyTuple>) -> PyResult<Py<PyAny>>
   {
-    // Границы скоупа/выгрузки — первыми: ошибка обвязки не должна
+    // Границы `scope`/выгрузки — первыми: ошибка обвязки не должна
     // маскироваться подсказкой про цепочку.
     if !self.slot.isOpen() {
       return Err(PyRuntimeError::new_err("scope is closed"));
@@ -378,7 +380,7 @@ impl PyCall
     let (slot, target) = (self.slot.clone(), self.target.clone());
     let args: Vec<FfiArgValue> = self.args.clone();
     let fixedArgs: Option<usize> = self.fixedArgs;
-    // errno-политика: per-call → скоуп → глобальный дефолт
+    // `errno`-политика: `per-call` → скоуп → глобальный дефолт
     // (`chillffi.setGlobalReadErrno`, `errnoPolicy.rs`): явный `.noErrno()`
     // не перебивается глобальным, голый вызов наследует дефолт.
     let errno: bool = self.errno.or_else(|| slot.readErrno()).unwrap_or_else(globalReadErrno);
@@ -387,11 +389,11 @@ impl PyCall
     py.detach(move || match target
     {
       Target::Named { path, name } =>
-      {
+      { // todo desc
         callExternalWithScope(&slot, &path, &name, args, fixedArgs, &expect, errno)
       }
       Target::Pointer { address } =>
-      {
+      { // todo desc
         callPointerWithScope(&slot, address, args, &expect, errno)
       }
     })
@@ -417,14 +419,16 @@ impl PyCall
     py.detach(move || match target
     {
       Target::Named { path, name } =>
-      {
+      { // todo desc
         callExternalStructWithScope(&slot, &path, &name, args, fixedArgs, errno, fields)
       }
-      // Формы возврата структуры у `Scope::callPointer` в `chillffi` нет —
-      // только финализаторы билдера.
-      Target::Pointer { .. } => Err(FFIError::Other(
-        "Scope::callPointer has no struct-return form in chillffi: call through a library symbol (.resultStruct) or read the struct via Memory".to_string()
-      ))
+      Target::Pointer { .. } =>
+      { // Формы возврата структуры у `Scope::callPointer` в `chillffi` нет —
+        // только финализаторы билдера.
+        Err(FFIError::Other(
+          "Scope::callPointer has no struct-return form in chillffi: call through a library symbol (.resultStruct) or read the struct via Memory".to_string()
+        ))
+      }
     })
   }
 
