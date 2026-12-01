@@ -12,8 +12,19 @@ use std::process::{Command, ExitCode, ExitStatus};
 //
 // Логика:
 //
-//   main() -> prepare()   // один раз: C-помощники, venv, модуль
-//          -> runScript() // каждый `tests/<имя>/main.py` на питоне из venv
+//   main() -> prepare()   // Один раз: C-помощники, venv, модуль
+//          -> runScript() // Каждый `tests/<имя>/main.py` на питоне из venv
+//
+// Запуск:
+//
+// - `cargo test`: Все тесты, кратко.
+//
+// - `cargo testv`: Все тесты, но с полным выводом каждого.
+//
+// - `cargo test <test>`: Конкретный тест с его выводом.
+//
+// Аргументы после `--` cargo отдаёт самому сьюту (`harness = false` — это
+// обычная программа со своим `main`), поэтому режим вывода выбирается здесь.
 //
 // Почему не `build.rs`.
 //
@@ -31,19 +42,82 @@ use std::process::{Command, ExitCode, ExitStatus};
 /// Имя пакета основного крейта — его `cdylib` собирает обвязка и ставит в `venv`.
 const MainPackage: &str = "chillffi-py";
 
+/// Флаг полного вывода тестов.
+const VerboseFlag: &str = "--verbose";
+
+/// Как показывать вывод теста.
+#[derive(Clone, Copy)]
+enum Output
+{
+  /// Поток в консоль как есть.
+  Stream,
+  /// Перехват: в консоль только статус, вывод теста при ошибке.
+  Capture,
+}
+
 fn main() -> ExitCode
 {
-  // 1. Подготовка окружения. Ошибка подготовки — тесты не запустятся.
+  // 1. Аргументы: `--verbose` (полный вывод) и, опционально, имя одного теста.
+  let args: Vec<String> = env::args().skip(1).collect();
+
+  let selected: Vec<&String> = args.iter().filter(|arg| !arg.starts_with("--")).collect();
+  let verbose: bool = args.iter().any(|arg| arg == VerboseFlag);
+
+  if selected.len() > 1
+  {
+    eprintln!("usage: cargo test <test>");
+    return ExitCode::from(2);
+  }
+
+  let one: Option<String> = selected.first().map(|name| name.to_string());
+
+  // Имя теста — только для `cargo test <test>`. У `cargo testv` (это
+  // `--verbose`) имён нет: `testv` — это все тесты.
+  if verbose && one.is_some()
+  {
+    eprintln!("usage: cargo testv");
+    return ExitCode::from(2);
+  }
+
+  // Вывод: одиночный тест — всегда полный; все тесты по умолчанию тихо,
+  // `--verbose` — полный вывод.
+  let output: Output =
+  {
+    if verbose { Output::Stream }
+    else if one.is_some() { Output::Stream }
+    else { Output::Capture }
+  };
+
+  // 2. Подготовка окружения. Ошибка подготовки — тесты не запустятся.
   if let Err(error) = prepare()
   {
     eprintln!("Setup failed: {error}");
     return ExitCode::FAILURE;
   }
 
-  // 2. Все тесты: `tests/<имя>/main.py`, по алфавиту.
-  let names: Vec<String> = testNames();
+  // 3. Тесты: либо один по имени, либо все.
+  let names: Vec<String> = match &one
+  {
+    Some(name) =>
+    {
+      let script: PathBuf = testsDir().join(name).join("main.py");
 
-  println!("\nrunning {} python tests:", names.len());
+      if !script.exists()
+      {
+        eprintln!("No test '{name}': {}", script.display());
+        return ExitCode::FAILURE;
+      }
+
+      vec![name.clone()]
+    }
+    None => testNames(),
+  };
+
+  match &one
+  {
+    Some(name) => println!("\nrunning python test: {name}"),
+    None => println!("\nrunning {} python tests:", names.len()),
+  }
 
   let mut failed: Vec<String> = Vec::new();
 
@@ -51,7 +125,7 @@ fn main() -> ExitCode
   {
     let script: PathBuf = testsDir().join(name).join("main.py");
 
-    match runScript(&script)
+    match runScript(&script, output)
     {
       Ok(()) => println!("test {name} ... ok"),
       Err(error) =>
@@ -521,26 +595,67 @@ fn isFresh(source: &Path, output: &Path) -> bool
 
 /// Запускает питон-скрипт теста интерпретатором из `venv`.
 ///
-/// Вывод во время работы, на случай зависания.
-fn runScript(script: &Path) -> Result<(), String>
+/// `Output::Stream` — вывод идёт в консоль как есть: видно всё, включая
+/// зависание теста (режим для CI). `Output::Capture` — вывод перехватывается
+/// и показывается, только если тест упал (обычный режим `cargo test`).
+fn runScript(script: &Path, output: Output) -> Result<(), String>
 {
   let python: PathBuf = venvPython(&venvDir());
 
-  let status: std::io::Result<ExitStatus> = Command::new(&python)
+  let mut command: Command = Command::new(&python);
+  command
     .arg("-u")
     .arg(script)
-    .current_dir(workspaceDir())
-    .status();
+    .current_dir(workspaceDir());
 
-  match status
+  match output
   {
-    Ok(status) if status.success() => Ok(()),
-    Ok(status) => Err(format!("{}: {status}", script.display())),
-    Err(error) => Err(format!(
-      "failed to run {} ({}): {error}",
-      script.display(),
-      python.display()
-    )),
+    Output::Stream =>
+    {
+      let status: std::io::Result<ExitStatus> = command.status();
+
+      match status
+      {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(format!("{}: {status}", script.display())),
+        Err(error) => Err(format!(
+          "failed to run {} ({}): {error}",
+          script.display(),
+          python.display()
+        )),
+      }
+    }
+    Output::Capture =>
+    {
+      let output: std::io::Result<std::process::Output> = command.output();
+
+      let Ok(output) = output else {
+        return Err(format!("failed to run {}", script.display()));
+      };
+
+      if output.status.success() {
+        return Ok(());
+      }
+
+      // Вывод теста — часть сообщения об ошибке: в тихом режиме больше
+      // нечего показать, поэтому терять его нельзя.
+      let stdout: String = String::from_utf8_lossy(&output.stdout).into_owned();
+      let stderr: String = String::from_utf8_lossy(&output.stderr).into_owned();
+
+      let mut message: String = format!("{}: {}", script.display(), output.status);
+
+      for stream in [&stdout, &stderr]
+      {
+        let text: &str = stream.trim_end();
+
+        if !text.is_empty() {
+          message.push('\n');
+          message.push_str(text);
+        }
+      }
+
+      Err(message)
+    }
   }
 }
 

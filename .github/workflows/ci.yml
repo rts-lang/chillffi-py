@@ -61,7 +61,7 @@ jobs:
       
       # Build and compatibility check.
       - name: Run tests
-        run: cargo test
+        run: cargo testv
       
       # Examples check.
       - name: Run examples
