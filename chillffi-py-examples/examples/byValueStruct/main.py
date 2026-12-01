@@ -1,5 +1,5 @@
 """
-byValueStruct — зеркало chillffi/examples/byValueStruct/main.rs.
+`byValueStruct` — зеркало chillffi/examples/byValueStruct/main.rs.
 
 Структуры по значению: передача и возврат C-структур без out-параметра.
 Поля строятся из явных типов (`chillffi.I32(10)` — как `Arg::from(10i32)`
@@ -7,8 +7,6 @@ byValueStruct — зеркало chillffi/examples/byValueStruct/main.rs.
 транзитного буфера делает клон (structLayout + libffi ABI). Возврат —
 `.resultStruct([...])`: форма возвращаемого буфера объявлена вызывающим,
 чтение — `out.get(i)` / `out.getStruct(0)` для вложенного.
-
-Запуск: python3 examples/byValueStruct/main.py
 """
 # ======================================================================================================================
 
@@ -24,10 +22,10 @@ from platformData import platformExt  # noqa: E402
 ByValueDir: str = os.path.join(TestDir, "byValueStruct")
 
 # ======================================================================================================================
+
 # Маленькая структура, передаваемая по значению (обычно в регистрах).
 # Rust: `StructValue::new([Arg::from(10i32), Arg::from(32i32)])` -> `pointSum(Point)`
 # с `struct Point { int32_t x; int32_t y; }`.
-
 def pointSum() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ByValueDir)
@@ -42,10 +40,10 @@ def pointSum() -> None:
   print("ok: pointSum(by-value) ->", sumValue)
 
 # ======================================================================================================================
+
 # Структура, возвращаемая по значению.
 # Rust: `.resultStruct(&[Type::I32, Type::I32])` -> `StructValue`;
 # C: `pointTranslate(Point, dx, dy) -> Point`.
-
 def pointTranslate() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ByValueDir)
@@ -68,17 +66,17 @@ def pointTranslate() -> None:
   print("ok: pointTranslate(by-value) ->", (x, y))
 
 # ======================================================================================================================
-# Структура больше 16 байт.
-# Rust: `struct Big { double a, b, c; int32_t tag; }` — уходит через
-# память/стек, классификацию ABI делает libffi.
 
+# Структура больше `16` байт.
+# Rust: `struct Big { double a, b, c; int32_t tag; }` — уходит через
+# память/стек, классификацию ABI делает `libffi`.
 def bigStruct() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ByValueDir)
     lib: chillffi.Library = scope.load(platformExt("libbyvalue"))
 
-    # struct Big { f64 a; f64 b; f64 c; i32 tag; } — padding после tag
-    # заполняет structLayout/libffi, не вызывающий.
+    # `struct Big { f64 a; f64 b; f64 c; i32 tag; }` — padding после `tag`
+    # заполняет `structLayout/libffi`, не вызывающий.
     big: chillffi.StructValue = chillffi.StructValue([
       chillffi.F64(1.5), chillffi.F64(2.5), chillffi.F64(3.0), chillffi.I32(7),
     ])
@@ -107,17 +105,17 @@ def bigStruct() -> None:
   print("ok: bigScale(by-value return) -> a =", a, "tag =", tag)
 
 # ======================================================================================================================
+
 # Вложенная структура.
 # Rust: `Type::structure([Type::I32, Type::I32])` — вложенная структура:
 # в аргументе — вложенный `chillffi.StructValue`, в форме возврата —
 # `chillffi.Type.Structure([...])`, чтение — `out.getStruct(0)`.
-
 def nestedStruct() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ByValueDir)
     lib: chillffi.Library = scope.load(platformExt("libbyvalue"))
 
-    # Nested { Point { i32, i32 }, f32 } — вложенный StructValue = одно поле.
+    # `Nested { Point { i32, i32 }, f32 }` — вложенный `StructValue` = одно поле.
     nested: chillffi.StructValue = chillffi.StructValue([
       chillffi.StructValue([chillffi.I32(3), chillffi.I32(4)]),
       chillffi.F32(2.5),
@@ -130,7 +128,7 @@ def nestedStruct() -> None:
       chillffi.F32(1.5),
     ])
 
-    # Форма возврата зеркалит C-определение, включая вложенный Point.
+    # Форма возврата зеркалит C-определение, включая вложенный `Point`.
     out: chillffi.StructValue = (
       lib.nestedDouble
       .arg(nested2)
@@ -140,7 +138,7 @@ def nestedStruct() -> None:
       ])
     )
 
-    # Поле 0 — сама структура: достаём getStruct, затем скаляры.
+    # Поле `0` — сама структура: достаём `getStruct`, затем скаляры.
     origin: chillffi.StructValue = out.getStruct(0)
     ox: int = origin.get(0)
     oy: int = origin.get(1)

@@ -1,11 +1,7 @@
 """
-isolation — зеркало chillffi/examples/isolation/main.rs.
+`isolation` — зеркало chillffi/examples/isolation/main.rs.
 
 Изоляция крашей: краш внутри клона не должен ронять главный процесс.
-
-C-помощник собирает `run.rs` (запуск примера) -> `examples/isolation/libcrash.so`
-
-Запуск: python3 examples/isolation/main.py
 """
 # ======================================================================================================================
 
@@ -21,8 +17,8 @@ from platformData import LibmPath, platformExt  # noqa: E402
 IsolationDir: str = os.path.join(TestDir, "isolation")
 
 # ======================================================================================================================
-# `SIGSEGV` внутри клона -> ошибка, главный процесс жив.
 
+# `SIGSEGV` внутри клона -> ошибка, главный процесс жив.
 def segfaultIsContained() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(IsolationDir)
@@ -35,8 +31,8 @@ def segfaultIsContained() -> None:
       print("ok: segfault contained —", str(e)[:100])
 
 # ======================================================================================================================
-# То же самое для `abort()` (`SIGABRT`).
 
+# То же самое для `abort()` (`SIGABRT`).
 def abortIsContained() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(IsolationDir)
@@ -49,10 +45,10 @@ def abortIsContained() -> None:
       print("ok: abort() contained —", str(e)[:100])
 
 # ======================================================================================================================
+
 # После двух упавших клонов обычный блок `with` всё ещё работает:
 # новый `with`-блок = новый клон, упавший клон из прошлого блока не тянет
 # за собой остальное (в Rust это отдельный `ffi!`-блок).
-
 def runtimeSurvivesAfterCrash() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)

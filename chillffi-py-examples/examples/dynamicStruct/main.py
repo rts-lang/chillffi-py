@@ -1,5 +1,5 @@
 """
-dynamicStruct — зеркало chillffi/examples/dynamicStruct/main.rs.
+`dynamicStruct` — зеркало chillffi/examples/dynamicStruct/main.rs.
 
 Динамические структуры: раскладка задаётся в рантайме списком `chillffi.Type`,
 Rust-типа (и питоновского класса раскладки) не требуется. Размер, смещения и
@@ -7,11 +7,6 @@ Rust-типа (и питоновского класса раскладки) не
 `scope.allocStruct([...])`, `scope.readDynamicStruct(addr, [...])`,
 `scope.writeDynamicStruct(...)`. Поля-указатели — `chillffi.Pointer(...)`
 с адресом клона; чтение массива по указателю — `scope.readMemory`.
-
-C-помощники собирает `run.rs` (запуск примера) -> `examples/dynamicStruct/libparameter.so`
-и `examples/dynamicStruct/libresult.so`
-
-Запуск: python3 examples/dynamicStruct/main.py
 """
 # ======================================================================================================================
 
@@ -33,12 +28,12 @@ from platformData import (  # noqa: E402
 DynamicDir: str = os.path.join(TestDir, "dynamicStruct")
 
 # ======================================================================================================================
+
 # Чтение out-параметра ОС (структура timespec) по форме, известной в рантайме.
 # Rust: `Scope::readDynamicStruct(mem.address(), &[Type::I64, Type::I64])`.
 # Форма — список `chillffi.Type`; поля возвращаются тем типом, под которым
 # их прочитал клон (`fields.get(0)` -> int). Без `struct.Struct`: раскладку
 # и смещения считает движок ядра.
-
 def readDynamicStruct() -> None:
   with chillffi.Scope() as scope:
     clockLib: chillffi.Library = scope.load(TimeLibPath)
@@ -48,14 +43,14 @@ def readDynamicStruct() -> None:
     nanos: int
 
     if FileTimeUnixEpoch is None:
-      # Unix: clock_gettime(CLOCK_REALTIME, struct timespec { i64, i64 }).
+      # Unix: `clock_gettime(CLOCK_REALTIME, struct timespec { i64, i64 })`.
       getattr(clockLib, TimeSymbolName).arg(ClockRealtime).arg(mem).result()
       fields: chillffi.StructValue = scope.readDynamicStruct(
         mem.address(), [chillffi.Type.I64, chillffi.Type.I64]
       )
       secs, nanos = fields.get(0), fields.get(1)
     else:
-      # Windows: GetSystemTimeAsFileTime(FILETIME { u64 ticks }).
+      # Windows: `GetSystemTimeAsFileTime(FILETIME { u64 ticks })`.
       getattr(clockLib, TimeSymbolName).arg(mem).result()
       fields: chillffi.StructValue = scope.readDynamicStruct(mem.address(), [chillffi.Type.U64])
       ticks: int = fields.get(0)
@@ -66,13 +61,13 @@ def readDynamicStruct() -> None:
   print("ok: readDynamicStruct -> realtime =", f"{secs}.{nanos:09}")
 
 # ======================================================================================================================
+
 # Структура как аргумент вызова.
 # C: `struct Data { int size; int *values; }; void process(struct Data *data);`
 # Rust: `Scope::allocStruct(&dataShape)` + `Scope::writeDynamicStruct(...)`.
 # Размер структуры не считается на вызывающем: его отдаёт клон (ABI-математика,
-# 4 байта int + 4 байта выравнивания + 8 байт указателя = 16 на x86_64).
+# `4` байта `int` + `4` байта выравнивания + `8` байт указателя = `16` на x86_64).
 # Поле-указатель — `chillffi.Pointer(valuesMem)` с адресом клона.
-
 def structAsCallParameter() -> None:
   dataShape: list[chillffi.Type] = [chillffi.Type.I32, chillffi.Type.Pointer]
   values: tuple[int, ...] = (10, 20, 30)
@@ -91,20 +86,20 @@ def structAsCallParameter() -> None:
 
     lib.process.arg(dataMem).result()
 
-    # process() только читал из `data` — владение аллокацией осталось у нас,
-    # блоки освобождаются сами при выходе из with.
+    # `process()` только читал из `data` — владение аллокацией осталось у нас,
+    # блоки освобождаются сами при выходе из `with`.
     sumValue: int = lib.getSum.result("i32")
 
   assert sumValue == 60, f"sum != 60 ({sumValue})"
   print("ok: dynamic struct as a call parameter -> sum =", sumValue)
 
 # ======================================================================================================================
+
 # Структура как результат вызова.
 # C: `struct Data { int size; int *values; }; struct Data *process(void);`
 # Rust: `Scope::readDynamicStruct(dataPtr, &[Type::I32, Type::Pointer])` —
 # тот же движок читает структуру по указателю, вернувшемуся из C; массив
 # значений дочитывается `Scope::readMemory(valuesPtr, size * 4)`.
-
 def structAsCallResult() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(DynamicDir)
@@ -132,6 +127,7 @@ def structAsCallResult() -> None:
   print("ok: dynamic struct as a call result ->", values)
 
 # ======================================================================================================================
+
 # Вложенная форма.
 # Rust: `Scope::allocStruct` со вложенным `Type::Struct` — движок раскладки
 # сам считает размер с учётом выравнивания (`ffi_get_struct_offsets`).
@@ -139,7 +135,6 @@ def structAsCallResult() -> None:
 # `Type::structure([...])` в Rust). Чтение вложенного поля по публичному API
 # ядра ограничено (`get::<T>` — только скаляры); здесь проверяется размер,
 # который посчитал клон.
-
 def nestedStructShapeIsSized() -> None:
   shape: list[chillffi.Type] = [
     chillffi.Type.Structure([chillffi.Type.U64, chillffi.Type.U8, chillffi.Type.F64]),

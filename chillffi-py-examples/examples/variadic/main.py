@@ -1,9 +1,7 @@
 """
-variadic — зеркало chillffi/examples/variadic/main.rs.
+`variadic` — зеркало chillffi/examples/variadic/main.rs.
 
 Вариативные FFI-вызовы через `.variadic()` в цепочке.
-
-Запуск: python3 examples/variadic/main.py
 """
 # ======================================================================================================================
 
@@ -17,11 +15,11 @@ import chillffi  # noqa: E402
 from platformData import SprintfLibPath  # noqa: E402
 
 # ======================================================================================================================
+
 # `sprintf(char *str, const char *format, ...)` — два фиксированных аргумента, дальше вариативные.
 # Rust: `libc.call("sprintf").arg(str).arg(c"Hello %s %d!").variadic()
 # .arg(c"world").arg::<i32>(42).result::<i32>()` — все аргументы цепочкой,
 # граница фиксированных заморожена `.variadic()`.
-
 def sprintfVariadic() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(SprintfLibPath)
@@ -29,11 +27,11 @@ def sprintfVariadic() -> None:
 
     written: int = (
       libc.sprintf
-      .arg(mem)                                  # char *str          — фиксированный 1
-      .arg(chillffi.CString("Hello %s %d!"))     # const char *fmt    — фиксированный 2 (NUL-терминированный, как c"..." в Rust)
-      .variadic()                                # <- всё после этого — вариативное
-      .arg(chillffi.CString("world"))            # %s — тоже NUL-указатель, один C-аргумент
-      .arg(42)                                   # %d
+      .arg(mem)                               # char *str          — фиксированный 1
+      .arg(chillffi.CString("Hello %s %d!"))  # const char *fmt    — фиксированный 2 (NUL-терминированный, как c"..." в Rust)
+      .variadic()                             # <- всё после этого — вариативное
+      .arg(chillffi.CString("world"))         # %s — тоже NUL-указатель, один C-аргумент
+      .arg(42)                                # %d
       .result("i32")
     )
 
@@ -45,11 +43,11 @@ def sprintfVariadic() -> None:
   print("ok: sprintf(...) =", repr(text))
 
 # ======================================================================================================================
+
 # `.variadic()` без фиксированных аргументов отвергается.
 # Rust: `FFIError::BadArgument` (`nfixedargs` >= 1). В Python проверка сделана
 # на стороне обвязки (`PyCall::variadic` и `prepared()` на финализаторе),
 # поэтому это `RuntimeError`, а не `FFIError` из клона.
-
 def variadicWithoutFixedArgsFails() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(SprintfLibPath)

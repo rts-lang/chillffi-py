@@ -1,11 +1,11 @@
 """
-threads — scope не привязан к потоку Python, который его создал.
+`threads` — scope не привязан к потоку Python, который его создал.
 
 Клон живёт на потоке-владельце внутри Scope. Вызовы с других потоков и
 из asyncio.to_thread сериализуются в тот же клон (один IPC-сокет).
 Два Scope — два клона, их можно звать параллельно.
 
-Запуск: python3 examples/threads/main.py
+todo По сути это тест? его не было в Rust версии. Наверное надо перенести будет.
 """
 # ======================================================================================================================
 
@@ -22,8 +22,8 @@ import chillffi  # noqa: E402
 from platformData import GetPidSymbolName, LibcPath, LibmPath  # noqa: E402
 
 # ======================================================================================================================
-# `Scope` создан на main; `getpid` с worker-потока — тот же pid клона.
 
+# `Scope` создан на main; `getpid` с worker-потока — тот же pid клона.
 def sameCloneFromOtherThread() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
@@ -40,7 +40,6 @@ def sameCloneFromOtherThread() -> None:
   print("ok: same clone from another thread, pid =", mainPid)
 
 # Несколько потоков бьют в один `Scope` — очередь, один клон, ответы корректны.
-
 def concurrentCallsOneScope() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
@@ -59,7 +58,6 @@ def concurrentCallsOneScope() -> None:
   print("ok: 8 calls / 4 threads, one clone pid =", clonePid)
 
 # `asyncio.to_thread` уводит вызов в пул; клон тот же.
-
 def asyncioToThread() -> None:
   async def run() -> None:
     with chillffi.Scope() as scope:
@@ -78,7 +76,6 @@ def asyncioToThread() -> None:
 
 # Два `Scope` — два клона: `Barrier` сводит их к одновременному старту,
 # вызовы не сериализуются друг с другом.
-
 def twoScopesParallel() -> None:
   barrier = Barrier(2)
 

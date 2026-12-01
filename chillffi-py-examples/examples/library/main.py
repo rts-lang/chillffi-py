@@ -1,9 +1,7 @@
 """
-library — зеркало chillffi/examples/library/main.rs.
+`library` — зеркало chillffi/examples/library/main.rs.
 
 `Library`: load, path, unload и ошибки загрузки/поиска символа.
-
-Запуск: python3 examples/library/main.py
 """
 # ======================================================================================================================
 
@@ -17,8 +15,8 @@ import chillffi  # noqa: E402
 from platformData import LibmPath  # noqa: E402
 
 # ======================================================================================================================
-# `load` только запоминает путь; `path()` возвращает его как есть.
 
+# `load` только запоминает путь; `path()` возвращает его как есть.
 def loadCallAndPath() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
@@ -30,10 +28,10 @@ def loadCallAndPath() -> None:
   print(f"ok: loaded '{path}', sqrt(16.0) = {result}")
 
 # ======================================================================================================================
+
 # Явный `unload` — проброс `Library::unload`: хэндл забирается, дальше им пользоваться нельзя.
 # Rust: `libm.unload()` забирает `self` — дальше `libm` это ошибка компиляции.
 # В Python компилятора нет, то же самое — `RuntimeError` на любом обращении.
-
 def explicitUnload() -> None:
   def assertUnloaded(what, action) -> None:
     try:
@@ -67,8 +65,8 @@ def explicitUnload() -> None:
   print("ok: explicit unload()")
 
 # ======================================================================================================================
-# Без явного `unload` библиотека освобождается вместе со скоупом.
 
+# Без явного `unload` библиотека освобождается вместе со скоупом.
 def automaticDropOnScopeExit() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
@@ -78,8 +76,8 @@ def automaticDropOnScopeExit() -> None:
   print("ok: automatic drop on scope exit")
 
 # ======================================================================================================================
-# Плохой путь: `load` проходит (`dlopen` в клоне ленивый), ошибка приходит на первом вызове.
 
+# Плохой путь: `load` проходит (`dlopen` в клоне ленивый), ошибка приходит на первом вызове.
 def libraryLoadFailed() -> None:
   with chillffi.Scope() as scope:
     bogus: chillffi.Library = scope.load("libTotallyDoesNotExist9000")
@@ -91,8 +89,8 @@ def libraryLoadFailed() -> None:
       print("ok: LibraryLoadFailed —", str(e)[:110])
 
 # ======================================================================================================================
-# Библиотека есть, символа нет.
 
+# Библиотека есть, символа нет.
 def symbolNotFound() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)

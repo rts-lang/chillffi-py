@@ -1,5 +1,5 @@
 """
-callPointer — зеркало chillffi/examples/callPointer/main.rs.
+`callPointer` — зеркало chillffi/examples/callPointer/main.rs.
 
 `scope.pointer(адрес)` — старт цепочки по известному адресу, без `dlopen`:
 адрес вернулся из предыдущего вызова C (signal() отдаёт прежний handler)
@@ -16,8 +16,6 @@ callPointer билдера нет — errno там отдельный метод
   scope.pointer(addr).arg(...).result("i32")    ~ Scope::callPointer::<i32>
   scope.pointer(addr).arg(...).errno().result() ~ Scope::callPointerErrno
     (errno читается scope.lastErrno())
-
-Запуск: python3 examples/callPointer/main.py
 """
 # ======================================================================================================================
 
@@ -31,7 +29,7 @@ import chillffi  # noqa: E402
 from platformData import LibcPath, SignalNumber  # noqa: E402
 
 # Адрес буфера клона для roundtrip-теста — глобал, чтобы тело колбэка
-# захватило его снимком при регистрации (как Rust-замыкание захватывает addr).
+# захватило его снимком при регистрации (как Rust-замыкание захватывает `addr`).
 HandlerAddress: int = 0
 
 # ======================================================================================================================
@@ -57,31 +55,31 @@ def callPointerOnSignalReturnedHandler() -> None:
 
     handler: chillffi.Callback = scope.callback("void(i32)", signalHandlerBody)
 
-    # Ставим обработчик. Сигнал никогда не подаётся — signal() только
+    # Ставим обработчик. Сигнал никогда не подаётся — `signal()` только
     # сохраняет и возвращает указатели, доставка тут не важна.
     libc.signal.arg(chillffi.I32(SignalNumber)).arg(handler).result()
 
-    # Снимаем обработчик (SIG_DFL) и забираем то, что signal() отдаёт как
+    # Снимаем обработчик (`SIG_DFL`) и забираем то, что `signal()` отдаёт как
     # «прежний» — ровно адрес, который установили строкой выше. Адрес —
     # в пространстве клона, наружу его не достать, только позвать через FFI.
     old: int = libc.signal.arg(chillffi.I32(SignalNumber)) \
       .arg(chillffi.Pointer(0)).result(chillffi.Pointer)
 
-    # Зовём адрес напрямую, минуя signal(): пустой финализатор = void.
+    # Зовём адрес напрямую, минуя `signal()`: пустой финализатор = `void`.
     scope.pointer(old).arg(chillffi.I32(SignalNumber)).result()
 
   print("ok: the pointer signal() returned was a real, callable callback")
 
 # ======================================================================================================================
 # Тот же адрес + запись в память клона — зеркало unit-теста
-# chillffi/src/ffi/scope.rs::callPointerAndCallvPointerRoundtrip.
+#` chillffi/src/ffi/scope.rs::callPointerAndCallvPointerRoundtrip`.
 
 # Rust: `unsafe{ *(addr as *mut i32) = signum; }` — deref в клоне.
 def roundtripHandler(signum: int) -> None:
   import ctypes
   ctypes.c_int.from_address(HandlerAddress).value = signum
 
-# Адрес, который вернул signal(), — настоящий code pointer колбэка: запись
+# Адрес, который вернул `signal()`, — настоящий code `pointer` колбэка: запись
 # через него видна в буфере клона; захват errno (`.errno().result()`)
 # не ломает обычный вызов.
 def callPointerAndCallvPointerRoundtrip() -> None:
@@ -98,12 +96,12 @@ def callPointerAndCallvPointerRoundtrip() -> None:
     old: int = libc.signal.arg(chillffi.I32(SignalNumber)) \
       .arg(chillffi.Pointer(0)).result(chillffi.Pointer)
 
-    # void-вариант (callvPointer): прямой вызов по адресу — буфер получил 11.
+    # void-вариант (`callvPointer`): прямой вызов по адресу — буфер получил `11`.
     scope.pointer(old).arg(chillffi.I32(11)).result()
     first: int = int.from_bytes(mem.read(), sys.byteorder)
     assert first == 11, f"first read != 11 ({first})"
 
-    # errno-вариант (callPointerErrno): буфер получил 22.
+    # errno-вариант (`callPointerErrno`): буфер получил `22`.
     scope.pointer(old).arg(chillffi.I32(22)).errno().result()
     errno: int | None = scope.lastErrno()
     second: int = int.from_bytes(mem.read(), sys.byteorder)

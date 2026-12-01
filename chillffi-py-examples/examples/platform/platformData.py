@@ -22,10 +22,8 @@ import platform
 import sys
 
 # ======================================================================================================================
-# Платформа
 
 # Rust-макрос `platformExt!("libX")` -> `libX.so` / `libX.dylib` / `libX.dll`.
-
 def platformExt(name):
   if sys.platform == "darwin":
     return name + ".dylib"
@@ -86,7 +84,7 @@ class Macos:
   StSizeOffset = 96
   EtcHostnameString = "/etc/hosts"
   EtcHostnameCString = "/etc/hosts"
-  # На Intel у stat — 64-битный вариант, на arm64 — обычный.
+  # На Intel у `stat` — 64-битный вариант, на arm64 — обычный.
   StatSymbolName = "stat$INODE64" if platform.machine() == "x86_64" else "stat"
 
   OpenSymbolName = "open"
@@ -116,11 +114,11 @@ class Windows:
   IsWindows = True
 
   # ucrtbase.dll — тот же CRT, с которым собран сам тулчейн Rust, поэтому
-  # errno, который видит chillffi, и errno этих функций — один и тот же.
+  # `errno`, который видит chillffi, и `errno` этих функций — один и тот же.
   LibcPath = "ucrtbase.dll"
   LibmPath = "ucrtbase.dll"
 
-  # struct _stat64 — 56 байт, st_size по смещению 24.
+  # `struct _stat64` — `56` байт, `st_size` по смещению `24`.
   StatSize = 56
   StSizeOffset = 24
   EtcHostnameString = "C:\\Windows\\System32\\drivers\\etc\\hosts"
@@ -136,8 +134,8 @@ class Windows:
   StrdupSymbolName = "_strdup"
   GetPidSymbolName = "_getpid"
 
-  # В UCRT нет clock_gettime — GetSystemTimeAsFileTime пишет FILETIME
-  # (u64 тиков по 100нс от 1601-01-01) вместо timespec из двух полей.
+  # В UCRT нет `clock_gettime` — `GetSystemTimeAsFileTime` пишет `FILETIME`
+  # (`u64` тиков по 100нс от `1601-01-01`) вместо timespec из двух полей.
   TimeLibPath = "kernel32.dll"
   TimeSymbolName = "GetSystemTimeAsFileTime"
   FileTimeUnixEpoch = 116444736000000000

@@ -1,13 +1,11 @@
 """
-reprStruct — зеркало chillffi/examples/reprStruct/main.rs.
+`reprStruct` — зеркало chillffi/examples/reprStruct/main.rs.
 
 Типизированный доступ к буферу: `readStruct` / `writeStruct` в Rust
 (`#[repr(C)]` + `Pod`), здесь — те же методы на `Memory`, а роль
 `#[repr(C)]`-типа играет подкласс `ctypes.Structure` (`_fields_` — та же
 декларация C-раскладки; раскладку считает ctypes по правилам C ABI,
 `from_buffer_copy` — аналог `pod_read_unaligned`).
-
-Запуск: python3 examples/reprStruct/main.py
 """
 # ======================================================================================================================
 
@@ -27,9 +25,9 @@ from platformData import (  # noqa: E402
 )
 
 # Разбор `timespec: { time_t tv_sec; long tv_nsec; }` — `#[repr(C)] Clock`
-# в Rust: раскладку декларирует ctypes (c_long = 64 бита на unix LP64).
+# в Rust: раскладку декларирует ctypes (`c_long` = 64 бита на unix LP64).
 # `_fields_` фиксируется при определении класса — формы задаются условно,
-# как два `#[cfg(unix)]`/`#[cfg(windows)]`-варианта struct Clock в Rust.
+# как два `#[cfg(unix)]`/`#[cfg(windows)]`-варианта `struct Clock` в Rust.
 if FileTimeUnixEpoch is None:
   class Clock(ctypes.Structure):
     _fields_ = [("secs", ctypes.c_int64), ("nanos", ctypes.c_long)]
@@ -37,7 +35,7 @@ if FileTimeUnixEpoch is None:
     def split(self) -> tuple[int, int]:
       return (self.secs, self.nanos)
 else:
-  # Windows: FILETIME — один u64 тиков по 100нс от 1601-01-01.
+  # Windows: `FILETIME` — один u64 тиков по 100нс от `1601-01-01`.
   class Clock(ctypes.Structure):
     _fields_ = [("ticks", ctypes.c_uint64)]
 
@@ -50,8 +48,8 @@ class Sample(ctypes.Structure):
   _fields_ = [("a", ctypes.c_int64), ("b", ctypes.c_int64)]
 
 # ======================================================================================================================
-# Ручной разбор: слайсы и `from_ne_bytes`.
 
+# Ручной разбор: слайсы и `from_ne_bytes`.
 def manualByteParsing() -> None:
   with chillffi.Scope() as scope:
     clockLib: chillffi.Library = scope.load(TimeLibPath)
@@ -71,12 +69,12 @@ def manualByteParsing() -> None:
   print(f"manual:  realtime = {secs}.{nanos:09}")
 
 # ======================================================================================================================
+
 # То же самое через `readStruct` — без ручного разбора байт.
 # Rust: `mem.readStruct::<Clock>()` — раскладку берёт из `#[repr(C)]` POD.
 # Здесь `mem.readStruct(Clock)`: читаются только байты, которые нужны типу
 # (`ctypes.sizeof(Clock)`, как `size_of::<T>()` в Rust), размер блока
 # проверяется с тем же текстом ошибки.
-
 def readStructRemovesManualParsing() -> None:
   with chillffi.Scope() as scope:
     clockLib: chillffi.Library = scope.load(TimeLibPath)
@@ -93,8 +91,8 @@ def readStructRemovesManualParsing() -> None:
   print(f"typed:   realtime = {secs}.{nanos:09}")
 
 # ======================================================================================================================
-# `writeStruct` -> `readStruct` roundtrip.
 
+# `writeStruct` -> `readStruct` roundtrip.
 def writeThenReadStructRoundtrip() -> None:
   with chillffi.Scope() as scope:
     mem: chillffi.Memory = scope.alloc(ctypes.sizeof(Sample))
@@ -109,14 +107,14 @@ def writeThenReadStructRoundtrip() -> None:
   print("ok: writeStruct/readStruct roundtrip ->", (readBack.a, readBack.b))
 
 # ======================================================================================================================
+
 # Недостаточно большой буфер — ошибка с текстом ядра.
 # Rust-тест `readStructBufferTooSmall`: буфер меньше `size_of::<T>`
 # отказывается читать — проверка на стороне обвязки.
-
 def readStructBufferTooSmall() -> None:
   refused: str | None = None
   with chillffi.Scope() as scope:
-    mem: chillffi.Memory = scope.alloc(8)  # Sample требует 16
+    mem: chillffi.Memory = scope.alloc(8)  # Sample требует `16`
     try:
       mem.readStruct(Sample)
     except RuntimeError as e:
