@@ -276,16 +276,27 @@ impl Scope
   }
 
   /// Слот снимается, клон умирает по RAII на потоке-владельце.
-  fn __exit__(&self, _excType: &Bound<'_, PyAny>, _exc: &Bound<'_, PyAny>, _tb: &Bound<'_, PyAny>) -> PyResult<()>
+  fn __exit__(
+    &self,
+    py: Python<'_>,
+    _excType: &Bound<'_, PyAny>,
+    _exc: &Bound<'_, PyAny>,
+    _tb: &Bound<'_, PyAny>
+  ) -> PyResult<()>
   {
-    self.slot.exitBlock();
+    // `exitBlock` ждёт поток-владельца клона: с GIL ждать нельзя
+    // (клон может быть занят вызовом из другого потока).
+    let slot: Arc<ScopeSlot> = self.slot.clone();
+    py.detach(move || slot.exitBlock());
     Ok(())
   }
 
   /// Явное закрытие без `with`. Повторный вызов безопасен.
-  fn close(&self) -> ()
+  fn close(&self, py: Python<'_>) -> ()
   {
-    self.slot.exitBlock();
+    // Отпускаем GIL на время ожидания — см. `__exit__`.
+    let slot: Arc<ScopeSlot> = self.slot.clone();
+    py.detach(move || slot.exitBlock());
   }
 
   /// Проброс `Scope::addSearchPath` — локальный путь поиска скоупа.
@@ -594,7 +605,9 @@ impl Drop for Scope
   /// Блок, убранный GC без __exit__, закрывается так же.
   fn drop(&mut self) -> ()
   {
-    self.slot.exitBlock();
+    // `Drop` вызывается под GIL — отпускаем его на время ожидания, см. `__exit__`.
+    let slot: Arc<ScopeSlot> = self.slot.clone();
+    Python::attach(|py| py.detach(move || slot.exitBlock()));
   }
 }
 

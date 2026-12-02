@@ -221,10 +221,16 @@ impl Drop for PyMemory
     if self.slot.isOpen()
     {
       let address: usize = self.address;
-      let _ = self.slot.withScope(move |_ffiScope: &FFIScope|
+      // Ждём ответа клона с отпущенным GIL: если клон занят чужим вызовом,
+      // иначе встанут все потоки Python (`Drop` вызывается под GIL).
+      let slot: Arc<ScopeSlot> = self.slot.clone();
+      Python::attach(|py| py.detach(move ||
       {
-        ChillScope::free(address)
-      });
+        let _ = slot.withScope(move |_ffiScope: &FFIScope|
+        {
+          ChillScope::free(address)
+        });
+      }));
     }
   }
 }
