@@ -2,7 +2,7 @@
 
 **A simple isolated dynamic FFI framework for Python**
 
-<!-- todo Здесь всякие бейджи -->
+<!-- todo Various badges here -->
 
 `chillffi` allows dynamically loading **C ABI-compatible libraries**
 and calling their functions at runtime, **isolating each FFI call in a separate process**.
@@ -10,21 +10,20 @@ If third-party native code crashes or corrupts memory,
 the failure is contained within the isolated process,
 keeping your main Python application running.
 
-Эта реализация построена из Rust версии [`chillffi`](https://github.com/rts-lang/chillffi) через PyO3.
-Почему так, а не через C версию: C версия накладывает ручной контроль,
-поэтому пришлось писать бы обвязки, работу с памятью и другие штуки,
-что не удобно в интеграции и поддержке.
+---
+
+This implementation is built from the Rust version of [`chillffi`](https://github.com/rts-lang/chillffi) via PyO3.
+
+Why this way and not via the C version: the C version imposes manual control,
+so one would have to write wrappers, memory handling and other things,
+which is inconvenient for integration and maintenance.
 
 ---
 
 ### ✨ Features
 
-Все features взяты из [оригинала](https://github.com/rts-lang/chillffi#-features) features в `chillffi`,
-однако их статусы могут отличаться из-за особенностей Python.
-
-Запустить пример можно через: `cargo ex <example>`.
-
-По этой причине сделан `workspace`, чтобы отделить Python примеры от `cdynlib` на Rust.
+All features are taken from the [original](https://github.com/rts-lang/chillffi#-features) features in `chillffi`,
+however their statuses may differ due to the peculiarities of Python.
 
 | Feature                                                                         | Status                                                                                                    |
 |---------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------|
@@ -51,3 +50,17 @@ keeping your main Python application running.
 | [Variadic arguments](chillffi-py-examples/examples/variadic/main.py)            | ✅ Support for variable arguments in function calls.                                                      |
 | Sandbox (FS protection)                                                         | ⏳ [#45](https://github.com/rts-lang/chillffi/issues/45).                                                 |
 | Libraries from bytes                                                            | ⏳ [#42](https://github.com/rts-lang/chillffi/issues/42).                                                 |
+
+The repository provides a `workspace` to separate the Python examples and tests from `cdynlib` in Rust.
+
+The examples demonstrate specific `features` by analogy with the Rust version.
+
+- `cargo ex <example>`: Run a specific example with its output;
+- `cargo exs`: Run all examples in a row, briefly;
+- `cargo exv`: Run all examples in a row, but with the full output from each.
+
+The tests are needed to verify the internal operation.
+
+- `cargo test <test>`: Run a specific example with its output;
+- `cargo test`: Run all tests, briefly;
+- `cargo testv`: Run all tests, but with the full output of each.
