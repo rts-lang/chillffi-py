@@ -1,5 +1,5 @@
 """
-`simple` — зеркало chillffi/examples/simple/main.rs.
+`simple` — зеркало `chillffi/examples/simple/main.rs`.
 
 Минимальный блок: одна библиотека, один вызов; второй блок — отдельный клон.
 """

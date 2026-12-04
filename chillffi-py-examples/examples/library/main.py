@@ -1,7 +1,7 @@
 """
-`library` — зеркало chillffi/examples/library/main.rs.
+`library` — зеркало `chillffi/examples/library/main.rs.`
 
-`Library`: load, path, unload и ошибки загрузки/поиска символа.
+`Library`: `load`, `path`, `unload` и ошибки загрузки/поиска символа.
 """
 # ======================================================================================================================
 

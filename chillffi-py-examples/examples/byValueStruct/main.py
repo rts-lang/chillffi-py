@@ -1,5 +1,5 @@
 """
-`byValueStruct` — зеркало chillffi/examples/byValueStruct/main.rs.
+`byValueStruct` — зеркало `chillffi/examples/byValueStruct/main.rs`.
 
 Структуры по значению: передача и возврат C-структур без out-параметра.
 Поля строятся из явных типов (`chillffi.I32(10)` — как `Arg::from(10i32)`

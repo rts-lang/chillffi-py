@@ -1,5 +1,5 @@
 """
-`memory` — зеркало chillffi/examples/memory/main.rs.
+`memory` — зеркало `chillffi/examples/memory/main.rs`.
 
 Четыре границы владения при переносе данных через изоляцию FFI.
 

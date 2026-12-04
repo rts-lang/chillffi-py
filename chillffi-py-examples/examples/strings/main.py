@@ -1,5 +1,5 @@
 """
-`strings` — зеркало chillffi/examples/strings/main.rs.
+`strings` — зеркало `chillffi/examples/strings/main.rs`.
 
 Три вида строковых аргументов:
 - `String` (`ptr`+`len`);

@@ -1,5 +1,5 @@
 """
-`retainedScope` — зеркало chillffi/examples/retainedScope/main.rs.
+`retainedScope` — зеркало `chillffi/examples/retainedScope/main.rs`.
 
 `FFIScope::enter` — то же самое, что `ffi!`, но жизненным циклом скоупа
 управляешь сам. В Python аналог — блок `with chillffi.Scope() as scope:`:

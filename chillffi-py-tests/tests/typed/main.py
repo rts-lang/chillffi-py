@@ -12,10 +12,6 @@ typed — явные типы аргументов и результата: зе
 Механика — та же, что в RTS `bridge.rs`: `FfiArgValue` + typed `pushArg` +
 `callWithResult`, только источник явности другой — класс значения в Python
 вместо `TokenType` в RTS.
-
-C-помощник собирает `tests/suite.rs` -> `tests/typed/libtyped.so`
-
-Запуск: cargo test
 """
 # ======================================================================================================================
 
@@ -24,7 +20,6 @@ import os
 import sys
 
 TypedDir: str = os.path.dirname(os.path.abspath(__file__))
-# `platformData` общий с примерами и лежит в крейте примеров — копии здесь нет.
 sys.path.insert(0, os.path.join(TypedDir, "..", "..", "..", "chillffi-py-examples", "examples", "platform"))
 
 import chillffi # noqa: E402

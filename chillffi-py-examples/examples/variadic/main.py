@@ -1,5 +1,5 @@
 """
-`variadic` — зеркало chillffi/examples/variadic/main.rs.
+`variadic` — зеркало `chillffi/examples/variadic/main.rs`.
 
 Вариативные FFI-вызовы через `.variadic()` в цепочке.
 """

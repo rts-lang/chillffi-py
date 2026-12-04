@@ -1,5 +1,5 @@
 """
-`callback` — зеркало chillffi/examples/callback/main.rs.
+`callback` — зеркало `chillffi/examples/callback/main.rs`.
 
 `callback!` в Rust переправляет closure в клон бит-копией состояния. Питоновское
 тело бит-копией переправить нельзя (`PyObject` живёт в куче хоста), поэтому оно

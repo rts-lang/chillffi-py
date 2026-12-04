@@ -1,5 +1,5 @@
 """
-`callPointer` — зеркало chillffi/examples/callPointer/main.rs.
+`callPointer` — зеркало `chillffi/examples/callPointer/main.rs`.
 
 `scope.pointer(адрес)` — старт цепочки по известному адресу, без `dlopen`:
 адрес вернулся из предыдущего вызова C (signal() отдаёт прежний handler)

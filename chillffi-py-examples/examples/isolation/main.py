@@ -1,5 +1,5 @@
 """
-`isolation` — зеркало chillffi/examples/isolation/main.rs.
+`isolation` — зеркало `chillffi/examples/isolation/main.rs`.
 
 Изоляция крашей: краш внутри клона не должен ронять главный процесс.
 """

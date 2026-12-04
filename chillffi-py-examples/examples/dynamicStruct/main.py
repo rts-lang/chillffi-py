@@ -1,5 +1,5 @@
 """
-`dynamicStruct` — зеркало chillffi/examples/dynamicStruct/main.rs.
+`dynamicStruct` — зеркало` chillffi/examples/dynamicStruct/main.rs`.
 
 Динамические структуры: раскладка задаётся в рантайме списком `chillffi.Type`,
 Rust-типа (и питоновского класса раскладки) не требуется. Размер, смещения и

@@ -1,5 +1,5 @@
 """
-`reprStruct` — зеркало chillffi/examples/reprStruct/main.rs.
+`reprStruct` — зеркало `chillffi/examples/reprStruct/main.rs`.
 
 Типизированный доступ к буферу: `readStruct` / `writeStruct` в Rust
 (`#[repr(C)]` + `Pod`), здесь — те же методы на `Memory`, а роль
