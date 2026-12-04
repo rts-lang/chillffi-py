@@ -24,6 +24,7 @@ ByValueDir: str = os.path.join(TestDir, "byValueStruct")
 # ======================================================================================================================
 
 # Маленькая структура, передаваемая по значению (обычно в регистрах).
+#
 # Rust: `StructValue::new([Arg::from(10i32), Arg::from(32i32)])` -> `pointSum(Point)`
 # с `struct Point { int32_t x; int32_t y; }`.
 def pointSum() -> None:
@@ -42,7 +43,9 @@ def pointSum() -> None:
 # ======================================================================================================================
 
 # Структура, возвращаемая по значению.
+#
 # Rust: `.resultStruct(&[Type::I32, Type::I32])` -> `StructValue`;
+#
 # C: `pointTranslate(Point, dx, dy) -> Point`.
 def pointTranslate() -> None:
   with chillffi.Scope() as scope:
@@ -68,6 +71,7 @@ def pointTranslate() -> None:
 # ======================================================================================================================
 
 # Структура больше `16` байт.
+#
 # Rust: `struct Big { double a, b, c; int32_t tag; }` — уходит через
 # память/стек, классификацию ABI делает `libffi`.
 def bigStruct() -> None:
@@ -107,6 +111,7 @@ def bigStruct() -> None:
 # ======================================================================================================================
 
 # Вложенная структура.
+#
 # Rust: `Type::structure([Type::I32, Type::I32])` — вложенная структура:
 # в аргументе — вложенный `chillffi.StructValue`, в форме возврата —
 # `chillffi.Type.Structure([...])`, чтение — `out.getStruct(0)`.

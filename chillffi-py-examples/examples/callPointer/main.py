@@ -72,7 +72,7 @@ def callPointerOnSignalReturnedHandler() -> None:
 
 # ======================================================================================================================
 # Тот же адрес + запись в память клона — зеркало unit-теста
-#` chillffi/src/ffi/scope.rs::callPointerAndCallvPointerRoundtrip`.
+# `chillffi/src/ffi/scope.rs::callPointerAndCallvPointerRoundtrip`.
 
 # Rust: `unsafe{ *(addr as *mut i32) = signum; }` — deref в клоне.
 def roundtripHandler(signum: int) -> None:

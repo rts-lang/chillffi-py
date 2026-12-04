@@ -26,6 +26,7 @@ from platformData import ( # noqa: E402
 
 # Разбор `timespec: { time_t tv_sec; long tv_nsec; }` — `#[repr(C)] Clock`
 # в Rust: раскладку декларирует ctypes (`c_long` = `64` бита на `unix LP64`).
+#
 # `_fields_` фиксируется при определении класса — формы задаются условно,
 # как два `#[cfg(unix)]`/`#[cfg(windows)]`-варианта `struct Clock` в Rust.
 if FileTimeUnixEpoch is None:
@@ -71,6 +72,7 @@ def manualByteParsing() -> None:
 # ======================================================================================================================
 
 # То же самое через `readStruct` — без ручного разбора байт.
+#
 # Rust: `mem.readStruct::<Clock>()` — раскладку берёт из `#[repr(C)]` POD.
 # Здесь `mem.readStruct(Clock)`: читаются только байты, которые нужны типу
 # (`ctypes.sizeof(Clock)`, как `size_of::<T>()` в Rust), размер блока
@@ -109,6 +111,7 @@ def writeThenReadStructRoundtrip() -> None:
 # ======================================================================================================================
 
 # Недостаточно большой буфер — ошибка с текстом ядра.
+#
 # Rust-тест `readStructBufferTooSmall`: буфер меньше `size_of::<T>`
 # отказывается читать — проверка на стороне обвязки.
 def readStructBufferTooSmall() -> None:

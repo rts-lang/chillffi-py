@@ -65,7 +65,7 @@ class Linux:
   SprintfLibPath = LibcPath
   SprintfSymbolName = "sprintf"
 
-  # clock_gettime(CLOCK_REALTIME, struct timespec *) — первый аргумент
+  # `clock_gettime(CLOCK_REALTIME, struct timespec *)` — первый аргумент.
   ClockRealtime = 0
 
 # ======================================================================================================================
@@ -79,7 +79,7 @@ class Macos:
   LibcPath = "libSystem.dylib"
   LibmPath = "libSystem.dylib"
 
-  # stat
+  # `stat`
   StatSize = 144
   StSizeOffset = 96
   EtcHostnameString = "/etc/hosts"
@@ -113,7 +113,7 @@ class Windows:
   IsMacos = False
   IsWindows = True
 
-  # ucrtbase.dll — тот же CRT, с которым собран сам тулчейн Rust, поэтому
+  # `ucrtbase.dll` — тот же CRT, с которым собран сам тулчейн Rust, поэтому
   # `errno`, который видит chillffi, и `errno` этих функций — один и тот же.
   LibcPath = "ucrtbase.dll"
   LibmPath = "ucrtbase.dll"
@@ -149,7 +149,7 @@ class Windows:
   ClockRealtime = 0
 
 # ======================================================================================================================
-# Выбор платформы
+# Выбор платформы.
 
 if sys.platform.startswith("linux"):
   Current = Linux

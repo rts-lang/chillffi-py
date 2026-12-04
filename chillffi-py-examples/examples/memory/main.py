@@ -40,6 +40,7 @@ MemoryDirectory: str = os.path.join(TestDir, "memory")
 # ======================================================================================================================
 
 # 1. Данные хоста (в Python — тоже).
+#
 # Безопасный шаблон: отдавать C данные, которые она только читает во время
 # вызова (`strlen`, `atoi`, ...). Опасный: отдать указатель, который C
 # сохраняет на будущее (глобалы, таблицы колбэков).
@@ -56,9 +57,11 @@ def rustOwnedInput() -> None:
 # ======================================================================================================================
 
 # 2. Аллокация chillffi (`scope.alloc`).
+#
 # `scope.alloc` просит клон сделать `malloc` у себя на куче и отдаёт адрес.
 # Нужен, когда нужен буфер, в который C пишет (out-параметры, структуры),
 # или который мы передаём в несколько вызовов внутри одного скоупа.
+#
 # Владеем мы, C только берёт указатель на время вызова.
 def chillffiAllocation() -> None:
   with chillffi.Scope() as scope:
@@ -101,9 +104,12 @@ def chillffiAllocation() -> None:
 # ======================================================================================================================
 
 # 3. Аллокация C, освобождаем мы (`strdup` + `Scope::free`).
+#
 # `Memory` тут нет и автоматического освобождения не будет — владение
 # остаётся за аллокатором C, пока блок не отпущен явно.
+#
 # Rust: `Scope::readMemory` / `Scope::writeMemory` / `Scope::free`;
+#
 # Python: `scope.readMemory(addr, n)` / `scope.writeMemory(addr, bytes)` /
 # `scope.free(addr)` — тот же набор по произвольному адресу клона
 # (`Memory.read`/`write` работает только по своему блоку). Адрес —
@@ -127,7 +133,7 @@ def cAllocationWeFree() -> None:
     assert after == b"OWNED BY C", f"unexpected bytes: {after!r}"
 
     # Ручное освобождение — мы не аллокатор, `Drop` нам не поможет
-    # (`Scope::free` в Rust; тот же аллокатор, что и у chillffi).
+    # (`Scope::free` в Rust; тот же аллокатор, что и у `chillffi`).
     scope.free(ptr)
 
   print("ok: C alloc, we free   — strdup + readMemory/writeMemory/free, bytes =", bytesOut)
@@ -135,9 +141,10 @@ def cAllocationWeFree() -> None:
 # ======================================================================================================================
 
 # 4. C владеет всем жизненным циклом (`owned.c`).
-# `int processOwned(void)` — malloc -> работа -> free -> вернуть сумму;
-# `int measureOwnedCopy(char*)` — malloc копии -> strlen -> free -> вернуть длину.
-# В отличие от examples/dynamicStruct, вызов `freeData` здесь не нужен:
+# `int processOwned(void)` — `malloc` -> работа -> `free` -> вернуть сумму;
+# `int measureOwnedCopy(char*)` — `malloc` копии -> `strlen` -> `free` -> вернуть длину.
+#
+# В отличие от `examples/dynamicStruct`, вызов `freeData` здесь не нужен:
 # уничтожение целиком внутри вызова C.
 def cOwnsFullLifecycle() -> None:
   with chillffi.Scope() as scope:

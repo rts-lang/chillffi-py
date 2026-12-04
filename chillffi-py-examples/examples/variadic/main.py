@@ -17,6 +17,7 @@ from platformData import SprintfLibPath # noqa: E402
 # ======================================================================================================================
 
 # `sprintf(char *str, const char *format, ...)` — два фиксированных аргумента, дальше вариативные.
+#
 # Rust: `libc.call("sprintf").arg(str).arg(c"Hello %s %d!").variadic()
 # .arg(c"world").arg::<i32>(42).result::<i32>()` — все аргументы цепочкой,
 # граница фиксированных заморожена `.variadic()`.
@@ -45,6 +46,7 @@ def sprintfVariadic() -> None:
 # ======================================================================================================================
 
 # `.variadic()` без фиксированных аргументов отвергается.
+#
 # Rust: `FFIError::BadArgument` (`nfixedargs` >= 1). В Python проверка сделана
 # на стороне обвязки (`PyCall::variadic` и `prepared()` на финализаторе),
 # поэтому это `RuntimeError`, а не `FFIError` из клона.

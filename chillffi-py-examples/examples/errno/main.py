@@ -119,6 +119,7 @@ def scopeErrno() -> None:
 # ======================================================================================================================
 
 # Глобальный `setGlobalReadErrno(true)` — нижний уровень политики.
+#
 # Rust: `chillffi::errnoPolicy::setGlobalReadErrno(true)`;
 # `chillffi.setGlobalReadErrno(enabled)` — глобальный дефолт, настройка
 # процесса (как в ядре). Голый вызов — без `.errno()`/`.noErrno()` и скоупа
@@ -219,10 +220,12 @@ def globalErrno() -> None:
 # ======================================================================================================================
 
 # Windows: тот же `.errno()` захватывает `GetLastError` -> `Scope::lastOsError`.
+#
 # Rust: `Scope::lastOsError()` (канал `GetLastError`, только Windows).
-# Не поддерживается: `Scope.lastOsError()` в Python API нет (есть только
-# `lastErrno()` — канал CRT). Нужен проброс `Scope::lastOsError` из
-# `chillffi/src/ffi/scope.rs:394`.
+#
+# todo Не поддерживается: `Scope.lastOsError()` в Python API нет (есть только
+#  `lastErrno()` — канал CRT). Нужен проброс `Scope::lastOsError` из
+#  `chillffi/src/ffi/scope.rs:394`.
 def callOsError() -> None:
   print("SKIP: Scope.lastOsError() is not exposed in the Python API - needs forwarding from chillffi/src/ffi/scope.rs")
 
