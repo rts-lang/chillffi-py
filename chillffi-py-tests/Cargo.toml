@@ -4,6 +4,10 @@
 name = "chillffi-py-tests"
 version = "0.0.0"
 edition = "2024"
+
+authors = ["miruji <miruji@protonmail.com>"]
+license-file = "../LICENSE.md" # FCL
+
 publish = false
 
 # ======================================================================================================================
@@ -11,7 +15,7 @@ publish = false
 autobins = false
 autotests = false
 autobenches = false
-autoexamples = false
+autoexamples = false # Здесь не должно быть примеров вообще.
 
 # ======================================================================================================================
 # Тесты — это `tests/<имя>/main.py`, а запускает их единственный таргет `tests/suite.rs`

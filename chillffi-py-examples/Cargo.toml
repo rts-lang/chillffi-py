@@ -4,6 +4,10 @@
 name = "chillffi-py-examples"
 version = "0.0.0"
 edition = "2024"
+
+authors = ["miruji <miruji@protonmail.com>"]
+license-file = "../LICENSE.md" # FCL
+
 publish = false
 
 # ======================================================================================================================
@@ -11,6 +15,7 @@ publish = false
 autobins = false
 autotests = false
 autobenches = false
+# `autoexamples = false` здесь нет, чтобы примеры работали.
 
 # ======================================================================================================================
 # Второй крейт репозитория: примеры (питон-тесты) и их запуск.

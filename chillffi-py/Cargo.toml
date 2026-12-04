@@ -10,6 +10,10 @@
 name = "chillffi-py"
 version = "0.0.0"
 edition = "2024"
+
+authors = ["miruji <miruji@protonmail.com>"]
+license-file = "../LICENSE.md" # FCL
+
 publish = false
 
 # ======================================================================================================================
@@ -17,6 +21,7 @@ publish = false
 autobins = false
 autotests = false
 autobenches = false
+autoexamples = false # Примеры `.py` в отдельном крейте.
 
 # ======================================================================================================================
 
