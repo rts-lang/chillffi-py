@@ -126,7 +126,7 @@ impl PyMemory
     }
 
     // Читаем только байты, нужные типу — не весь блок (как `readStruct` в ядре).
-    // Чтение идёт на потоке-владельце клона (`ScopeSlot::withScope`).
+    // Чтение идёт на потоке скоупа (`ScopeSlot::withScope`).
     let address: usize = self.address;
     let slot: Arc<ScopeSlot> = self.slot.clone();
     let bytes: Vec<u8> = py.detach(move ||
@@ -221,8 +221,7 @@ impl Drop for PyMemory
     if self.slot.isOpen()
     {
       let address: usize = self.address;
-      // Ждём ответа клона с отпущенным GIL: если клон занят чужим вызовом,
-      // иначе встанут все потоки Python (`Drop` вызывается под GIL).
+      // Ждём ответа клона с отпущенным GIL (`Drop` вызывается под GIL).
       let slot: Arc<ScopeSlot> = self.slot.clone();
       Python::attach(|py| py.detach(move ||
       {

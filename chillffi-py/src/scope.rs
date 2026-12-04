@@ -14,49 +14,89 @@ use chillffi::ffi::types::primitive::StructValue as FfiStructValue;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBytes};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex, MutexGuard};
-use std::thread::{self, JoinHandle};
+use std::cell::{Ref, RefCell, RefMut};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, ThreadId};
 // =================================================================================================
 // `scope.rs` — удерживаемый FFI-скоуп и его питоновская обёртка.
 //
-// `ScopeSlot` — ленивый слот. `FFIScope` живёт на выделенном потоке-владельце:
-// стек зигот `chillffi` thread-local, поэтому клон нельзя ни перенести, ни позвать
-// с чужого потока. Любой поток хоста (и asyncio.to_thread) шлёт работу владельцу
-// и ждёт ответ. Дроп клона тоже на владельце — `ZygoteGuard` снимает именно свой
-// стек. `Scope` — `#[pyclass]`: вход/выход `with`-блока, `addSearchPath`,
+// `ScopeSlot` — ленивый слот. Как в `chillffi` и в RTS, клон привязан к потоку: стек зигот
+// `chillffi` thread-local, каждый вызов уходит в клон на вершине стека текущего потока.
+// Поэтому клон создаётся на потоке первой операции скоупа, работать с ним можно только
+// с этого потока и только когда скоуп — самый внутренний из открытых на нём. Нарушение —
+// ошибка, а не молчаливый вызов в чужой клон. Для параллельной работы на каждом потоке
+// открывают свой `Scope`. `Scope` — `#[pyclass]`: вход/выход `with`-блока, `addSearchPath`,
 // `lastErrno`, `alloc` и `callback`. Зиготу поднимает сам `chillffi`.
 // =================================================================================================
 
-/// Работа для потока-владельца. Замыкание исполняется только там,
-/// где `FFIScope::enter` положил клон в thread-local стек.
-enum WorkerMsg
+/// Клон, который `FFIScope::enter` положил в thread-local стек зигот этого потока.
+struct BoundScope
 {
-  Run(Box<dyn FnOnce(&FFIScope) + Send>),
-  Shutdown
+  // todo desc
+  id: u64,
+
+  // todo desc
+  ffiScope: FFIScope,
+  
+  // todo desc
+  closed: Arc<AtomicBool>
+}
+
+/// Стек скоупов потока. При завершении потока его клоны добивает thread-local стек зигот
+/// `chillffi`, а `FFIScope::drop` лезет в тот же стек и к этому моменту может найти его
+/// уже разрушенным (тогда процесс падает), поэтому здесь `FFIScope` не дропаем.
+struct ThreadScopes(Vec<BoundScope>);
+
+impl Drop for ThreadScopes
+{
+  fn drop(&mut self) -> ()
+  {
+    for bound in self.0.drain(..) {
+      std::mem::forget(bound);
+    }
+  }
+}
+
+thread_local!
+{
+  /// Скоупы этого потока в том же порядке, что и стек зигот `chillffi`: ядро шлёт каждый
+  /// вызов в клон на вершине своего стека, поэтому работать можно только с вершиной.
+  static BoundScopes: RefCell<ThreadScopes> = const { RefCell::new(ThreadScopes(Vec::new())) };
+}
+
+// todo desc
+static NextScopeId: AtomicU64 = AtomicU64::new(1);
+
+/// Снимает с вершины закрытые скоупы: клон умирает на потоке, где лежит его стек.
+fn sweepClosed(stack: &mut Vec<BoundScope>) -> ()
+{
+  while stack.last().is_some_and(|top: &BoundScope| top.closed.load(Ordering::SeqCst)) {
+    stack.pop();
+  }
 }
 
 /// Состояние питоновского `Scope`, разделяемое со всеми его библиотеками.
-/// Сам `FFIScope` не `Send`: он торчит только в потоке-владельце.
+/// Сам `FFIScope` не `Send`: он лежит в `BoundScopes` потока, где скоуп впервые понадобился.
 pub struct ScopeSlot
 {
-  /// Канал к потоку-владельцу. `None` до первой операции.
-  tx: Mutex<Option<Sender<WorkerMsg>>>,
+  id: u64,
 
-  /// Поток-владелец. `join` на выходе из блока — клон умирает на своём потоке.
-  worker: Mutex<Option<JoinHandle<()>>>,
+  /// Поток, на котором скоуп вошёл в `FFIScope::enter` (первая операция).
+  /// `None` — клон ещё не создан.
+  owner: Mutex<Option<ThreadId>>,
 
   /// scope-уровень errno-политики: `Some(v)` — переопределение для всех
   /// вызовов скоупа. Приоритет уровней — `errnoPolicy.rs`.
   readErrno: Mutex<Option<bool>>,
 
-  /// `LastErrno` ядра — thread-local потока-владельца. Сюда копируется
-  /// после каждой операции, чтобы `scope.lastErrno()` читался с любого потока.
+  /// `LastErrno` ядра — thread-local потока скоупа. Сюда копируется
+  /// после каждой операции, чтобы `scope.lastErrno()` читался из любого места.
   lastErrno: Mutex<Option<i32>>,
 
   /// После выхода из `with` скоуп закрыт: вызовы библиотек — ошибка.
-  closed: AtomicBool
+  /// Флаг общий с записью в `BoundScopes`: по нему клон снимается со стека.
+  closed: Arc<AtomicBool>
 }
 
 impl ScopeSlot
@@ -66,115 +106,76 @@ impl ScopeSlot
   {
     ScopeSlot
     {
-      tx: Mutex::new(None),
-      worker: Mutex::new(None),
+      id: NextScopeId.fetch_add(1, Ordering::Relaxed),
+      owner: Mutex::new(None),
       readErrno: Mutex::new(None),
       lastErrno: Mutex::new(None),
-      closed: AtomicBool::new(false)
+      closed: Arc::new(AtomicBool::new(false))
     }
   }
 
-  /// Ленивый старт потока-владельца. `FFIScope::enter` — на нём же.
-  fn ensureWorker(&self) -> Result<(), FFIError>
+  /// Первая операция скоупа входит в `FFIScope::enter` на текущем потоке,
+  /// следующие проверяют, что скоуп зовут с того же потока.
+  fn bind(&self, stack: &mut Vec<BoundScope>) -> Result<(), FFIError>
   {
-    let mut txSlot: MutexGuard<'_, Option<Sender<WorkerMsg>>> =
-      self.tx.lock().expect("scope mutex poisoned");
+    sweepClosed(stack);
+    let mut owner: std::sync::MutexGuard<'_, Option<ThreadId>> =
+      self.owner.lock().expect("owner mutex poisoned");
+    match *owner
+    {
+      None =>
+      {
+        let ffiScope: FFIScope = FFIScope::enter()?;
+        stack.push(BoundScope { id: self.id, ffiScope, closed: self.closed.clone() });
+        *owner = Some(thread::current().id());
+        Ok(())
+      }
+      Some(thread) if thread == thread::current().id() => Ok(()),
+      Some(_) => Err(FFIError::Other(
+        "scope belongs to another thread: use it on the thread where it was first used \
+         (open a separate Scope on each thread)".to_string()
+      ))
+    }
+  }
+
+  /// Выполняет `body` на клоне скоупа и возвращает результат. Звать нужно с потока скоупа,
+  /// пока скоуп — самый внутренний из открытых на нём: ядро шлёт вызов в вершину стека.
+  pub fn withScope<R>(&self, body: impl FnOnce(&FFIScope) -> R) -> Result<R, FFIError>
+  {
     if self.closed.load(Ordering::SeqCst) {
       return Err(FFIError::Other("scope is closed".to_string()));
     }
-    if txSlot.is_some() {
-      return Ok(());
-    }
-
-    let (tx, rx): (Sender<WorkerMsg>, Receiver<WorkerMsg>) = mpsc::channel();
-    let (readyTx, readyRx) = mpsc::channel::<Result<(), String>>();
-
-    let handle: JoinHandle<()> = thread::Builder::new()
-      .name("chillffi-scope".to_string())
-      .spawn(move ||
+    let outcome: Result<Result<R, FFIError>, std::thread::AccessError> =
+      BoundScopes.try_with(|cell: &RefCell<ThreadScopes>|
       {
-        let ffiScope: FFIScope = match FFIScope::enter()
         {
-          Ok(scope) => scope,
-          Err(error) =>
-          {
-            let _ = readyTx.send(Err(error.to_string()));
-            return;
-          }
-        };
-        let _ = readyTx.send(Ok(()));
-        while let Ok(msg) = rx.recv()
-        {
-          match msg
-          {
-            WorkerMsg::Shutdown => break,
-            WorkerMsg::Run(job) => job(&ffiScope)
-          }
+          let mut scopes: RefMut<'_, ThreadScopes> = cell.borrow_mut();
+          self.bind(&mut scopes.0)?;
         }
-        // Дроп на том же потоке, что и `ZygoteGuard::enter`.
-        drop(ffiScope);
-      })
-      .map_err(|error| FFIError::Other(format!("failed to start scope worker: {error}")))?;
-
-    match readyRx.recv()
-    {
-      Ok(Ok(())) => {}
-      Ok(Err(error)) => return Err(FFIError::Other(error)),
-      Err(_) => return Err(FFIError::Other("scope worker exited before ready".to_string()))
-    }
-
-    *self.worker.lock().expect("worker mutex poisoned") = Some(handle);
-    *txSlot = Some(tx);
-    Ok(())
-  }
-
-  /// Выполняет `body` на потоке-владельце клона и возвращает результат.
-  /// Безопасно звать с любого потока хоста. Один клон — одна операция за раз
-  /// (сокет IPC клона один; очередь сериализует вызовы).
-  pub fn withScope<R>(&self, body: impl FnOnce(&FFIScope) -> R + Send + 'static) -> Result<R, FFIError>
-  where
-    R: Send + 'static
-  {
-    self.ensureWorker()?;
-
-    let (replyTx, replyRx) = mpsc::channel::<Result<(R, Option<i32>), String>>();
-    {
-      let txSlot: MutexGuard<'_, Option<Sender<WorkerMsg>>> =
-        self.tx.lock().expect("scope mutex poisoned");
-      if self.closed.load(Ordering::SeqCst) {
-        return Err(FFIError::Other("scope is closed".to_string()));
-      }
-      let tx: Sender<WorkerMsg> = txSlot
-        .clone()
-        .ok_or_else(|| FFIError::Other("scope worker is not running".to_string()))?;
-
-      tx.send(WorkerMsg::Run(Box::new(move |ffiScope: &FFIScope|
-      {
-        let outcome: Result<(R, Option<i32>), String> =
-          match std::panic::catch_unwind(std::panic::AssertUnwindSafe(||
+        let scopes: Ref<'_, ThreadScopes> = cell.borrow();
+        let top: &BoundScope = match scopes.0.last()
+        {
+          Some(top) if top.id == self.id => top,
+          _ => return Err(FFIError::Other(
+            "scope is not the innermost on this thread: close the scopes opened after it first".to_string()
+          ))
+        };
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(||
+        {
+          let value: R = body(&top.ffiScope);
+          let errno: Option<i32> = ChillScope::lastErrno();
+          (value, errno)
+        }))
+        {
+          Ok((value, errno)) =>
           {
-            let value: R = body(ffiScope);
-            let errno: Option<i32> = ChillScope::lastErrno();
-            (value, errno)
-          }))
-          {
-            Ok(pair) => Ok(pair),
-            Err(payload) => Err(panicPayload(payload))
-          };
-        let _ = replyTx.send(outcome);
-      }))).map_err(|_| FFIError::Other("scope worker stopped".to_string()))?;
-    }
-
-    match replyRx.recv()
-    {
-      Ok(Ok((value, errno))) =>
-      {
-        *self.lastErrno.lock().expect("errno mutex poisoned") = errno;
-        Ok(value)
-      }
-      Ok(Err(message)) => Err(FFIError::Other(message)),
-      Err(_) => Err(FFIError::Other("scope worker dropped the reply".to_string()))
-    }
+            *self.lastErrno.lock().expect("errno mutex poisoned") = errno;
+            Ok(value)
+          }
+          Err(payload) => Err(FFIError::Other(panicPayload(payload)))
+        }
+      });
+    outcome.unwrap_or_else(|_| Err(FFIError::Other("thread is shutting down".to_string())))
   }
 
   /// scope-уровень errno-политики (`Scope::setReadErrno` в `chillffi`).
@@ -202,24 +203,34 @@ impl ScopeSlot
     !self.closed.load(Ordering::SeqCst)
   }
 
-  /// Канал закрывается, владелец дропает клон и join'ится.
-  fn exitBlock(&self) -> ()
+  /// Закрывает скоуп: клон умирает, когда скоуп оказывается на вершине стека своего потока —
+  /// сразу, если он самый внутренний, иначе после закрытия вложенных. С чужого потока клон
+  /// снять нельзя: явное закрытие (`strict`) — ошибка, а скоуп, убранный GC, закрывается
+  /// и ждёт ближайшей операции потока-владельца.
+  fn exitBlock(&self, strict: bool) -> Result<(), FFIError>
   {
-    let tx: Option<Sender<WorkerMsg>> =
+    if self.closed.load(Ordering::SeqCst) {
+      return Ok(());
+    }
+    let owner: Option<ThreadId> = *self.owner.lock().expect("owner mutex poisoned");
+    let onOwnerThread: bool = owner.is_none_or(|thread: ThreadId| thread == thread::current().id());
+    if strict && !onOwnerThread
     {
-      let mut txSlot: MutexGuard<'_, Option<Sender<WorkerMsg>>> =
-        self.tx.lock().expect("scope mutex poisoned");
-      if self.closed.swap(true, Ordering::SeqCst) {
-        return;
-      }
-      txSlot.take()
-    };
-    if let Some(tx) = tx {
-      let _ = tx.send(WorkerMsg::Shutdown);
+      return Err(FFIError::Other(
+        "scope belongs to another thread: close it on the thread where it was first used".to_string()
+      ));
     }
-    if let Some(handle) = self.worker.lock().expect("worker mutex poisoned").take() {
-      let _ = handle.join();
+    self.closed.store(true, Ordering::SeqCst);
+    if owner.is_some() && onOwnerThread
+    {
+      let _ = BoundScopes.try_with(|cell: &RefCell<ThreadScopes>|
+      {
+        if let Ok(mut scopes) = cell.try_borrow_mut() {
+          sweepClosed(&mut scopes.0);
+        }
+      });
     }
+    Ok(())
   }
 }
 
@@ -232,7 +243,7 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
   if let Some(message) = payload.downcast_ref::<String>() {
     return message.clone();
   }
-  "scope worker panicked".to_string()
+  "scope call panicked".to_string()
 }
 
 // =================================================================================================
@@ -242,9 +253,10 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 /// неизвестными на момент компиляции: границы задаёт хост-интерпретатор
 /// (`with`-блок).
 ///
-/// Клон привязан к потоку-владельцу внутри скоупа, не к потоку Python,
-/// создавшему `Scope`. Вызовы с других потоков и из `asyncio.to_thread` идут
-/// в тот же клон.
+/// Как и в `chillffi`, клон привязан к потоку: он создаётся при первой операции скоупа
+/// и живёт в стеке клонов этого потока. Звать скоуп можно только с этого потока и только
+/// пока он самый внутренний из открытых на нём, иначе `RuntimeError`. Для параллельной
+/// работы на каждом потоке открывают свой `Scope`.
 ///
 /// ```python
 /// with chillffi.Scope() as scope:
@@ -275,28 +287,21 @@ impl Scope
     slf
   }
 
-  /// Слот снимается, клон умирает по RAII на потоке-владельце.
+  /// Слот снимается, клон умирает по RAII на потоке скоупа.
   fn __exit__(
     &self,
-    py: Python<'_>,
     _excType: &Bound<'_, PyAny>,
     _exc: &Bound<'_, PyAny>,
     _tb: &Bound<'_, PyAny>
   ) -> PyResult<()>
   {
-    // `exitBlock` ждёт поток-владельца клона: с GIL ждать нельзя
-    // (клон может быть занят вызовом из другого потока).
-    let slot: Arc<ScopeSlot> = self.slot.clone();
-    py.detach(move || slot.exitBlock());
-    Ok(())
+    self.slot.exitBlock(true).map_err(toPyErr)
   }
 
   /// Явное закрытие без `with`. Повторный вызов безопасен.
-  fn close(&self, py: Python<'_>) -> ()
+  fn close(&self) -> PyResult<()>
   {
-    // Отпускаем GIL на время ожидания — см. `__exit__`.
-    let slot: Arc<ScopeSlot> = self.slot.clone();
-    py.detach(move || slot.exitBlock());
+    self.slot.exitBlock(true).map_err(toPyErr)
   }
 
   /// Проброс `Scope::addSearchPath` — локальный путь поиска скоупа.
@@ -575,8 +580,9 @@ impl Scope
   // todo desc
   fn checkOpen(&self) -> PyResult<()>
   {
-    if self.slot.isOpen() { Ok(()) }
-    else
+    if self.slot.isOpen() {
+      Ok(())
+    } else
     {
       Err(PyRuntimeError::new_err(
         "scope is closed (the `with` block has exited or close() was called)"
@@ -605,9 +611,7 @@ impl Drop for Scope
   /// Блок, убранный GC без __exit__, закрывается так же.
   fn drop(&mut self) -> ()
   {
-    // `Drop` вызывается под GIL — отпускаем его на время ожидания, см. `__exit__`.
-    let slot: Arc<ScopeSlot> = self.slot.clone();
-    Python::attach(|py| py.detach(move || slot.exitBlock()));
+    let _ = self.slot.exitBlock(false);
   }
 }
 

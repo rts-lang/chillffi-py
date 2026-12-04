@@ -1,9 +1,10 @@
 """
-`threads` — scope не привязан к потоку Python, который его создал.
+`threads` — scope привязан к потоку, как `ffi! { }` в `chillffi` и `@ffi` в RTS.
 
-Клон живёт на потоке-владельце внутри Scope. Вызовы с других потоков и
-из asyncio.to_thread сериализуются в тот же клон (один IPC-сокет).
-Два Scope — два клона, их можно звать параллельно.
+Клон создаётся на потоке первой операции скоупа и живёт в стеке клонов этого потока.
+Звать скоуп можно только с этого потока (и только пока он самый внутренний из открытых
+на нём), иначе `RuntimeError`. Параллельно работают разные скоупы на разных потоках:
+каждый поток открывает свой `Scope`. `await` внутри `with` на одном потоке (asyncio) — ок.
 
 todo По сути это тест? его не было в Rust версии. Наверное надо перенести будет.
 """
@@ -23,59 +24,90 @@ from platformData import GetPidSymbolName, LibcPath, LibmPath # noqa: E402
 
 # ======================================================================================================================
 
-# `Scope` создан на main; `getpid` с worker-потока — тот же pid клона.
-def sameCloneFromOtherThread() -> None:
+# Скоуп привязан к потоку: с чужого потока вызов и `close()` — ошибка, а не вызов
+# в чужой клон. Хозяин при этом продолжает работать, клон цел.
+def foreignThreadIsRejected() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
     mainPid: int = getattr(libc, GetPidSymbolName).result("i32")
 
-    def other() -> int:
-      return getattr(libc, GetPidSymbolName).result("i32")
+    def call() -> None:
+      getattr(libc, GetPidSymbolName).result("i32")
+
+    def close() -> None:
+      scope.close()
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-      otherPid: int = pool.submit(other).result()
+      for action in (call, close):
+        try:
+          pool.submit(action).result()
+        except RuntimeError as error:
+          assert "belongs to another thread" in str(error), error
+        else:
+          raise AssertionError(f"{action.__name__} from another thread must fail")
 
-  assert mainPid == otherPid and mainPid > 0, f"{mainPid} != {otherPid}"
+    assert getattr(libc, GetPidSymbolName).result("i32") == mainPid
   assert mainPid != os.getpid(), "clone pid must differ from host"
-  print("ok: same clone from another thread, pid =", mainPid)
+  print("ok: foreign thread is rejected, owner still works, pid =", mainPid)
 
-# Несколько потоков бьют в один `Scope` — очередь, один клон, ответы корректны.
-def concurrentCallsOneScope() -> None:
-  with chillffi.Scope() as scope:
-    libm: chillffi.Library = scope.load(LibmPath)
-
-    def worker(value: float) -> float:
-      return libm.sqrt.arg(value).result("f64")
-
-    with ThreadPoolExecutor(max_workers=4) as pool:
-      futures = [pool.submit(worker, 4.0) for _ in range(8)]
-      results = [f.result() for f in futures]
-
-    for result in results:
-      assert abs(result - 2.0) < 1e-12, f"sqrt(4.0) != 2.0 ({result})"
-
-    clonePid: int = getattr(scope.load(LibcPath), GetPidSymbolName).result("i32")
-  print("ok: 8 calls / 4 threads, one clone pid =", clonePid)
-
-# `asyncio.to_thread` уводит вызов в пул; клон тот же.
-def asyncioToThread() -> None:
-  async def run() -> None:
+# Много задач на пуле потоков: у каждой свой короткий `with Scope()` целиком на одном потоке.
+def ownScopePerTask() -> None:
+  def task(value: float) -> float:
     with chillffi.Scope() as scope:
-      libc: chillffi.Library = scope.load(LibcPath)
+      return scope.load(LibmPath).sqrt.arg(value).result("f64")
 
-      def call() -> int:
-        return libc.abs.arg(-5).result("i32")
+  with ThreadPoolExecutor(max_workers=4) as pool:
+    results = [f.result() for f in [pool.submit(task, 4.0) for _ in range(8)]]
 
-      result: int = await asyncio.to_thread(call)
-      assert result == 5, f"abs(-5) != 5 ({result})"
-      clonePid: int = await asyncio.to_thread(lambda: getattr(libc, GetPidSymbolName).result("i32"))
-      assert clonePid > 0
-      print("ok: asyncio.to_thread, clone pid =", clonePid)
+  for result in results:
+    assert abs(result - 2.0) < 1e-12, f"sqrt(4.0) != 2.0 ({result})"
+  print("ok: 8 tasks / 4 threads, own scope per task")
+
+# `asyncio.to_thread`: скоуп открывается и закрывается внутри функции, уведённой в пул.
+def asyncioToThread() -> None:
+  def call() -> int:
+    with chillffi.Scope() as scope:
+      return scope.load(LibcPath).abs.arg(-5).result("i32")
+
+  async def run() -> None:
+    results = await asyncio.gather(*(asyncio.to_thread(call) for _ in range(4)))
+    assert results == [5] * 4, results
+    print("ok: asyncio.to_thread, own scope per call")
 
   asyncio.run(run())
 
-# Два `Scope` — два клона: `Barrier` сводит их к одновременному старту,
-# вызовы не сериализуются друг с другом.
+# `await` между вызовами внутри одного `with`: event loop на одном потоке, скоуп тот же.
+def awaitInsideScope() -> None:
+  async def run() -> None:
+    with chillffi.Scope() as scope:
+      libc: chillffi.Library = scope.load(LibcPath)
+      pid: int = getattr(libc, GetPidSymbolName).result("i32")
+      for _ in range(3):
+        await asyncio.sleep(0)
+        assert getattr(libc, GetPidSymbolName).result("i32") == pid
+      print("ok: scope alive across await, same clone pid =", pid)
+
+  asyncio.run(run())
+
+# Вложенные скоупы: работает самый внутренний, внешний — после закрытия внутреннего.
+# Вызов внешнего, пока открыт внутренний, — ошибка: ядро шлёт вызов в вершину стека.
+def innermostOnly() -> None:
+  with chillffi.Scope() as outer:
+    libm: chillffi.Library = outer.load(LibmPath)
+    assert abs(libm.sqrt.arg(4.0).result("f64") - 2.0) < 1e-12
+    with chillffi.Scope() as inner:
+      libc: chillffi.Library = inner.load(LibcPath)
+      assert getattr(libc, GetPidSymbolName).result("i32") > 0
+      try:
+        libm.sqrt.arg(4.0).result("f64")
+      except RuntimeError as error:
+        assert "innermost" in str(error), error
+      else:
+        raise AssertionError("outer scope must not be callable while inner is open")
+    assert abs(libm.sqrt.arg(9.0).result("f64") - 3.0) < 1e-12
+  print("ok: only the innermost scope is callable")
+
+# Два `Scope` — два клона на двух потоках: `Barrier` сводит их к одновременному старту.
 def twoScopesParallel() -> None:
   barrier = Barrier(2)
 
@@ -102,11 +134,12 @@ def twoScopesParallel() -> None:
 # ======================================================================================================================
 
 def main() -> None:
-  sameCloneFromOtherThread()
-  concurrentCallsOneScope()
+  foreignThreadIsRejected()
+  ownScopePerTask()
   asyncioToThread()
+  awaitInsideScope()
+  innermostOnly()
   twoScopesParallel()
-
 
 if __name__ == "__main__":
   main()
