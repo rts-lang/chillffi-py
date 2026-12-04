@@ -30,7 +30,7 @@ however their statuses may differ due to the peculiarities of Python.
 | Native FFI execution                                                            | ✅ Not a VM, not large in size, and does not require large dependencies.                                  |
 | IPC                                                                             | ✅ `ipc-channel` provides serialization and is implemented for different platforms.                       |
 | Startup speed                                                                   | ✅ The Zygote model does not retain garbage and uses a fast `fork` for each FFI.                          |
-| [Multithreading and async](chillffi-py-tests/tests/threads/main.py)             | ✅ Does not break with multithreading and async.                                                          |
+| Multithreading and async             | ✅ Does not break with multithreading and async.                                                          |
 | [Crash isolation](chillffi-py-examples/examples/isolation/main.py)              | ✅ A separate process for FFI that does not break your Runtime.                                           |
 | [Scope](chillffi-py-examples/examples/simple/main.py)                           | ✅ Scope for FFI execution areas (`with chillffi.Scope()`);<br/>so that they are short and do not escape. |
 | [Retained Scope](chillffi-py-examples/examples/retainedScope/main.py)           | ✅ Temporary retention of the FFI scope for dynamic systems.                                              |

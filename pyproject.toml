@@ -1,16 +1,68 @@
 [build-system]
-requires = ["maturin>=1.9.4,<2"]
+requires = ["maturin>=1.15.0,<2"]
 build-backend = "maturin"
 
 [project]
 name = "chillffi"
-version = "0.1.0"
+version = "0.1.0a1"
 description = "A simple isolated dynamic FFI framework for Python"
-requires-python = ">=3.10" # todo Я бы обьяснил тут, что это из-за `type | type` они есть в 3.10 только + поддержка.
+requires-python = ">=3.10,<3.15" # todo Я бы обьяснил тут, что это из-за `type | type` они есть в 3.10 только + поддержка.
+# todo По поводу 3.15 не поддерживается из-за GIL изменений, там надо отдельно смотреть будет.
+
+# ======================================================================================================================
+
+readme = "README.md"
+
+license = "LicenseRef-Free-Contribution-License"
+license-files = ["LICENSE.md"]
+
+authors = [
+  { name = "miruji", email = "miruji@protonmail.com" }
+]
+
+# ======================================================================================================================
+
+keywords = [
+  "ffi",
+  "foreign-function-interface",
+  "c-abi",
+  "dynamic-linking",
+  "dynamic-library",
+  "native-library",
+  "process-isolation",
+  "sandbox",
+  "ipc",
+  "python",
+  "rust"
+]
+
+classifiers = [
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Operating System :: MacOS :: MacOS X",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Rust"
+]
+
+# ======================================================================================================================
+
+[project.urls]
+Homepage = "https://github.com/rts-lang/chillffi-py"
+Repository = "https://github.com/rts-lang/chillffi-py"
+Issues = "https://github.com/rts-lang/chillffi-py/issues"
+
+# ======================================================================================================================
 
 [tool.maturin]
 module-name = "chillffi"
 manifest-path = "chillffi-py/Cargo.toml" # Основной крейт.
+bindings = "pyo3"
 
 # ======================================================================================================================
 
