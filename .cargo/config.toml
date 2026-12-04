@@ -7,6 +7,5 @@ exv = "ex --all --verbose"
 # `cargo exv`: Все примеры подряд, но с полным выводом из каждого.
 testv = "test --package chillffi-py-tests --test suite -- --verbose"
 # `cargo testv`: Все тесты, но с полным выводом каждого.
-# todo У `testv` нет `\n` после каждого и от `header`.
 # `cargo test`: Все тесты, кратко.
 # `cargo test <test>`: Конкретный пример с его выводом.

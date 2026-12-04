@@ -118,6 +118,8 @@ fn main() -> ExitCode
     Some(name) => println!("\nrunning python test: {name}"),
     None => println!("\nrunning {} python tests:", names.len()),
   }
+  // Пустая строка после заголовка — в обоих режимах одинаково.
+  println!();
 
   let mut failed: Vec<String> = Vec::new();
 
@@ -135,23 +137,33 @@ fn main() -> ExitCode
         failed.push(name.clone());
       }
     }
+
+    if verbose {
+      // Пустая строка — отбивка между тестами.
+      println!();
+    }
   }
 
   let passed: usize = names.len() - failed.len();
 
+  if !verbose {
+    // Пустая строка перед итогом: в кратком режиме отбивки между тестами нет.
+    println!();
+  }
+
   if failed.is_empty()
   {
-    println!("\ntest result: ok. {passed} passed; 0 failed\n");
+    println!("test result: ok. {passed} passed; 0 failed\n");
     return ExitCode::SUCCESS;
   }
 
-  println!("\nfailures:\n");
+  println!("failures:\n");
 
   for name in &failed {
     println!("    {name}");
   }
 
-  println!("\ntest result: FAILED. {passed} passed; {} failed\n", failed.len());
+  println!("test result: FAILED. {passed} passed; {} failed\n", failed.len());
   ExitCode::FAILURE
 }
 
