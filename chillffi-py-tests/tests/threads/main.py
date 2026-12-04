@@ -5,8 +5,6 @@
 Звать скоуп можно только с этого потока (и только пока он самый внутренний из открытых
 на нём), иначе `RuntimeError`. Параллельно работают разные скоупы на разных потоках:
 каждый поток открывает свой `Scope`. `await` внутри `with` на одном потоке (asyncio) — ок.
-
-todo По сути это тест? его не было в Rust версии. Наверное надо перенести будет.
 """
 # ======================================================================================================================
 
@@ -16,8 +14,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+ThreadsDir: str = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ThreadsDir, "..", "..", "..", "chillffi-py-examples", "examples", "platform"))
 
 import chillffi # noqa: E402
 from platformData import GetPidSymbolName, LibcPath, LibmPath # noqa: E402
