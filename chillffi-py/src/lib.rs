@@ -32,7 +32,6 @@ mod pathResolver;
 mod pytypes;
 mod scope;
 mod structs;
-mod zygote;
 // =================================================================================================
 use crate::callback::PyCallback;
 use crate::errnoPolicy::setGlobalReadErrno;
@@ -45,7 +44,6 @@ use crate::pytypes::{
 };
 use crate::scope::Scope;
 use crate::structs::{PyFfiType, PyStructValue};
-pub use crate::zygote::chillffiRunZygote;
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
 // =================================================================================================
@@ -53,7 +51,7 @@ use pyo3::types::PyModule;
 
 /// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать Main Zygote
 /// (host — интерпретатор, у `chillffi` нет своего `main()`/`ctor` здесь).
-/// Сама зигота поднимается лениво самим `chillffi` на первой FFI-операции;
+/// Зигота поднимается здесь же, при первом `import` (`chillffi::initZygote`);
 /// одна на процесс; из Python её не видно и не достать.
 #[pymodule(name = "chillffi")]
 fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
@@ -68,10 +66,12 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
 
   if let (Some(soPath), Some(exe)) = (soFile, exe)
   {
+    // Main zygote = тот же интерпретатор: грузит этот же `.so` как модуль,
+    // а `chillffi::init` в `PyInit` видит флаг в `argv` и не возвращается.
     let bootstrap: String = format!(
-      "import ctypes,sys; ctypes.CDLL({soPath:?}).chillffiRunZygote(sys.argv[1].encode())"
+      "import importlib.util as u; s = u.spec_from_file_location('chillffi', {soPath:?}); m = u.module_from_spec(s); s.loader.exec_module(m)"
     );
-    chillffi::setZygoteCommand(
+    let command: (std::ffi::OsString, Vec<std::ffi::OsString>) = (
       std::ffi::OsString::from(exe),
       vec![
         std::ffi::OsString::from("-I"),
@@ -79,7 +79,10 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
         std::ffi::OsString::from(bootstrap)
       ]
     );
-    // `false` (уже настроено, повторный `import`) — молча игнорируем.
+    // GIL отпущен: в main zygote цикл не возвращается, а трэмплину колбэка
+    // нужен `PyGILState_Ensure` (как раньше при вызове через ctypes).
+    py.detach(move || chillffi::init(Some(command)))
+    .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(format!("chillffi: {error}")))?;
   }
 
   module.add("__version__", env!("CARGO_PKG_VERSION"))?;
