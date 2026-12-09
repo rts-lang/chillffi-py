@@ -51,7 +51,8 @@ use pyo3::types::PyModule;
 
 /// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать Main Zygote
 /// (host — интерпретатор, у `chillffi` нет своего `main()`/`ctor` здесь).
-/// Зигота поднимается здесь же, при первом `import` (`chillffi::initZygote`);
+/// 
+/// Зигота поднимается здесь же, при первом `import` (`chillffi::init`);
 /// одна на процесс; из Python её не видно и не достать.
 #[pymodule(name = "chillffi")]
 fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
@@ -67,7 +68,7 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   if let (Some(soPath), Some(exe)) = (soFile, exe)
   {
     // Main zygote = тот же интерпретатор: грузит этот же `.so` как модуль,
-    // а `chillffi::init` в `PyInit` видит флаг в `argv` и не возвращается.
+    // а `chillffi::init` в `PyInit` видит маркер в окружении и не возвращается.
     let bootstrap: String = format!(
       "import importlib.util as u; s = u.spec_from_file_location('chillffi', {soPath:?}); m = u.module_from_spec(s); s.loader.exec_module(m)"
     );
