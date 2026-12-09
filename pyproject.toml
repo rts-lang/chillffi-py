@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "chillffi"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "A simple isolated dynamic FFI framework for Python"
 requires-python = ">=3.10,<3.15" # todo Я бы обьяснил тут, что это из-за `type | type` они есть в 3.10 только + поддержка.
 # todo По поводу 3.15 не поддерживается из-за GIL изменений, там надо отдельно смотреть будет.
@@ -67,18 +67,52 @@ bindings = "pyo3"
 
 # ======================================================================================================================
 
-# Сборку `.whl` я делал на Linux x86-64. Флаги пустые, чтобы не было проблем.
+[tool.maturin.generate-ci.github]
+pytest = true
+zig = true
+
+[tool.maturin.generate-ci.github.linux]
+targets = ["x86_64", "aarch64"]
+manylinux = "2_17"
+
+[tool.maturin.generate-ci.github.windows]
+targets = ["x64", "aarch64"]
+
+[tool.maturin.generate-ci.github.macos]
+targets = ["x86_64", "aarch64"]
+
+# ======================================================================================================================
+
+# Команды для сборки `.whl`.
+# Флаги пустые, чтобы не было проблем.
+# 32 бит здесь нет; сборка только Linux, Windows, macOS; x86-64 и ARM64.
 #
-# Linux:
+#
+# Linux x86-64:
 # LDFLAGS="" CFLAGS="" CXXFLAGS="" CPPFLAGS="" maturin build --release --zig
+#
+# Linux ARM64:
+# LDFLAGS="" CFLAGS="" CXXFLAGS="" CPPFLAGS="" maturin build --release --target aarch64-unknown-linux-gnu --zig
+#
 # Zig нужен для `manylinux`, так то не обязателен.
 #
-# Windows:
-# LDFLAGS="" CFLAGS="-Wno-incompatible-pointer-types" CXXFLAGS="" CPPFLAGS=""  maturin build --release --target x86_64-pc-windows-msvc
+#
+# Windows x86-64:
+# LDFLAGS="" CFLAGS="-Wno-incompatible-pointer-types" CXXFLAGS="" CPPFLAGS="" maturin build --release --target x86_64-pc-windows-msvc
+#
+# Windows ARM64:
+# LDFLAGS="" CFLAGS="-Wno-incompatible-pointer-types" CXXFLAGS="" CPPFLAGS="" maturin build --release --target aarch64-pc-windows-gnullvm
+# (не собирается)
+#
 # Нужен `xwin`, Zig не используется. Флаг нужен из-за указателей, безобидно.
 #
-# macOS:
+#
+# macOS x86-64:
+# LDFLAGS="" CFLAGS="" CXXFLAGS="" CPPFLAGS="" maturin build --release --target x86_64-apple-darwin --zig
+#
+# macOS ARM64:
 # LDFLAGS="" CFLAGS="" CXXFLAGS="" CPPFLAGS="" maturin build --release --target aarch64-apple-darwin --zig
+#
 # Zig обязателен.
 
 # ======================================================================================================================
