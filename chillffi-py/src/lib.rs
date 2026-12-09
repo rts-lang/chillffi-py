@@ -69,8 +69,11 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   {
     // Main zygote = тот же интерпретатор: грузит этот же `.so` как модуль,
     // а `chillffi::init` в `PyInit` видит маркер в окружении и не возвращается.
+    // `ctypes` прогружается заранее: первая загрузка C-extension в клоне
+    // падает (`DLL load failed while importing _ctypes: The handle is
+    // invalid`), а загруженный до клона модуль клонируется уже в памяти.
     let bootstrap: String = format!(
-      "import importlib.util as u; s = u.spec_from_file_location('chillffi', {soPath:?}); m = u.module_from_spec(s); s.loader.exec_module(m)"
+      "import ctypes; import importlib.util as u; s = u.spec_from_file_location('chillffi', {soPath:?}); m = u.module_from_spec(s); s.loader.exec_module(m)"
     );
     let command: (std::ffi::OsString, Vec<std::ffi::OsString>) = (
       std::ffi::OsString::from(exe),

@@ -36,7 +36,7 @@ doctest = false
 # ======================================================================================================================
 
 [dependencies]
-chillffi = { git = "https://github.com/miruji/chillffi", branch = "add/one-host-init", default-features = false }
+chillffi = { git = "https://github.com/miruji/chillffi", rev = "ca9c7f5016be4af57760570fc4380941f9a2bed5", default-features = false }
 pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
 
 # ======================================================================================================================
