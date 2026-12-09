@@ -67,22 +67,6 @@ bindings = "pyo3"
 
 # ======================================================================================================================
 
-[tool.maturin.generate-ci.github]
-pytest = true
-zig = true
-
-[tool.maturin.generate-ci.github.linux]
-targets = ["x86_64", "aarch64"]
-manylinux = "2_17"
-
-[tool.maturin.generate-ci.github.windows]
-targets = ["x64", "aarch64"]
-
-[tool.maturin.generate-ci.github.macos]
-targets = ["x86_64", "aarch64"]
-
-# ======================================================================================================================
-
 # Команды для сборки `.whl`.
 # Флаги пустые, чтобы не было проблем.
 # 32 бит здесь нет; сборка только Linux, Windows, macOS; x86-64 и ARM64.
