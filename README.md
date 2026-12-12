@@ -1,11 +1,18 @@
-## chillffi-py
+<img src="logo.svg" width="148" align="left" hspace="18" alt="chillffi logo">
 
-**A simple isolated dynamic FFI framework for Python**
+### chillffi-py
+A Framework for Simple, Isolated, Dynamic FFI in Python
 
-<!-- todo Various badges here -->
+[![PyPI](https://img.shields.io/pypi/v/chillffi.svg?include_prereleases)](https://pypi.org/project/chillffi/)
+[![Python](https://img.shields.io/badge/Python-%3C3.15%2C_%3E%3D3.10-blue.svg?logo=python&logoColor=white)](https://pypi.org/project/chillffi/)
+[![License: FCL](https://img.shields.io/badge/License-FCL-brightgreen.svg)](https://github.com/rts-lang/chillffi-py/blob/main/LICENSE.md)
+<!-- todo [![Contributing](https://img.shields.io/badge/Contributing-Guidelines-blueviolet.svg)](https://github.com/rts-lang/chillffi-py/blob/main/CONTRIBUTING.md) -->
+<!-- todo [![Security](https://img.shields.io/badge/Security-Policy-slategray.svg)](https://github.com/rts-lang/chillffi-py/blob/main/SECURITY.md) -->
 
-`chillffi` allows dynamically loading **C ABI-compatible libraries**
-and calling their functions at runtime, **isolating each FFI call in a separate process**.
+---
+
+`chillffi` allows dynamically loading `C ABI-compatible libraries`
+and calling their functions at runtime, `isolating each FFI call in a separate process`.
 If third-party native code crashes or corrupts memory,
 the failure is contained within the isolated process,
 keeping your main Python application running.
