@@ -42,6 +42,57 @@ jobs:
           if-no-files-found: error
 
   # ====================================================================================================================
+  # `musllinux`-колёса.
+  #
+  # Собираются нативно внутри `musl`-образа (`musllinux_1_2`), а не кросс-компиляцией:
+  # только у `musl` из Alpine правильный `SONAME` (`libc.musl-<arch>.so.1`), и только
+  # там `maturin` считает колесо `musllinux`-совместимым.
+  #
+  # `-crt-static`: без него `musl` линкует C-рантайм статически, а статичный бинарник
+  # не умеет `dlopen` — библиотеки из рантайма грузить не получится.
+  #
+  # Без `sccache`: экшн монтирует в контейнер свой `sccache` (собранный под `glibc`),
+  # а `musl`-образ его запустить не может.
+  musllinux:
+    name: Linux (musl) ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: x86_64
+            container: quay.io/pypa/musllinux_1_2_x86_64:latest
+
+          - runner: ubuntu-24.04-arm
+            target: aarch64
+            container: quay.io/pypa/musllinux_1_2_aarch64:latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build wheel
+        uses: PyO3/maturin-action@v1
+        env:
+          RUSTFLAGS: "-C target-feature=-crt-static"
+        with:
+          maturin-version: v1.15.0
+          rust-toolchain: stable
+          target: ${{ matrix.target }}
+          manylinux: musllinux_1_2
+          container: ${{ matrix.container }}
+          docker-options: -e RUSTFLAGS
+          args: --release --out dist --compatibility pypi
+
+      - name: Upload wheel
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/*.whl
+          archive: false
+          if-no-files-found: error
+
+  # ====================================================================================================================
   windows:
     name: Windows ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
