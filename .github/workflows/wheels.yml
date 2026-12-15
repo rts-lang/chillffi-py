@@ -10,6 +10,20 @@ on:
 permissions:
   contents: read
 
+# Колёса уходят в `PyPI`, а раннеру может достаться любой CPU (в том числе `zen3`).
+# Это просто предположение на всякий случай, потому что такое бывает локально, может быть и тут.
+#
+# Пустые флаги сбрасывают всё, что мог подмешать раннер или конфиги `cargo`
+# (`RUSTFLAGS` перекрывает и `.cargo/config.toml`), включая C-часть Rust-зависимостей.
+#
+# Флаги общие для всех `job`.
+env:
+  RUSTFLAGS: ""
+  LDFLAGS: ""
+  CFLAGS: ""
+  CXXFLAGS: ""
+  CPPFLAGS: ""
+
 jobs:
   # ====================================================================================================================
   linux:
@@ -75,7 +89,8 @@ jobs:
       - name: Build wheel
         uses: PyO3/maturin-action@v1
         env:
-          RUSTFLAGS: "-C target-feature=-crt-static"
+          # Дописываем флаги, а не заменяем их.
+          RUSTFLAGS: "${{ env.RUSTFLAGS }} -C target-feature=-crt-static"
         with:
           maturin-version: v1.15.0
           rust-toolchain: stable
