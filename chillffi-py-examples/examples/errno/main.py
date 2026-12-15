@@ -220,14 +220,39 @@ def globalErrno() -> None:
 # ======================================================================================================================
 
 # Windows: тот же `.errno()` захватывает `GetLastError` -> `Scope::lastOsError`.
+# На Unix канала нет: `lastOsError()` всегда `None`.
 #
 # Rust: `Scope::lastOsError()` (канал `GetLastError`, только Windows).
-#
-# todo Не поддерживается: `Scope.lastOsError()` в Python API нет (есть только
-#  `lastErrno()` — канал CRT). Нужен проброс `Scope::lastOsError` из
-#  `chillffi/src/ffi/scope.rs:394`.
 def callOsError() -> None:
-  print("SKIP: Scope.lastOsError() is not exposed in the Python API - needs forwarding from chillffi/src/ffi/scope.rs")
+  isWindows: bool = sys.platform == "win32"
+
+  with chillffi.Scope() as scope:
+    scope.addSearchPath(ErrnoDir)
+    liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
+
+    if isWindows:
+      result: int = (
+        liberrno.failWithOsError
+        .arg(chillffi.U32(5)) # ERROR_ACCESS_DENIED
+        .errno()
+        .result("i32")
+      )
+    else:
+      # `failWithOsError` в `errno.c` только под Windows — на Unix берём CRT-вариант.
+      result: int = (
+        liberrno.failWithErrno
+        .arg(2) # ENOENT
+        .errno()
+        .result("i32")
+      )
+    osError: int | None = scope.lastOsError()
+
+  assert result == -1, f"fail != -1 ({result})"
+  if isWindows:
+    assert osError == 5, f"lastOsError != 5 ({osError})"
+  else:
+    assert osError is None, f"lastOsError must be None on Unix ({osError})"
+  print("ok: call-level lastOsError ->", osError)
 
 # ======================================================================================================================
 

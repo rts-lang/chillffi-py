@@ -94,6 +94,10 @@ pub struct ScopeSlot
   /// после каждой операции, чтобы `scope.lastErrno()` читался из любого места.
   lastErrno: Mutex<Option<i32>>,
 
+  /// `LastOsError` ядра (`GetLastError` на Windows, на Unix всегда `None`) —
+  /// thread-local потока скоупа, копируется вместе с `lastErrno`.
+  lastOsError: Mutex<Option<u32>>,
+
   /// После выхода из `with` скоуп закрыт: вызовы библиотек — ошибка.
   /// Флаг общий с записью в `BoundScopes`: по нему клон снимается со стека.
   closed: Arc<AtomicBool>
@@ -110,6 +114,7 @@ impl ScopeSlot
       owner: Mutex::new(None),
       readErrno: Mutex::new(None),
       lastErrno: Mutex::new(None),
+      lastOsError: Mutex::new(None),
       closed: Arc::new(AtomicBool::new(false))
     }
   }
@@ -164,12 +169,14 @@ impl ScopeSlot
         {
           let value: R = body(&top.ffiScope);
           let errno: Option<i32> = ChillScope::lastErrno();
-          (value, errno)
+          let osError: Option<u32> = ChillScope::lastOsError();
+          (value, errno, osError)
         }))
         {
-          Ok((value, errno)) =>
+          Ok((value, errno, osError)) =>
           {
             *self.lastErrno.lock().expect("errno mutex poisoned") = errno;
+            *self.lastOsError.lock().expect("errno mutex poisoned") = osError;
             Ok(value)
           }
           Err(payload) => Err(FFIError::Other(panicPayload(payload)))
@@ -196,6 +203,13 @@ impl ScopeSlot
   pub fn lastErrno(&self) -> Option<i32>
   {
     *self.lastErrno.lock().expect("errno mutex poisoned")
+  }
+
+  /// `GetLastError` последней операции на клоне этого скоупа (Windows);
+  /// на Unix всегда `None`.
+  pub fn lastOsError(&self) -> Option<u32>
+  {
+    *self.lastOsError.lock().expect("errno mutex poisoned")
   }
 
   pub fn isOpen(&self) -> bool
@@ -332,6 +346,14 @@ impl Scope
   fn lastErrno(&self) -> Option<i32>
   {
     self.slot.lastErrno()
+  }
+
+  /// Проброс `Scope::lastOsError` — `GetLastError` последней операции, тот же
+  /// флаг захвата, что у `lastErrno` (`.errno()` / `setReadErrno`). Только
+  /// Windows, на Unix всегда `None`.
+  fn lastOsError(&self) -> Option<u32>
+  {
+    self.slot.lastOsError()
   }
 
   /// `chillffi` `Scope::alloc` — блок памяти в куче клона (`AllocatedMemory`):
