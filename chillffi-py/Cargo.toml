@@ -36,7 +36,7 @@ doctest = false
 # ======================================================================================================================
 
 [dependencies]
-chillffi = { git = "https://github.com/miruji/chillffi", rev = "119662b347e154e771a30ea481506206a3e776e0", default-features = false }
+chillffi = { git = "https://github.com/miruji/chillffi", rev = "1d3972249bf618d14fb9434a821efaeed4232dd9", default-features = false }
 pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
 
 # ======================================================================================================================

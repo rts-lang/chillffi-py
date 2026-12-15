@@ -95,8 +95,8 @@ pub struct ScopeSlot
   /// после каждой операции, чтобы `scope.lastErrno()` читался из любого места.
   lastErrno: Mutex<Option<i32>>,
 
-  /// `LastOsError` ядра (`GetLastError` на Windows, на Unix всегда `None`) —
-  /// thread-local потока скоупа, копируется вместе с `lastErrno`.
+  /// `GetLastError` ядра. Только Windows: на Unix метода `lastOsError` нет.
+  #[cfg(windows)]
   lastOsError: Mutex<Option<u32>>,
 
   /// После выхода из `with` скоуп закрыт: вызовы библиотек — ошибка.
@@ -115,6 +115,7 @@ impl ScopeSlot
       owner: Mutex::new(None),
       readErrno: Mutex::new(None),
       lastErrno: Mutex::new(None),
+      #[cfg(windows)]
       lastOsError: Mutex::new(None),
       closed: Arc::new(AtomicBool::new(false))
     }
@@ -169,15 +170,21 @@ impl ScopeSlot
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(||
         {
           let value: R = body(&top.ffiScope);
-          let errno: Option<i32> = ChillScope::lastErrno();
-          let osError: Option<u32> = ChillScope::lastOsError();
-          (value, errno, osError)
+          #[cfg(windows)]
+          let captured: (Option<i32>, Option<u32>) =
+            (ChillScope::lastErrno(), ChillScope::lastOsError());
+          #[cfg(not(windows))]
+          let captured: (Option<i32>,) = (ChillScope::lastErrno(),);
+          (value, captured)
         }))
         {
-          Ok((value, errno, osError)) =>
+          Ok((value, captured)) =>
           {
-            *self.lastErrno.lock().expect("errno mutex poisoned") = errno;
-            *self.lastOsError.lock().expect("errno mutex poisoned") = osError;
+            *self.lastErrno.lock().expect("errno mutex poisoned") = captured.0;
+            #[cfg(windows)]
+            {
+              *self.lastOsError.lock().expect("errno mutex poisoned") = captured.1;
+            }
             Ok(value)
           }
           Err(payload) => Err(FFIError::Other(panicPayload(payload)))
@@ -206,8 +213,10 @@ impl ScopeSlot
     *self.lastErrno.lock().expect("errno mutex poisoned")
   }
 
-  /// `GetLastError` последней операции на клоне этого скоупа (Windows);
-  /// на Unix всегда `None`.
+  /// `GetLastError` последней операции на клоне этого скоупа.
+  /// 
+  /// Только Windows — на Unix метода нет.
+  #[cfg(windows)]
   pub fn lastOsError(&self) -> Option<u32>
   {
     *self.lastOsError.lock().expect("errno mutex poisoned")
@@ -350,8 +359,10 @@ impl Scope
   }
 
   /// Проброс `Scope::lastOsError` — `GetLastError` последней операции, тот же
-  /// флаг захвата, что у `lastErrno` (`.errno()` / `setReadErrno`). Только
-  /// Windows, на Unix всегда `None`.
+  /// флаг захвата, что у `lastErrno` (`.errno()` / `setReadErrno`).
+  /// 
+  /// Только Windows: на Unix метода нет.
+  #[cfg(windows)]
   fn lastOsError(&self) -> Option<u32>
   {
     self.slot.lastOsError()

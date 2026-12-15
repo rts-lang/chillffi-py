@@ -5,9 +5,9 @@
 Приоритет: `вызов` > `скоуп` > `глобальный`.
 
 На Windows есть второй канал ошибок — `GetLastError()`, он захватывается под тем же
-флагом `.errno()`, что и errno CRT, и читается через `Scope::lastOsError`.
-Отдельного метода билдера нет: один флаг управляет обоими каналами. На Unix
-`lastOsError()` всегда `None`.
+флагом `.errno()`, что и errno `CRT`, и читается через `scope.lastOsError()`.
+Отдельного метода билдера нет: один флаг управляет обоими каналами.
+На Unix метода нет.
 """
 # ======================================================================================================================
 
@@ -24,7 +24,7 @@ ErrnoDir: str = os.path.join(TestDir, "errno")
 
 # ======================================================================================================================
 
-# `.errno()` на одном вызове -> errno CRT через `scope.lastErrno()`.
+# `.errno()` на одном вызове -> errno `CRT` через `scope.lastErrno()`.
 def callErrno() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ErrnoDir)
@@ -78,12 +78,19 @@ def callErrnoDirectCall() -> None:
 
 # ======================================================================================================================
 
-# `setReadErrno(true)` на скоупе — каждый вызов в блоке захватывает errno,
-# пока вызов не перебил флаг сам. Rust: `scope.setReadErrno(true)` +
-# `Scope::lastErrno()`. Приоритет политики — как в `chillffi`
-# (`resolveReadErrno`): per-call (`.errno()`/`.noErrno()`) > скоуп
-# (`setReadErrno`) > глобальный дефолт (`chillffi.setGlobalReadErrno`,
-# изначально `false`).
+# `setReadErrno(true)` на скоупе — каждый вызов в блоке захватывает `errno`,
+# пока вызов не перебил флаг сам.
+# 
+# Rust: `scope.setReadErrno(true)` + `Scope::lastErrno()`.
+# 
+# Приоритет политики — как в `chillffi` (`resolveReadErrno`):
+#
+# - Per-call (`.errno()`/`.noErrno()`) >
+#
+# - Скоуп (`setReadErrno`) >
+#
+# - Глобальный дефолт (`chillffi.setGlobalReadErrno`, изначально `false`).
+#
 def scopeErrno() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ErrnoDir)
@@ -99,7 +106,7 @@ def scopeErrno() -> None:
     )
     scopeErrnoValue: int | None = scope.lastErrno()
 
-    # Per-call `.noErrno()` перебивает скоуп: последний вызов не захватывал errno,
+    # Per-call `.noErrno()` перебивает скоуп: последний вызов не захватывал `errno`,
     # поэтому `lastErrno()` сбрасывается в None (семантика ядра: `errno` последнего вызова).
     resultNoErrno: int = (
       liberrno.failWithErrno
@@ -122,9 +129,10 @@ def scopeErrno() -> None:
 #
 # Rust: `chillffi::errnoPolicy::setGlobalReadErrno(true)`;
 # `chillffi.setGlobalReadErrno(enabled)` — глобальный дефолт, настройка
-# процесса (как в ядре). Голый вызов — без `.errno()`/`.noErrno()` и скоупа
-# без `setReadErrno` — наследует его; оба верхних уровня перебивают
-# глобальный в обе стороны.
+# процесса (как в ядре).
+# 
+# Голый вызов — без `.errno()`/`.noErrno()` и скоупа без `setReadErrno` —
+# наследует его; оба верхних уровня перебивают глобальный в обе стороны.
 def globalErrno() -> None:
   # Дефолт выключен: вызов без переопределений `errno` не захватывает.
   with chillffi.Scope() as scope:
@@ -219,39 +227,25 @@ def globalErrno() -> None:
 
 # ======================================================================================================================
 
-# Windows: тот же `.errno()` захватывает `GetLastError` -> `Scope::lastOsError`.
-# На Unix канала нет: `lastOsError()` всегда `None`.
+# Windows: тот же `.errno()` захватывает `GetLastError` -> `scope.lastOsError()`.
+# На Unix метода нет — функция не вызывается.
 #
 # Rust: `Scope::lastOsError()` (канал `GetLastError`, только Windows).
 def callOsError() -> None:
-  isWindows: bool = sys.platform == "win32"
-
   with chillffi.Scope() as scope:
     scope.addSearchPath(ErrnoDir)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
-    if isWindows:
-      result: int = (
-        liberrno.failWithOsError
-        .arg(chillffi.U32(5)) # ERROR_ACCESS_DENIED
-        .errno()
-        .result("i32")
-      )
-    else:
-      # `failWithOsError` в `errno.c` только под Windows — на Unix берём CRT-вариант.
-      result: int = (
-        liberrno.failWithErrno
-        .arg(2) # ENOENT
-        .errno()
-        .result("i32")
-      )
+    result: int = (
+      liberrno.failWithOsError
+      .arg(chillffi.U32(5)) # ERROR_ACCESS_DENIED
+      .errno()
+      .result("i32")
+    )
     osError: int | None = scope.lastOsError()
 
   assert result == -1, f"fail != -1 ({result})"
-  if isWindows:
-    assert osError == 5, f"lastOsError != 5 ({osError})"
-  else:
-    assert osError is None, f"lastOsError must be None on Unix ({osError})"
+  assert osError == 5, f"lastOsError != 5 ({osError})"
   print("ok: call-level lastOsError ->", osError)
 
 # ======================================================================================================================
@@ -261,7 +255,8 @@ def main() -> None:
   callErrnoDirectCall()
   scopeErrno()
   globalErrno()
-  callOsError()
+  if sys.platform == "win32":
+    callOsError()
 
 if __name__ == "__main__":
   main()
