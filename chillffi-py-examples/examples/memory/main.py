@@ -103,6 +103,28 @@ def chillffiAllocation() -> None:
 
 # ======================================================================================================================
 
+# `scope.allocAligned(length, alignment)` — то же, что `scope.alloc`, но адрес
+# блока кратен `alignment` (степень двойки). Для C-кода с `SIMD`-типами
+# (`__m128` — 16 байт, `__m256` — 32, `__m512` — 64).
+def chillffiAlignedAllocation() -> None:
+  with chillffi.Scope() as scope:
+    for alignment in (16, 32, 64):
+      mem: chillffi.Memory = scope.allocAligned(100, alignment)
+      address: int = mem.address()
+      assert address % alignment == 0, f"address {address:#x} is not {alignment}-aligned"
+      mem.write(b"simd")
+      assert mem.read()[:4] == b"simd", "aligned block is not writable"
+
+    rejected: str | None = None
+    try:
+      scope.allocAligned(64, 24)
+    except RuntimeError as error:
+      rejected = str(error)
+    assert rejected is not None, "non power-of-two alignment must be rejected"
+  print("ok: chillffi aligned allocation — 16/32/64, non power-of-two rejected")
+
+# ======================================================================================================================
+
 # 3. Аллокация C, освобождаем мы (`strdup` + `Scope::free`).
 #
 # `Memory` тут нет и автоматического освобождения не будет — владение
@@ -166,6 +188,7 @@ def cOwnsFullLifecycle() -> None:
 def main() -> None:
   rustOwnedInput()
   chillffiAllocation()
+  chillffiAlignedAllocation()
   cAllocationWeFree()
   cOwnsFullLifecycle()
 

@@ -18,6 +18,7 @@ use std::cell::{Ref, RefCell, RefMut};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, ThreadId};
+use chillffi::ffi::allocatedMemory::AllocatedMemory;
 // =================================================================================================
 // `scope.rs` — удерживаемый FFI-скоуп и его питоновская обёртка.
 //
@@ -369,10 +370,33 @@ impl Scope
       slot.withScope(move |ffiScope: &FFIScope|
       {
         let scope: ChillScope<'_> = ffiScope.scope();
-        let mem = scope.alloc(length)?;
+        let mem: AllocatedMemory = scope.alloc(length)?;
         let pair: (usize, usize) = (mem.address(), mem.length());
         // `AllocatedMemory::drop` отправил бы Free немедленно — RAII переносим
         // на `PyMemory::drop` (free по сборке объекта / закрытию скоупа).
+        std::mem::forget(mem);
+        Ok(pair)
+      })
+    }).map_err(toPyErr)?.map_err(toPyErr)?;
+    Ok(PyMemory { slot: self.slot.clone(), address, length: realLength })
+  }
+
+  /// `chillffi` `Scope::allocAligned` — блок памяти в куче клона с заданным
+  /// `alignment` (`posix_memalign`): степень двойки, не меньше размера `void*`
+  /// (обычно `8` байт на `64-bit`). Нужен там, где `alloc` (обычный `malloc`)
+  /// не гарантирует выравнивание, например для `SIMD`-типов вроде `__m128`.
+  fn allocAligned(&self, py: Python<'_>, length: usize, alignment: usize) -> PyResult<PyMemory>
+  {
+    self.checkOpen()?;
+    let slot: Arc<ScopeSlot> = self.slot.clone();
+    let (address, realLength): (usize, usize) = py.detach(move ||
+    {
+      slot.withScope(move |ffiScope: &FFIScope|
+      {
+        let scope: ChillScope<'_> = ffiScope.scope();
+        let mem: AllocatedMemory = scope.allocAligned(length, alignment)?;
+        let pair: (usize, usize) = (mem.address(), mem.length());
+        // RAII переносим на `PyMemory::drop`, как в `alloc`.
         std::mem::forget(mem);
         Ok(pair)
       })
@@ -399,7 +423,7 @@ impl Scope
       slot.withScope(move |ffiScope: &FFIScope|
       {
         let scope: ChillScope<'_> = ffiScope.scope();
-        let mem = scope.allocStruct(&shape)?;
+        let mem: AllocatedMemory = scope.allocStruct(&shape)?;
         let pair: (usize, usize) = (mem.address(), mem.length());
         // RAII переносим на `PyMemory::drop` — как в `alloc` выше.
         std::mem::forget(mem);
