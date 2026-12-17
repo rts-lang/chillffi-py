@@ -258,6 +258,21 @@ def typedInference() -> None:
     except RuntimeError as error:
       typoError = str(error)
 
+    # Форма аннотации — белый список (имя, цепочка атрибутов, строковый
+    # литерал): произвольное выражение отклоняется по форме узла AST ДО
+    # всякого исполнения — вызов в аннотации не запускается вовсе.
+    callError: str | None = None
+    sideEffect: list = []
+
+    def annotatedCall():
+      sideEffect.append(1)
+      return chillffi.I32
+
+    try:
+      called: annotatedCall() = libtyped.neg32.arg(chillffi.I32(7)).result()
+    except (ValueError, RuntimeError) as error:
+      callError = str(error)
+
   assert inferred == -7, f"inferred chillffi.I32 != -7 ({inferred})"
   assert viaCtypes == -7 and viaStr == -7, \
     f"inference dictionaries diverged: {viaCtypes} / {viaStr}"
@@ -266,12 +281,15 @@ def typedInference() -> None:
   assert plainVoid is None, f"unannotated assign must stay void, got {plainVoid!r}"
   assert widthError and "no width" in widthError, f"int annotation not rejected: {widthError!a}"
   assert typoError and "failed to evaluate" in typoError, f"typoed annotation not loud: {typoError!a}"
+  assert callError and "unsupported annotation form" in callError, f"call annotation not rejected: {callError!a}"
+  assert sideEffect == [], f"annotation expression must not run: {sideEffect!r}"
   print("ok: neg32.arg(I32(7)).result() via 'chillffi.I32' annotation ->", inferred)
   print("ok: annotations ctypes.c_int32 / \"i32\" ->", viaCtypes, viaStr)
   print("ok: multi-line chain ->", chained, "; in-function ->", inFunctionValue)
   print("ok: unannotated assign stays void ->", plainVoid)
   print("ok: 'int' annotation rejected ->", widthError)
   print("ok: typoed annotation is loud ->", typoError)
+  print("ok: call annotation rejected without running ->", callError)
 
 # ======================================================================================================================
 
@@ -310,9 +328,13 @@ def boundaries() -> None:
       unknownRet = str(error)
 
     # Форма структуры в аннотации — не скаляр: её читает `.resultStruct([...])`.
+    # Вызов-конструктор (`chillffi.Structure([...])`) в аннотации вне белого
+    # списка форм и отклоняется по форме узла (см. typedInference); инстанс
+    # доходит до проверок читателя через алиас-имя (Name-форма).
+    structureLayout: chillffi.Structure = chillffi.Structure([chillffi.I32, chillffi.I32])
     structResultError: str | None = None
     try:
-      asStruct: chillffi.Structure([chillffi.I32, chillffi.I32]) = libtyped.neg32.arg(chillffi.I32(7)).result()
+      asStruct: structureLayout = libtyped.neg32.arg(chillffi.I32(7)).result()
     except (ValueError, RuntimeError) as error:
       structResultError = str(error)
 

@@ -756,6 +756,8 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
 /// в Rust, где тип из `let` выводит компилятор; в Python его доставляет
 /// аннотация). Аннотация читается словарём `expectToken` (класс нашего типа /
 /// класс ctypes / строковый токен) — нового словаря типов не появляется.
+/// Аннотация разрешается в объект без произвольного `eval`: белый список
+/// форм — имя, цепочка атрибутов, строковый литерал (см. `resolveAnnotation`).
 ///
 /// Оркестрация — в Rust, примитивы — API Python (`sys`, `ast`, `linecache`,
 /// `executing`) через pyo3, без встроенных Python-исходников. Два пути до
@@ -780,7 +782,7 @@ pub(crate) fn inferredExpectToken(py: Python<'_>) -> PyResult<Option<Bound<'_, P
 
   let annotation: Bound<'_, PyAny> = match assignmentAnnotationNode(py, &frame)?
   {
-    Some(node) => evalAnnotation(py, &frame, &node)?,
+    Some(node) => resolveAnnotation(py, &frame, &node)?,
     None => return Ok(None)
   };
 
@@ -941,29 +943,121 @@ fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResu
   }
 }
 
-/// Вычисляет узел аннотации в реальный объект в контексте кадра: она может
-/// ссылаться на имена пользователя (`chillffi.I32`, `ctypes.c_int32`,
-/// локальный алиас). Не смогли (опечатка, невалидное выражение) — громкая
-/// ошибка: тихий void здесь спрятал бы опечатку пользователя.
-fn evalAnnotation<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, annotation: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>>
+/// Разрешает узел аннотации в объект в контексте кадра — без произвольного
+/// `eval`. Белый список форм — ровно те выражения, что Python сам вычисляет
+/// в обычном аннотированном присваивании уровня модуля: имя (`I32`), цепочка
+/// атрибутов от имени (`chillffi.I32`, `ctypes.c_int32`) и строковый литерал
+/// (`"i32"`). Разрешение — lookup в `f_locals`/`f_globals`/builtins и
+/// `getattr` по цепочке; вызовы, индексации и операторы отбрасываются по
+/// форме узла ДО всякого исполнения — аннотация не может запустить
+/// произвольный код (side effect) в момент `.result()`. Атрибутный доступ
+/// разрешённой формы — то же, что делает сам Python, вычисляя
+/// `chillffi.I32` в обычной аннотации, — новой поверхности исполнения нет.
+/// Не разрешили (опечатка в имени, нет атрибута) — громкая ошибка: тихий
+/// void здесь спрятал бы опечатку пользователя.
+fn resolveAnnotation<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, annotation: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>>
 {
   let ast: Bound<'_, PyModule> = py.import("ast")?;
+  let name: Bound<'_, PyAny> = ast.getattr("Name")?;
+  let attribute: Bound<'_, PyAny> = ast.getattr("Attribute")?;
+  let constant: Bound<'_, PyAny> = ast.getattr("Constant")?;
+
+  // Строковый литерал — уже токен диспетчера (`"i32"`): разрешение имён не
+  // нужно. Нестроковая константа (`42`) — вне белого списка.
+  if annotation.get_type().is(&constant)
+  {
+    let value: Bound<'_, PyAny> = annotation.getattr("value")?;
+
+    if value.is_instance_of::<PyString>()
+    {
+      return Ok(value);
+    }
+
+    return Err(unsupportedAnnotationForm(annotation)?);
+  }
+
+  // Цепочка атрибутов: собираем `attr` от листа к корню, корень — только
+  // `Name` (`f().x`, `a[0].b` — отказ по форме: вызов и индексация не
+  // исполняются вовсе).
+  let mut attrs: Vec<String> = Vec::new();
+  let mut cursor: Bound<'_, PyAny> = annotation.clone();
+
+  let root: Bound<'_, PyAny> = loop
+  {
+    if cursor.get_type().is(&attribute)
+    {
+      attrs.push(cursor.getattr("attr")?.extract()?);
+      cursor = cursor.getattr("value")?;
+      continue;
+    }
+
+    if cursor.get_type().is(&name)
+    {
+      break cursor;
+    }
+
+    return Err(unsupportedAnnotationForm(annotation)?);
+  };
+
+  let rootName: String = root.getattr("id")?.extract()?;
+  let mut object: Bound<'_, PyAny> = lookupName(py, frame, &rootName)?;
+
+  for attr in attrs.iter().rev()
+  {
+    object = object.getattr(attr.as_str()).map_err(failedToEvaluate)?;
+  }
+
+  Ok(object)
+}
+
+/// Имя аннотации: `f_locals` → `f_globals` → builtins. builtins нужен, чтобы
+/// строгий отказ "no width" выше по стеку сработал и для голых `int`/`float`.
+/// Нигде не найдено — громкий отказ с текстом, как у `NameError`.
+fn lookupName<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, name: &str) -> PyResult<Bound<'py, PyAny>>
+{
+  let locals: Bound<'_, PyAny> = frame.getattr("f_locals")?;
+  let globals: Bound<'_, PyAny> = frame.getattr("f_globals")?;
+
+  for space in [locals, globals]
+  {
+    // Ключа нет (`KeyError`) — «не найдено», пробуем следующее пространство.
+    if let Ok(value) = space.get_item(name)
+    {
+      return Ok(value);
+    }
+  }
+
   let builtins: Bound<'_, PyModule> = py.import("builtins")?;
 
-  let expression: Bound<'_, PyAny> = ast.call_method1("Expression", (annotation,))?;
-  let code: Bound<'_, PyAny> = builtins.getattr("compile")?
-    .call1((expression, "<chillffi.annotation>", "eval"))?;
-
-  let globals: Bound<'_, PyAny> = frame.getattr("f_globals")?;
-  let locals: Bound<'_, PyAny> = frame.getattr("f_locals")?;
-
-  match builtins.getattr("eval")?.call1((code, globals, locals))
+  match builtins.getattr(name)
   {
     Ok(value) => Ok(value),
-    Err(error) => Err(PyRuntimeError::new_err(format!(
-      "chillffi: failed to evaluate the result annotation: {error}"
+    Err(_) => Err(PyRuntimeError::new_err(format!(
+      "chillffi: failed to evaluate the result annotation: name '{name}' is not defined"
     )))
   }
+}
+
+/// Громкий отказ для форм вне белого списка: класс узла (`Call`,
+/// `Subscript`, ...) — в сообщении; исполнение при этом не начиналось.
+fn unsupportedAnnotationForm(annotation: &Bound<'_, PyAny>) -> PyResult<PyErr>
+{
+  Ok(PyRuntimeError::new_err(format!(
+    "chillffi: unsupported annotation form '{}': only a name (I32), a dotted name \
+     (chillffi.I32, ctypes.c_int32) or a string literal ('i32') is resolved - \
+     arbitrary expressions are not evaluated",
+    annotation.get_type().name()?
+  )))
+}
+
+/// Обёртка сбоя разрешения (нет имени / нет атрибута) в громкую ошибку:
+/// текст исходного исключения (`NameError`, `AttributeError`) внутри —
+/// причина видна, отладка не страдает.
+fn failedToEvaluate(error: PyErr) -> PyErr
+{
+  PyRuntimeError::new_err(format!(
+    "chillffi: failed to evaluate the result annotation: {error}"
+  ))
 }
 
 // =================================================================================================
