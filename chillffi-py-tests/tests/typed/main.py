@@ -14,7 +14,7 @@ ctypes — сверка по идентичности (подкласс ctypes �
 разрешение — без исполнения пользовательского кода: lookup словарей кадра и
 `getattr` только на модулях `chillffi`/`ctypes` (посторонний корень `obj.I32` —
 громкий отказ, объект не трогается). Вызов привязан к присваиванию точно: узел
-(`executing`) или спан инструкции (PEP 657 на фолбэке, 3.11+) — вложенный вызов
+(`co_positions`, PEP 657) — вложенный вызов
 чужую аннотацию не получает. Без аннотации — void; `int`/`float` без ширины —
 строгий отказ (они не задают чтение регистра C ABI). Форма структуры
 (`chillffi.Structure([...])`) в `.result()` не проходит — это `.resultStruct([...])`.
@@ -215,7 +215,7 @@ def ctypesInterop() -> None:
 # Вывод типа результата из аннотации цели присваивания: голый `.result()`.
 #
 # Аннотация цели вычисляется в объект и читается тем же словарём токенов
-# (`executing` находит узел присваивания в кадре вызывающего — в том числе
+# (`co_positions` + AST находит узел присваивания в кадре вызывающего — в том числе
 # в многострочной цепочке). Нет аннотации — void, как раньше; `int`/`float`
 # без ширины — строгий отказ; нечитаемая аннотация — громкая ошибка.
 def typedInference() -> None:
@@ -230,7 +230,7 @@ def typedInference() -> None:
     viaCtypes: ctypes.c_int32 = libtyped.neg32.arg(chillffi.I32(7)).result()
     viaStr: "i32" = libtyped.neg32.arg(chillffi.I32(7)).result()
 
-    # Многострочная цепочка — узел присваивания находит `executing` по байткоду.
+    # Многострочная цепочка — спан `.result()` внутри RHS, containment.
     chained: chillffi.I32 = (
       libtyped
       .neg32
@@ -332,20 +332,11 @@ def typedInference() -> None:
       for _ in range(2)
     ]
 
-    # Фолбэк без `executing` — та же привязка, по спану инструкции (PEP 657):
-    # простое присваивание читается, вложенный вызов остаётся void.
-    savedExecuting = sys.modules.get("executing")
-    sys.modules["executing"] = None
-    try:
-      fallbacked: chillffi.I32 = libtyped.neg32.arg(chillffi.I32(7)).result()
-      fallbackWrapped: chillffi.I32 = identity(
-        libtyped.neg32.arg(chillffi.I32(7)).result()
-      )
-    finally:
-      if savedExecuting is None:
-        sys.modules.pop("executing", None)
-      else:
-        sys.modules["executing"] = savedExecuting
+    # Повторный путь только через co_positions + AST (executing больше нет).
+    fallbacked: chillffi.I32 = libtyped.neg32.arg(chillffi.I32(7)).result()
+    fallbackWrapped: chillffi.I32 = identity(
+      libtyped.neg32.arg(chillffi.I32(7)).result()
+    )
 
   assert inferred == -7, f"inferred chillffi.I32 != -7 ({inferred})"
   assert viaCtypes == -7 and viaStr == -7, \
@@ -380,7 +371,7 @@ def typedInference() -> None:
   print("ok: same-named class and ctypes subclass rejected by identity ->", subclassError)
   print("ok: dotted string 'chillffi.I32' ->", viaDottedStr)
   print("ok: nested call and comprehension stay void ->", wrapped, results)
-  print("ok: fallback (no executing) by instruction span ->", fallbacked, "; nested stays void ->", fallbackWrapped)
+  print("ok: co_positions + AST inference ->", fallbacked, "; nested stays void ->", fallbackWrapped)
 
 # ======================================================================================================================
 

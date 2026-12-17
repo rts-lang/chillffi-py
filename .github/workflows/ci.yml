@@ -49,11 +49,10 @@ jobs:
         with:
           cache-on-failure: true # Always do it.
       
-      # 3.10 is the minimum (`requires-python`, `abi3-py310`);
-      # `versions-manifest.json` of `actions/python-versions` has no CPython 3.10 for `Windows ARM64`.
+      # 3.11 is the minimum (`requires-python`, `abi3-py311`, PEP 657 co_positions).
       - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.os == 'windows-11-arm' && '3.11' || '3.10' }}
+          python-version: '3.11'
       
       # todo Будут ошибки сейчас.
       # - name: Clippy

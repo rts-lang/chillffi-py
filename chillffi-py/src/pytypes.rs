@@ -799,21 +799,16 @@ pub(crate) fn expectToken(py: Python<'_>, object: &Bound<'_, PyAny>) -> PyResult
 /// не `__annotations__`), классы сверяются по идентичности — чтение аннотации
 /// не исполняет пользовательский код (см. `resolveAnnotation`, `expectToken`).
 ///
-/// Оркестрация — в Rust, примитивы — API Python (`sys`, `ast`, `linecache`,
-/// `executing`) через pyo3, без встроенных Python-исходников. Два пути до
-/// узла присваивания:
-///   * `executing` — точный узел по байткоду (`f_lasti` → AST): многострочные
-///     цепочки, IPython; узел найден — ответ окончательный, фолбэка нет;
-///   * без него (не установлен / узел не сопоставился) — разбор исходника
-///     кадра через `linecache` + `ast`: привязка по спану текущей инструкции
-///     (`f_lasti` → `co_positions()`, PEP 657, 3.11+) — аннотация только того
-///     `AnnAssign`, чьё значение и есть этот вызов; на 3.10 позиций нет —
-///     строка вызова плюс структурная проверка RHS (best-effort).
+/// Оркестрация — в Rust, примитивы — API Python (`sys`, `ast`, `linecache`)
+/// через pyo3. Один путь (Python ≥ 3.11): `f_lasti` → `co_positions()` (PEP 657)
+/// → спан инструкции → исходник кадра → AST → `AnnAssign`, чьё значение
+/// покрывает этот спан и само является вызовом `.result()`.
 ///
-/// Нет узла или аннотации (REPL/`exec` без исходника, не-присваивание, вызов
-/// внутри чужого выражения) — None: голый `.result()` остаётся void, как
-/// раньше. Аннотации без ширины (`int`/`float`) — строгий отказ: они не задают
-/// чтение регистра C ABI (`int` мог бы значить i32/i64/isize, `float` — f32/f64).
+/// Исходник: `linecache.getlines(filename, f_globals)` (loader/`get_source`),
+/// затем файл на диске и, в frozen, путь под `sys._MEIPASS`. Без исходника
+/// инференс невозможен — голый `.result()` остаётся void, как раньше.
+/// Аннотации без ширины (`int`/`float`) — строгий отказ: они не задают
+/// чтение регистра C ABI.
 pub(crate) fn inferredExpectToken(py: Python<'_>) -> PyResult<Option<Bound<'_, PyAny>>>
 {
   let frame: Bound<'_, PyAny> = match callerFrame(py)?
@@ -822,7 +817,7 @@ pub(crate) fn inferredExpectToken(py: Python<'_>) -> PyResult<Option<Bound<'_, P
     None => return Ok(None)
   };
 
-  let annotation: Bound<'_, PyAny> = match assignmentAnnotationNode(py, &frame)?
+  let annotation: Bound<'_, PyAny> = match annotationBySource(py, &frame)?
   {
     Some(node) => resolveAnnotation(py, &frame, &node)?,
     None => return Ok(None)
@@ -854,126 +849,22 @@ fn callerFrame(py: Python<'_>) -> PyResult<Option<Bound<'_, PyAny>>>
   }
 }
 
-/// Узел аннотации присваивания кадра: `executing` — точный узел по байткоду,
-/// без него — разбор исходника (`linecache` + `ast`).
-fn assignmentAnnotationNode<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>>
-{
-  match callNodeByExecuting(py, frame)
-  {
-    // `executing` дал узел вызова — поднимаемся к обёртке: у каждого родителя
-    // ответ окончательный (`AnnAssign` — аннотация; `Assign`/`Expr` и прочее — её нет).
-    Some(node) => annAssignAnnotation(py, &node),
-    None => annotationBySource(py, frame)
-  }
-}
-
-/// `executing.Source.executing(frame).node` — узел вызова. Библиотека не
-/// установлена или узел не сопоставился — None: тихий переход к разбору исходника.
-fn callNodeByExecuting<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> Option<Bound<'py, PyAny>>
-{
-  let executing = py.import("executing").ok()?;
-
-  let node = executing.getattr("Source")
-    .and_then(|source| source.call_method1("executing", (frame,)))
-    .and_then(|found| found.getattr("node"))
-    .ok()?;
-
-  if node.is_none() { return None }
-  Some(node)
-}
-
-/// Подъём от узла вызова к обёртке присваивания: `AnnAssign` — вернуть
-/// аннотацию, но только если вызов — само значение присваивания; обёртки без
-/// аннотации (`Assign`, `Expr`, ...) — None; дальше — к родителю (у корня
-/// дерева `parent` отсутствует).
-fn annAssignAnnotation<'py>(py: Python<'py>, callNode: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>>
-{
-  let ast: Bound<'_, PyModule> = py.import("ast")?;
-  let annAssign: Bound<'_, PyAny> = ast.getattr("AnnAssign")?;
-  let noAnnotation: [&Bound<'_, PyAny>; 7] = [
-    &ast.getattr("Assign")?, &ast.getattr("AugAssign")?, &ast.getattr("Expr")?,
-    &ast.getattr("For")?, &ast.getattr("While")?, &ast.getattr("With")?, &ast.getattr("Return")?
-  ];
-
-  let mut node: Option<Bound<'_, PyAny>> = Some(callNode.clone());
-  while let Some(current) = node
-  {
-    if current.get_type().is(&annAssign)
-    {
-      // Аннотация применяется, только если вызов — само значение присваивания
-      // (`pid: chillffi.I32 = lib.getpid.result()`) или узел внутри цепочки,
-      // чей внешний вызов — `.result()` (многострочный RHS: `executing` может
-      // указать на внутренний `CALL`, а не на узел всего выражения).
-      // Вызов внутри чужого выражения (`identity(lib.f.result())`, элемент
-      // comprehension) аннотацию обёртки не получает: значение присваивания
-      // само не является вызовом `.result()`.
-      let value: Option<Bound<'_, PyAny>> = current.getattr("value").ok().filter(|value| !value.is_none());
-      let isTarget: bool = match &value
-      {
-        Some(value) => value.is(callNode) || (isResultCall(&ast, value) && nodeWithin(value, callNode)),
-        None => false
-      };
-
-      return if isTarget
-      {
-        current.getattr("annotation").map(Some)
-      }
-      else
-      {
-        Ok(None)
-      };
-    }
-
-    if noAnnotation.iter().any(|wrapper| current.get_type().is(wrapper))
-    {
-      return Ok(None);
-    }
-
-    node = current.getattr("parent").ok();
-  }
-
-  Ok(None)
-}
-
 /// Разбор исходника кадра: `AnnAssign`, чьё значение и есть вызов.
-/// Исходник — весь файл через `linecache`: присваивание бывает
-/// многострочным. Любой сбой (нет исходника, файл не читается, дерево не
-/// строится) — None: запасной путь не имеет права ломать вызов.
-///
-/// Привязка — по позиции текущей инструкции кадра (`f_lasti` →
-/// `co_positions()`, PEP 657, 3.11+). Спан `CALL` у однострочного вызова
-/// совпадает со спаном RHS. У многострочной цепочки (скобки, переносы)
-/// инструкция `.result()` покрывает только свою строку, не всё выражение —
-/// тогда спан инструкции лежит внутри спана значения, и значение само
-/// является вызовом `.result()`. Вложенный вызов (`identity(...result())`,
-/// элемент comprehension) внутри чужого RHS не является таким значением
-/// и остаётся void. На 3.10 позиций нет — строка вызова плюс структурная
-/// проверка: RHS обязан быть цепочкой вызовов, кончающейся `.result()`
-/// (best-effort).
+/// Исходник — `frameSourceText` (linecache+globals → loader → FS/MEIPASS).
+/// Привязка — только по `co_positions()` (PEP 657). Спан `CALL` у
+/// однострочного вызова совпадает со спаном RHS; у многострочной цепочки
+/// инструкция `.result()` — подспан значения, и значение само — `.result()`.
+/// Вложенный вызов в чужом RHS остаётся void. Нет спана или исходника — None.
 fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>>
 {
-  let Ok(linecache) = py.import("linecache") else { return Ok(None) };
   let Ok(ast) = py.import("ast") else { return Ok(None) };
 
-  let filename: Bound<'_, PyAny> = match frame.getattr("f_code").and_then(|code| code.getattr("co_filename"))
-  {
-    Ok(filename) => filename,
-    Err(_) => return Ok(None)
-  };
+  let Some(span) = instructionSpan(frame)? else { return Ok(None) };
 
-  let lines: Bound<'_, PyAny> = match linecache.call_method1("getlines", (filename,))
+  let source: String = match frameSourceText(py, frame)?
   {
-    Ok(lines) => lines,
-    Err(_) => return Ok(None)
-  };
-
-  if lines.len().map(|count| count == 0).unwrap_or(true) { return Ok(None) }
-
-  // `"".join(lines)` — исходник целиком.
-  let source: Bound<'_, PyAny> = match PyString::new(py, "").into_any().call_method1("join", (lines,))
-  {
-    Ok(source) => source,
-    Err(_) => return Ok(None)
+    Some(source) => source,
+    None => return Ok(None)
   };
 
   let tree: Bound<'_, PyAny> = match ast.call_method1("parse", (source,))
@@ -983,15 +874,130 @@ fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResu
   };
 
   let annAssign: Bound<'_, PyAny> = ast.getattr("AnnAssign")?;
+  annotationBySpan(&tree, &annAssign, span)
+}
 
-  // Точная привязка (3.11+): спан текущей инструкции == спан значения.
-  if let Some(span) = instructionSpan(py, frame)?
+/// Текст модуля для кадра. Порядок: linecache с `f_globals` →
+/// `loader.get_source` → файл / `sys._MEIPASS`.
+fn frameSourceText<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResult<Option<String>>
+{
+  let filename: String = match frame.getattr("f_code")
+    .and_then(|code| code.getattr("co_filename"))
+    .and_then(|name| name.extract())
   {
-    return annotationBySpan(&tree, &annAssign, span);
+    Ok(name) => name,
+    Err(_) => return Ok(None)
+  };
+
+  if let Some(text) = sourceFromLinecache(py, frame, &filename)?
+  {
+    return Ok(Some(text));
   }
 
-  // 3.10: позиций нет — строка вызова + структура RHS (best-effort).
-  annotationByLine(py, frame, &tree, &annAssign, &ast)
+  if let Some(text) = sourceFromLoader(frame)?
+  {
+    return Ok(Some(text));
+  }
+
+  if let Some(text) = sourceFromFilesystem(py, &filename)?
+  {
+    return Ok(Some(text));
+  }
+
+  Ok(None)
+}
+
+fn sourceFromLinecache(py: Python<'_>, frame: &Bound<'_, PyAny>, filename: &str) -> PyResult<Option<String>>
+{
+  let Ok(linecache) = py.import("linecache") else { return Ok(None) };
+  let globals = frame.getattr("f_globals").ok();
+  let lines = match globals
+  {
+    // `module_globals` даёт linecache шанс спросить `__loader__.get_source`.
+    Some(ref globals) => linecache.call_method1("getlines", (filename, globals)),
+    None => linecache.call_method1("getlines", (filename,))
+  };
+  let lines = match lines
+  {
+    Ok(lines) => lines,
+    Err(_) => return Ok(None)
+  };
+  if lines.len().map(|count| count == 0).unwrap_or(true)
+  {
+    return Ok(None);
+  }
+  let joined = match PyString::new(py, "").into_any().call_method1("join", (lines,))
+  {
+    Ok(text) => text,
+    Err(_) => return Ok(None)
+  };
+  match joined.extract::<String>()
+  {
+    Ok(text) if !text.is_empty() => Ok(Some(text)),
+    _ => Ok(None)
+  }
+}
+
+fn sourceFromLoader(frame: &Bound<'_, PyAny>) -> PyResult<Option<String>>
+{
+  let globals = match frame.getattr("f_globals")
+  {
+    Ok(globals) => globals,
+    Err(_) => return Ok(None)
+  };
+  let name = match globals.get_item("__name__")
+  {
+    Ok(name) => name,
+    Err(_) => return Ok(None)
+  };
+  let loader = match globals.get_item("__loader__")
+  {
+    Ok(loader) if !loader.is_none() => loader,
+    _ => return Ok(None)
+  };
+  let source = match loader.call_method1("get_source", (name,))
+  {
+    Ok(source) if !source.is_none() => source,
+    _ => return Ok(None)
+  };
+  match source.extract::<String>()
+  {
+    Ok(text) if !text.is_empty() => Ok(Some(text)),
+    _ => Ok(None)
+  }
+}
+
+fn sourceFromFilesystem(py: Python<'_>, filename: &str) -> PyResult<Option<String>>
+{
+  let mut candidates: Vec<String> = vec![filename.to_string()];
+
+  if let Ok(sys) = py.import("sys")
+  {
+    if let Ok(meipass) = sys.getattr("_MEIPASS")
+    {
+      if let Ok(root) = meipass.extract::<String>()
+      {
+        let base = filename.rsplit(['/', '\\']).next().unwrap_or(filename);
+        candidates.push(format!("{root}/{base}"));
+        if !filename.starts_with('/') && !filename.chars().nth(1).is_some_and(|c| c == ':')
+        {
+          candidates.push(format!("{root}/{filename}"));
+        }
+      }
+    }
+  }
+
+  for path in candidates
+  {
+    if let Ok(text) = std::fs::read_to_string(&path)
+    {
+      if !text.is_empty()
+      {
+        return Ok(Some(text));
+      }
+    }
+  }
+  Ok(None)
 }
 
 /// Точное сопоставление (3.11+): `AnnAssign`, чей спан значения равен спану
@@ -1084,28 +1090,6 @@ fn spanContains(outer: (i64, i64, i64, i64), inner: (i64, i64, i64, i64)) -> boo
   true
 }
 
-/// Узел `node` — это `root` или лежит под ним (`executing` проставляет `parent`).
-fn nodeWithin(root: &Bound<'_, PyAny>, node: &Bound<'_, PyAny>) -> bool
-{
-  let mut cursor: Option<Bound<'_, PyAny>> = Some(node.clone());
-
-  while let Some(current) = cursor
-  {
-    if current.is(root)
-    {
-      return true;
-    }
-
-    cursor = match current.getattr("parent")
-    {
-      Ok(parent) if !parent.is_none() => Some(parent),
-      _ => None
-    };
-  }
-
-  false
-}
-
 /// RHS — вызов метода `result` (внешний вызов цепочки, в том числе многострочной).
 fn isResultCall(ast: &Bound<'_, PyModule>, value: &Bound<'_, PyAny>) -> bool
 {
@@ -1123,76 +1107,14 @@ fn isResultCall(ast: &Bound<'_, PyModule>, value: &Bound<'_, PyAny>) -> bool
       .unwrap_or(false)
 }
 
-/// Best-effort для 3.10 (позиций нет): `AnnAssign`, значение которого —
-/// цепочка вызовов, кончающаяся `.result()`, и чьи строки накрывают строку
-/// вызова (`frame.f_lineno`). Структурная проверка отсекает чужие RHS
-/// (`identity(...result())`, comprehension) — остаётся неоднозначность двух
-/// вызовов на одной строке, различить их без позиций нельзя.
-fn annotationByLine<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, tree: &Bound<'py, PyAny>, annAssign: &Bound<'py, PyAny>, ast: &Bound<'py, PyModule>) -> PyResult<Option<Bound<'py, PyAny>>>
-{
-  let call: Bound<'_, PyAny> = ast.getattr("Call")?;
-  let attribute: Bound<'_, PyAny> = ast.getattr("Attribute")?;
-  let line: i64 = frame.getattr("f_lineno")?.extract()?;
-  let walk = ast.call_method1("walk", (tree,))?.try_iter()?;
-
-  let mut best: Option<Bound<'_, PyAny>> = None;
-  for node in walk
-  {
-    let node: Bound<'_, PyAny> = node?;
-    if !node.get_type().is(annAssign) { continue }
-
-    let value: Bound<'_, PyAny> = match node.getattr("value") { Ok(value) => value, Err(_) => continue };
-    if value.is_none() { continue }
-
-    // Структурная проверка: RHS — вызов метода `result` (внешний вызов цепочки).
-    let isResultChain: bool = value.get_type().is(&call)
-      && value.getattr("func").ok()
-        .map(|func|
-          func.get_type().is(&attribute)
-          && func.getattr("attr").and_then(|name| name.extract::<String>())
-            .map(|name| name == "result")
-            .unwrap_or(false)
-        )
-        .unwrap_or(false);
-
-    if !isResultChain { continue }
-
-    let (start, end): (i64, i64) = match (
-      value.getattr("lineno").and_then(|bound| bound.extract()),
-      value.getattr("end_lineno").and_then(|bound| bound.extract())
-    )
-    {
-      (Ok(start), Ok(end)) => (start, end),
-      _ => continue
-    };
-
-    if start <= line && line <= end
-    {
-      best = Some(node);
-    }
-  }
-
-  match best
-  {
-    Some(node) => node.getattr("annotation").map(Some),
-    None => Ok(None)
-  }
-}
-
-/// Спан текущей инструкции кадра: `f_lasti` → `co_positions()` (PEP 657,
-/// 3.11+). Позиций по слоту на инструкцию, CACHE-слоты включены, инструкция
+/// Спан текущей инструкции кадра: `f_lasti` → `co_positions()` (PEP 657).
+/// Позиций по слоту на инструкцию, CACHE-слоты включены, инструкция
 /// занимает 2 байта: индекс — `f_lasti / 2`. CALL-инструкция вызова покрывает
-/// выражение целиком — её спан и есть спан RHS. Нет атрибута (3.10), слота
-/// или позиция синтетическая (`None`) — None: без точного спана привязки нет.
-fn instructionSpan<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResult<Option<(i64, i64, i64, i64)>>
+/// выражение целиком — её спан и есть спан RHS. Нет слота или позиция
+/// синтетическая (`None`) — None: без точного спана привязки нет.
+fn instructionSpan(frame: &Bound<'_, PyAny>) -> PyResult<Option<(i64, i64, i64, i64)>>
 {
   let code: Bound<'_, PyAny> = frame.getattr("f_code")?;
-
-  if !code.hasattr("co_positions")?
-  {
-    return Ok(None);
-  }
-
   let lasti: i64 = frame.getattr("f_lasti")?.extract()?;
 
   if lasti < 0

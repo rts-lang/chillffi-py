@@ -6,14 +6,10 @@ build-backend = "maturin"
 name = "chillffi"
 version = "0.1.0a2"
 description = "A simple isolated dynamic FFI framework for Python"
+# 3.11+: `co_positions()` (PEP 657) для инференса `.result()` по аннотации.
 requires-python = ">=3.10,<3.15" # todo Я бы обьяснил тут, что это из-за `type | type` они есть в 3.10 только + поддержка.
 # todo По поводу 3.15 не поддерживается из-за GIL изменений, там надо отдельно смотреть будет.
-
-# `executing` — точный узел вызова по байткоду кадра вызывающего: голый
-# `.result()` читает аннотацию цели присваивания. Если пакет недоступен,
-# голый `.result()` деградирует к разбору исходника по строке вызова
-# (простые однострочные присваивания), остальное — void.
-dependencies = ["executing>=2.0"]
+dependencies = []
 
 # ======================================================================================================================
 
@@ -49,7 +45,6 @@ classifiers = [
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
