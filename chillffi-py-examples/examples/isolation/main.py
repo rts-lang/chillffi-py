@@ -52,7 +52,7 @@ def abortIsContained() -> None:
 def runtimeSurvivesAfterCrash() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
-    result: float = libm.sqrt.arg(16.0).result("f64")
+    result: chillffi.F64 = libm.sqrt.arg(16.0).result()
 
   assert abs(result - 4.0) < 1e-12, f"sqrt(16.0) != 4.0 ({result})"
   print("ok: runtime alive after crashes, sqrt(16) =", result)

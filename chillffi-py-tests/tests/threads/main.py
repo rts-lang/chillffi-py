@@ -27,10 +27,10 @@ from platformData import GetPidSymbolName, LibcPath, LibmPath # noqa: E402
 def foreignThreadIsRejected() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    mainPid: int = getattr(libc, GetPidSymbolName).result("i32")
+    mainPid: chillffi.I32 = getattr(libc, GetPidSymbolName).result()
 
     def call() -> None:
-      getattr(libc, GetPidSymbolName).result("i32")
+      getattr(libc, GetPidSymbolName).result()
 
     def close() -> None:
       scope.close()
@@ -44,7 +44,8 @@ def foreignThreadIsRejected() -> None:
         else:
           raise AssertionError(f"{action.__name__} from another thread must fail")
 
-    assert getattr(libc, GetPidSymbolName).result("i32") == mainPid
+    pid: chillffi.I32 = getattr(libc, GetPidSymbolName).result()
+    assert pid == mainPid
   assert mainPid != os.getpid(), "clone pid must differ from host"
   print("ok: foreign thread is rejected, owner still works, pid =", mainPid)
 
@@ -52,7 +53,9 @@ def foreignThreadIsRejected() -> None:
 def ownScopePerTask() -> None:
   def task(value: float) -> float:
     with chillffi.Scope() as scope:
-      return scope.load(LibmPath).sqrt.arg(value).result("f64")
+      libm: chillffi.Library = scope.load(LibmPath)
+      root: chillffi.F64 = libm.sqrt.arg(value).result()
+      return root
 
   with ThreadPoolExecutor(max_workers=4) as pool:
     results = [f.result() for f in [pool.submit(task, 4.0) for _ in range(8)]]
@@ -65,7 +68,9 @@ def ownScopePerTask() -> None:
 def asyncioToThread() -> None:
   def call() -> int:
     with chillffi.Scope() as scope:
-      return scope.load(LibcPath).abs.arg(-5).result("i32")
+      libc: chillffi.Library = scope.load(LibcPath)
+      negated: chillffi.I32 = libc.abs.arg(-5).result()
+      return negated
 
   async def run() -> None:
     results = await asyncio.gather(*(asyncio.to_thread(call) for _ in range(4)))
@@ -79,10 +84,11 @@ def awaitInsideScope() -> None:
   async def run() -> None:
     with chillffi.Scope() as scope:
       libc: chillffi.Library = scope.load(LibcPath)
-      pid: int = getattr(libc, GetPidSymbolName).result("i32")
+      pid: chillffi.I32 = getattr(libc, GetPidSymbolName).result()
       for _ in range(3):
         await asyncio.sleep(0)
-        assert getattr(libc, GetPidSymbolName).result("i32") == pid
+        again: chillffi.I32 = getattr(libc, GetPidSymbolName).result()
+        assert again == pid
       print("ok: scope alive across await, same clone pid =", pid)
 
   asyncio.run(run())
@@ -92,17 +98,20 @@ def awaitInsideScope() -> None:
 def innermostOnly() -> None:
   with chillffi.Scope() as outer:
     libm: chillffi.Library = outer.load(LibmPath)
-    assert abs(libm.sqrt.arg(4.0).result("f64") - 2.0) < 1e-12
+    root: chillffi.F64 = libm.sqrt.arg(4.0).result()
+    assert abs(root - 2.0) < 1e-12
     with chillffi.Scope() as inner:
       libc: chillffi.Library = inner.load(LibcPath)
-      assert getattr(libc, GetPidSymbolName).result("i32") > 0
+      pid: chillffi.I32 = getattr(libc, GetPidSymbolName).result()
+      assert pid > 0
       try:
-        libm.sqrt.arg(4.0).result("f64")
+        libm.sqrt.arg(4.0).result()
       except RuntimeError as error:
         assert "innermost" in str(error), error
       else:
         raise AssertionError("outer scope must not be callable while inner is open")
-    assert abs(libm.sqrt.arg(9.0).result("f64") - 3.0) < 1e-12
+    root: chillffi.F64 = libm.sqrt.arg(9.0).result()
+    assert abs(root - 3.0) < 1e-12
   print("ok: only the innermost scope is callable")
 
 # Два `Scope` — два клона на двух потоках: `Barrier` сводит их к одновременному старту.
@@ -114,8 +123,8 @@ def twoScopesParallel() -> None:
       libm: chillffi.Library = scope.load(LibmPath)
       libc: chillffi.Library = scope.load(LibcPath)
       barrier.wait()
-      root: float = libm.sqrt.arg(value).result("f64")
-      pid: int = getattr(libc, GetPidSymbolName).result("i32")
+      root: chillffi.F64 = libm.sqrt.arg(value).result()
+      pid: chillffi.I32 = getattr(libc, GetPidSymbolName).result()
       return root, pid
 
   with ThreadPoolExecutor(max_workers=2) as pool:

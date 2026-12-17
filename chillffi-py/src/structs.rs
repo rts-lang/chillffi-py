@@ -95,12 +95,14 @@ pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
   {
     let item = item?;
 
+    // Вложенная форма: `chillffi.Structure([...])`.
     if let Ok(t) = item.extract::<PyRef<PyStructure>>()
     {
       shape.push(t.t.clone());
       continue;
     }
 
+    // Скаляр: класс нашего типа (`chillffi.I32`).
     if let Some(t) = scalarShapeOf(item.py(), &item)
     {
       shape.push(t);
@@ -130,7 +132,7 @@ pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
 ///
 /// ```python
 /// point = chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])
-/// lib.pointSum.arg(point).result("i32")
+/// total: chillffi.I32 = lib.pointSum.arg(point).result()
 /// ```
 ///
 /// Поле-указатель — `chillffi.Pointer(...)` с адресом клона (`Memory.address()`
@@ -157,7 +159,7 @@ pub struct PyStructValue
 impl PyStructValue
 {
   // ===============================================================================================
-  
+
   /// Построение: список полей, типы inferred из значений.
   /// Вложенные структуры — вложенные `chillffi.StructValue([...])`.
   #[new]
@@ -298,7 +300,7 @@ pub(crate) fn structValueToPython(
         v.into_pyobject(py)?.into_any().unbind()
       }
 
-      // Адрес (Pointer) — как `.result("pointer")`: наружу Python int.
+      // Адрес (Pointer) — как аннотация `chillffi.Pointer`: наружу Python int.
       FfiType::Pointer =>
       {
         let v: FfiPointer = structValue.get::<FfiPointer>(index).map_err(toTypeErr)?;

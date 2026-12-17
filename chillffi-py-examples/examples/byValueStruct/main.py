@@ -35,7 +35,7 @@ def pointSum() -> None:
     point: chillffi.StructValue = chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])
     assert len(point) == 2 and not point.isEmpty(), "StructValue built incorrectly"
 
-    sumValue: int = lib.pointSum.arg(point).result("i32")
+    sumValue: chillffi.I32 = lib.pointSum.arg(point).result()
 
   assert sumValue == 42, f"pointSum != 42 ({sumValue})"
   print("ok: pointSum(by-value) ->", sumValue)
@@ -85,7 +85,7 @@ def bigStruct() -> None:
       chillffi.F64(1.5), chillffi.F64(2.5), chillffi.F64(3.0), chillffi.I32(7),
     ])
 
-    sumValue: float = lib.bigSum.arg(big).result("f64")
+    sumValue: chillffi.F64 = lib.bigSum.arg(big).result()
 
     big2: chillffi.StructValue = chillffi.StructValue([
       chillffi.F64(1.0), chillffi.F64(2.0), chillffi.F64(3.0), chillffi.I32(4),
@@ -126,7 +126,7 @@ def nestedStruct() -> None:
       chillffi.F32(2.5),
     ])
 
-    scale: float = lib.nestedScale.arg(nested).result("f32")
+    scale: chillffi.F32 = lib.nestedScale.arg(nested).result()
 
     nested2: chillffi.StructValue = chillffi.StructValue([
       chillffi.StructValue([chillffi.I32(5), chillffi.I32(6)]),

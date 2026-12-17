@@ -21,7 +21,7 @@ def loadCallAndPath() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
     path: str = libm.path()
-    result: float = libm.sqrt.arg(16.0).result("f64")
+    result: chillffi.F64 = libm.sqrt.arg(16.0).result()
 
   assert path == LibmPath, f"path() != {LibmPath} ({path})"
   assert abs(result - 4.0) < 1e-12
@@ -45,7 +45,7 @@ def explicitUnload() -> None:
 
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
-    result: float = libm.sqrt.arg(9.0).result("f64")
+    result: chillffi.F64 = libm.sqrt.arg(9.0).result()
     assert abs(result - 3.0) < 1e-12
 
     # Билдеры, полученные до `unload`, тоже не переживают хэндл: флаг общий.
@@ -54,15 +54,16 @@ def explicitUnload() -> None:
 
     libm.unload()
 
-    assertUnloaded("builder before unload", lambda: sqrtBuilder.arg(16.0).result("f64"))
+    assertUnloaded("builder before unload", lambda: sqrtBuilder.arg(16.0).result())
     assertUnloaded("__getattr__", lambda: libm.sqrt)
     assertUnloaded("CallBuilder __call__", lambda: sqrtBuilder(4.0))
-    assertUnloaded("unfinished chain", lambda: pending.result("f64"))
+    assertUnloaded("unfinished chain", lambda: pending.result())
     assertUnloaded("repeated unload()", lambda: libm.unload())
 
     # Другой хэндл той же библиотеки в том же скоупе не затронут.
     other: chillffi.Library = scope.load(LibmPath)
-    assert abs(other.sqrt.arg(16.0).result("f64") - 4.0) < 1e-12
+    again: chillffi.F64 = other.sqrt.arg(16.0).result()
+    assert abs(again - 4.0) < 1e-12
 
   print("ok: explicit unload()")
 
@@ -72,7 +73,7 @@ def explicitUnload() -> None:
 def automaticDropOnScopeExit() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
-    result: float = libm.sqrt.arg(25.0).result("f64")
+    result: chillffi.F64 = libm.sqrt.arg(25.0).result()
     assert abs(result - 5.0) < 1e-12
 
   print("ok: automatic drop on scope exit")

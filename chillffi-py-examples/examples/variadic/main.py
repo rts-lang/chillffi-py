@@ -26,14 +26,14 @@ def sprintfVariadic() -> None:
     libc: chillffi.Library = scope.load(SprintfLibPath)
     mem: chillffi.Memory = scope.alloc(64)
 
-    written: int = (
+    written: chillffi.I32 = (
       libc.sprintf
       .arg(mem)                              # char *str          — фиксированный 1
       .arg(chillffi.CString("Hello %s %d!")) # const char *fmt    — фиксированный 2 (NUL-терминированный, как c"..." в Rust)
       .variadic()                            # <- всё после этого — вариативное
       .arg(chillffi.CString("world"))        # %s — тоже NUL-указатель, один C-аргумент
       .arg(42)                               # %d
-      .result("i32")
+      .result()
     )
 
     # mem.read() отдаёт весь блок (мусор после `NUL`), длину даёт `sprintf`.
@@ -54,7 +54,7 @@ def variadicWithoutFixedArgsFails() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(SprintfLibPath)
     try:
-      libc.sprintf.variadic().arg(chillffi.CString("hello")).result("i32")
+      libc.sprintf.variadic().arg(chillffi.CString("hello")).result()
       raise SystemExit("variadic call without fixed arguments did NOT fail - bad")
     except RuntimeError as e:
       assert "variadic" in str(e).lower(), f"unexpected error: {e}"

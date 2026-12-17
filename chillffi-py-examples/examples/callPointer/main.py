@@ -8,13 +8,13 @@
 в клоне невалидны), только через FFI в клоне.
 
 Возвращает тот же `CallBuilder`, что и `lib.имя`; тип результата объявляет
-финализатор. Rust-соответствия (дальше — обычная цепочка; в Rust у
+аннотация цели присваивания. Rust-соответствия (дальше — обычная цепочка; в Rust у
 callPointer билдера нет — errno там отдельный метод, здесь всё сводится на
 одну цепочку):
 
-  scope.pointer(addr).arg(...).result()         ~ Scope::callvPointer (void)
-  scope.pointer(addr).arg(...).result("i32")    ~ Scope::callPointer::<i32>
-  scope.pointer(addr).arg(...).errno().result() ~ Scope::callPointerErrno
+  scope.pointer(addr).arg(...).result()                             ~ Scope::callvPointer (void)
+  rc: chillffi.I32 = scope.pointer(addr).arg(...).result()          ~ Scope::callPointer::<i32>
+  rc: chillffi.I32 = scope.pointer(addr).arg(...).errno().result()  ~ Scope::callPointerErrno
     (errno читается scope.lastErrno())
 """
 # ======================================================================================================================
@@ -46,7 +46,7 @@ def signalHandlerBody(signum: int) -> None:
     pass
 
 # Rust: `callback!(scope, |signum: i32|)` -> `libc.signal.arg(SignalNumber).arg(handler)`,
-# затем `libc.signal.arg(SignalNumber).arg(Pointer(0)).result(Pointer)` возвращает адрес
+# затем `old: chillffi.Pointer = libc.signal.arg(SignalNumber).arg(Pointer(0)).result()` возвращает адрес
 # прежнего обработчика, и `scope.pointer(old).arg(SignalNumber).result()` зовёт
 # его напрямую.
 def callPointerOnSignalReturnedHandler() -> None:
@@ -62,8 +62,8 @@ def callPointerOnSignalReturnedHandler() -> None:
     # Снимаем обработчик (`SIG_DFL`) и забираем то, что `signal()` отдаёт как
     # `прежний` — ровно адрес, который установили строкой выше. Адрес —
     # в пространстве клона, наружу его не достать, только позвать через FFI.
-    old: int = libc.signal.arg(chillffi.I32(SignalNumber)) \
-      .arg(chillffi.Pointer(0)).result(chillffi.Pointer)
+    old: chillffi.Pointer = libc.signal.arg(chillffi.I32(SignalNumber)) \
+      .arg(chillffi.Pointer(0)).result()
 
     # Зовём адрес напрямую, минуя `signal()`: пустой финализатор = `void`.
     scope.pointer(old).arg(chillffi.I32(SignalNumber)).result()
@@ -93,8 +93,8 @@ def callPointerAndCallvPointerRoundtrip() -> None:
     handler: chillffi.Callback = scope.callback("void(i32)", roundtripHandler)
 
     libc.signal.arg(chillffi.I32(SignalNumber)).arg(handler).result()
-    old: int = libc.signal.arg(chillffi.I32(SignalNumber)) \
-      .arg(chillffi.Pointer(0)).result(chillffi.Pointer)
+    old: chillffi.Pointer = libc.signal.arg(chillffi.I32(SignalNumber)) \
+      .arg(chillffi.Pointer(0)).result()
 
     # void-вариант (`callvPointer`): прямой вызов по адресу — буфер получил `11`.
     scope.pointer(old).arg(chillffi.I32(11)).result()

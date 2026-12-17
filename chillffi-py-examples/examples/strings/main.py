@@ -29,7 +29,7 @@ from platformData import LibcPath # noqa: E402
 def string() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    result: int = libc.strnlen.arg("hello world").result("usize")
+    result: chillffi.Usize = libc.strnlen.arg("hello world").result()
 
   assert result == 11, f"strnlen != 11 ({result})"
   print('ok: strnlen("hello world") =', result, " (ptr + len: one argument = 2 C arguments, like &str in Rust)")
@@ -45,7 +45,7 @@ def string() -> None:
 def cString() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    result: int = libc.strlen.arg(chillffi.CString("chillffi")).result("usize")
+    result: chillffi.Usize = libc.strlen.arg(chillffi.CString("chillffi")).result()
 
   assert result == 8, f"strlen != 8 ({result})"
   print('ok: strlen(chillffi.CString("chillffi")) =', result, " (1 C argument: pointer, like c\"...\" in Rust)")
@@ -61,7 +61,7 @@ def cString() -> None:
 def rawString() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    result: int = libc.atoi.arg(b"12345\0").result("i32")
+    result: chillffi.I32 = libc.atoi.arg(b"12345\0").result()
 
   assert result == 12345, f"atoi != 12345 ({result})"
   print('ok: atoi(b"12345\\0") =', result, " (1 C argument: pointer, no auto-length/NUL)")

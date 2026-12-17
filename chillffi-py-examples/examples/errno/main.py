@@ -30,11 +30,11 @@ def callErrno() -> None:
     scope.addSearchPath(ErrnoDir)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
-    result: int = (
+    result: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(2) # ENOENT
       .errno()
-      .result("i32")
+      .result()
     )
 
     assert result == -1, f"failWithErrno != -1 ({result})"
@@ -61,12 +61,12 @@ def callErrnoDirectCall() -> None:
     except RuntimeError as error:
       shortError = str(error)
 
-    # Цепочка: явный тип + захват `errno` — честное `-1` и `errno=9`.
-    typedResult: int = (
+    # Цепочка: тип из аннотации + захват `errno` — честное `-1` и `errno=9`.
+    typedResult: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(9)
       .errno()
-      .result("i32")
+      .result()
     )
     typedErrno: int | None = scope.lastErrno()
 
@@ -99,20 +99,20 @@ def scopeErrno() -> None:
     scope.setReadErrno(True)
 
     # Скоуп-уровень: errno захватывается без `.errno()` в цепочке.
-    result: int = (
+    result: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(2)  # ENOENT
-      .result("i32")
+      .result()
     )
     scopeErrnoValue: int | None = scope.lastErrno()
 
     # Per-call `.noErrno()` перебивает скоуп: последний вызов не захватывал `errno`,
     # поэтому `lastErrno()` сбрасывается в None (семантика ядра: `errno` последнего вызова).
-    resultNoErrno: int = (
+    resultNoErrno: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(9)  # EBADF
       .noErrno()
-      .result("i32")
+      .result()
     )
     afterNoErrno: int | None = scope.lastErrno()
 
@@ -139,10 +139,10 @@ def globalErrno() -> None:
     scope.addSearchPath(ErrnoDir)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
-    beforeResult: int = (
+    beforeResult: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(2)  # ENOENT
-      .result("i32")
+      .result()
     )
     errnoBefore: int | None = scope.lastErrno()
 
@@ -159,36 +159,36 @@ def globalErrno() -> None:
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
     # Голый вызов (без `.errno()` и без скоупа) — наследует глобальный дефолт.
-    globalResult: int = (
+    globalResult: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(9) # EBADF
-      .result("i32")
+      .result()
     )
     errnoGlobal: int | None = scope.lastErrno()
 
     # Per-call `.noErrno()` перебивает глобальный: последний вызов не захватывал.
-    noErrnoResult: int = (
+    noErrnoResult: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(2) # ENOENT
       .noErrno()
-      .result("i32")
+      .result()
     )
     errnoAfterNoErrno: int | None = scope.lastErrno()
 
     # Скоуп-настройка тоже перебивает глобальный — в обе стороны.
     scope.setReadErrno(False)
-    scopeFalseResult: int = (
+    scopeFalseResult: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(2) # ENOENT
-      .result("i32")
+      .result()
     )
     errnoAfterScopeFalse: int | None = scope.lastErrno()
 
     scope.setReadErrno(True)
-    scopeTrueResult: int = (
+    scopeTrueResult: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(9) # EBADF
-      .result("i32")
+      .result()
     )
     errnoAfterScopeTrue: int | None = scope.lastErrno()
 
@@ -213,10 +213,10 @@ def globalErrno() -> None:
     scope.addSearchPath(ErrnoDir)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
-    afterResult: int = (
+    afterResult: chillffi.I32 = (
       liberrno.failWithErrno
       .arg(2) # ENOENT
-      .result("i32")
+      .result()
     )
     errnoAfter: int | None = scope.lastErrno()
 
@@ -236,11 +236,11 @@ def callOsError() -> None:
     scope.addSearchPath(ErrnoDir)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
-    result: int = (
+    result: chillffi.I32 = (
       liberrno.failWithOsError
       .arg(chillffi.U32(5)) # ERROR_ACCESS_DENIED
       .errno()
-      .result("i32")
+      .result()
     )
     osError: int | None = scope.lastOsError()
 

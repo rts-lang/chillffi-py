@@ -49,7 +49,7 @@ def rustOwnedInput() -> None:
     libc: chillffi.Library = scope.load(LibcPath)
     # NUL-терминированный параметр `strlen` — явный `chillffi.CString`
     # (как `c"..."` в Rust; голый `str` был бы `String` = ptr+len, два C-аргумента).
-    length: int = libc.strlen.arg(chillffi.CString("hello from rust")).result("usize")
+    length: chillffi.Usize = libc.strlen.arg(chillffi.CString("hello from rust")).result()
 
   assert length == 15, f"strlen != 15 ({length})"
   print("ok: rust-owned input   - IPC copy lives only for the call, len =", length)
@@ -74,9 +74,9 @@ def chillffiAllocation() -> None:
     # Rust: `#[cfg(windows)]` — `_pipe(int *pfds, unsigned psize, int textmode)`:
     # размер буфера и режим (`_O_BINARY`) обязательны, иначе CRT падает (fast fail).
     if IsWindows:
-      result: int = pipe.arg(fdsMem).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result("i32")
+      result: chillffi.I32 = pipe.arg(fdsMem).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result()
     else:
-      result: int = pipe.arg(fdsMem).result("i32")
+      result: chillffi.I32 = pipe.arg(fdsMem).result()
     assert result == 0, f"pipe() failed ({result})"
 
     fdsBytes: bytes = fdsMem.read()
@@ -142,7 +142,7 @@ def cAllocationWeFree() -> None:
 
     # `char *strdup(const char *s)` — C аллоцирует, мы получаем только адрес.
     strdup = getattr(libc, StrdupSymbolName)
-    ptr: int = strdup.arg(chillffi.CString("owned by C")).result("usize")
+    ptr: chillffi.Pointer = strdup.arg(chillffi.CString("owned by C")).result()
     assert ptr != 0, "strdup returned null"
 
     # Читаем байты, не забирая владение аллокацией (`Scope::readMemory` в Rust).
@@ -174,10 +174,10 @@ def cOwnsFullLifecycle() -> None:
     lib: chillffi.Library = scope.load(platformExt("libowned"))
 
     # `processOwned`: буфер живёт только внутри C на время вызова.
-    sumValue: int = lib.processOwned.result("i32")
+    sumValue: chillffi.I32 = lib.processOwned.result()
 
     # `measureOwnedCopy`: внутренняя копия, освобождена до возврата.
-    length: int = lib.measureOwnedCopy.arg(chillffi.CString("hello")).result("i32")
+    length: chillffi.I32 = lib.measureOwnedCopy.arg(chillffi.CString("hello")).result()
 
   assert sumValue == 60, f"processOwned != 60 ({sumValue})"
   assert length == 5, f"measureOwnedCopy != 5 ({length})"

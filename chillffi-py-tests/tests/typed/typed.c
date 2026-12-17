@@ -66,3 +66,11 @@ ChillffiExport int isNull(const void *p)
 {
   return p == NULL;
 }
+
+// Returns the given pointer: proves a `chillffi.Pointer` annotation reads the
+// return register as an address (the same `pointer` token the engine uses for
+// pointer shapes) and that the address round-trips back into the clone's space.
+ChillffiExport void *selfPtr(void *p)
+{
+  return p;
+}

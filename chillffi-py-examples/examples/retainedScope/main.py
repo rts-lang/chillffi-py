@@ -36,18 +36,18 @@ def retainedScopeAcrossMultipleOperations() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
 
-    clonePid: int = getattr(libc, GetPidSymbolName).result("i32")
+    clonePid: chillffi.I32 = getattr(libc, GetPidSymbolName).result()
 
     statMem: chillffi.Memory = scope.alloc(StatSize)
     # Rust: `EtcHostnameCString` — литерал `c"..."` (`&CStr`, один `NUL`-указатель);
     # в Python та же семантика — явный `chillffi.CString(str)` (голый `str` — `String`, `ptr`+`len`).
-    result: int = getattr(libc, StatSymbolName).arg(chillffi.CString(EtcHostnameCString)).arg(statMem).result("i32")
+    result: chillffi.I32 = getattr(libc, StatSymbolName).arg(chillffi.CString(EtcHostnameCString)).arg(statMem).result()
     assert result == 0, f"stat() returned {result}"
 
     bytesOut: bytes = statMem.read()
 
     # Тот же клон: `pid` не изменился.
-    clonePidAgain: int = getattr(libc, GetPidSymbolName).result("i32")
+    clonePidAgain: chillffi.I32 = getattr(libc, GetPidSymbolName).result()
     assert clonePidAgain == clonePid, f"scope retention broken: {clonePid} != {clonePidAgain}"
 
   size: int = int.from_bytes(bytesOut[StSizeOffset:StSizeOffset + 8], sys.byteorder)

@@ -285,7 +285,7 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 /// ```python
 /// with chillffi.Scope() as scope:
 ///     lib = scope.load("libm.so.6")
-///     result = lib.sqrt.arg(16.0).result("f64")   # 4.0
+///     root: chillffi.F64 = lib.sqrt.arg(16.0).result()   # 4.0
 /// ```
 #[pyclass(name = "Scope")]
 pub struct Scope
@@ -598,9 +598,9 @@ impl Scope
   /// Возвращает тот же `CallBuilder`, что и `lib.имя`:
   ///
   /// ```python
-  /// scope.pointer(addr).arg(x).result("i32")      # ~ Scope::callPointer::<i32>
-  /// scope.pointer(addr).arg(x).errno().result("i32")  # ~ Scope::callPointerErrno
-  /// scope.pointer(addr).arg(x).result()           # ~ Scope::callvPointer (void)
+  /// rc: chillffi.I32 = scope.pointer(addr).arg(x).result()          # ~ Scope::callPointer::<i32>
+  /// rc: chillffi.I32 = scope.pointer(addr).arg(x).errno().result()  # ~ Scope::callPointerErrno
+  /// scope.pointer(addr).arg(x).result()                             # ~ Scope::callvPointer (void)
   /// ```
   ///
   /// errno читается `scope.lastErrno()`. Вариативной формы у адресных

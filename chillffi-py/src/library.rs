@@ -3,6 +3,7 @@ use crate::bridge::{RetVal, callExternalStructWithScope, callExternalWithScope, 
 use crate::errnoPolicy::globalReadErrno;
 use crate::error::toPyErr;
 use crate::pytypes::expectToken;
+use crate::pytypes::inferredExpectToken;
 use crate::scope::ScopeSlot;
 use crate::structs::{shapeFromPy, structValueToPython};
 use chillffi::ffi::errors::FFIError;
@@ -129,21 +130,21 @@ pub fn unloadedError(path: &str) -> PyErr
 
 /// Цепочка вызова — зеркало `CallBuilder`/`VariadicCallBuilder` из `chillffi`:
 /// `.arg()` / `.variadic()` / `.errno()` / `.noErrno()` и финализатор
-/// `.result(...)` — единственная точка запуска.
+/// `.result()` — единственная точка запуска.
 ///
 /// Старт цепочки: `lib.имя` — символ библиотеки, `scope.pointer(адрес)` —
-/// вызов по адресу из клона. Тип результата финализатор объявляет явно —
-/// из значений аргументов он не выводится (подробности — на `result` ниже):
+/// вызов по адресу из клона. Тип результата финализатор берёт из аннотации
+/// цели присваивания — из значений аргументов он не выводится
+/// (подробности — на `result` ниже):
 ///
 /// ```python
-/// lib.abs.arg(-5).result("i32")            # токен: как .result::<i32>() в Rust
-/// lib.abs.arg(-5).result(chillffi.I32)     # класс нашего типа — то же
-/// lib.abs.arg(-5).result(ctypes.c_int32)   # класс ctypes — то же
-/// lib.srand.arg(42).result()               # пусто = void: запустить и выбросить
-/// lib.failWithErrno.arg(2).errno().result("i32")   # errno → scope.lastErrno()
-/// libc.printf.arg(fmt).variadic().arg(42).result("i32")  # varargs
-/// scope.pointer(addr).arg(x).result("i32") # вызов по адресу из клона
-/// scope.pointer(addr).arg(x).result()      # ~ Scope::callvPointer
+/// x: chillffi.I32 = lib.abs.arg(-5).result()          # тип из аннотации
+/// y: ctypes.c_int32 = lib.abs.arg(-5).result()        # класс ctypes — то же
+/// z: "i32" = lib.abs.arg(-5).result()                 # строковый токен — то же
+/// lib.srand.arg(42).result()                          # пусто = void: запустить и выбросить
+/// rc: chillffi.I32 = lib.failWithErrno.arg(2).errno().result()  # errno → scope.lastErrno()
+/// rc: chillffi.I32 = libc.printf.arg(fmt).variadic().arg(42).result()  # varargs
+/// scope.pointer(addr).arg(x).result()                 # вызов по адресу из клона (void)
 /// ```
 #[pyclass(name = "CallBuilder")]
 pub struct PyCall
@@ -254,25 +255,24 @@ impl PyCall
   /// Финализация: запускает вызов и объявляет, чего ждать от результата —
   /// аналог `.result::<T>()` в Rust.
   ///
-  /// С аргументом — тип результата объявлен явно: строковый токен
-  /// (`.result("i32")`), класс нашего типа (`.result(chillffi.I32)`) или
-  /// класс ctypes (`.result(ctypes.c_int32)`) — всё сводится в один токен
-  /// диспетчера.
+  /// Аргументов у финализатора нет — тип результата объявляет аннотация цели
+  /// присваивания: `pid: chillffi.I32 = lib.getpid.result()`. Аннотация
+  /// вычисляется в объект (класс нашего типа, класс ctypes или строковый
+  /// токен — `"i32"`, мост к старой записи) и читается словарём `expectToken`.
+  /// Аннотации без ширины (`int`/`float`) — строгий отказ: они не задают
+  /// чтение регистра C ABI. Нет аннотации или узла (`exec` без исходника,
+  /// не-присваивание) — void: запустить и выбросить.
   ///
-  /// Без аргумента — void: запустить и выбросить результат
-  /// (`.result("void")` — то же).
-  ///
-  /// Infer нет ни в какой форме: регистр возврата C ABI позволяет читать
+  /// Infer из значений аргументов нет ни в какой форме: регистр возврата C ABI позволяет читать
   /// одни и те же байты под любым типом, поэтому тип не выводится из
   /// значений аргументов — `strtod` с не-float аргументами дал бы 0 вместо
   /// `2.5`, `sqrtf(16.0)` — мусор вместо` 4.0`, отрицательный `i32` —
   /// `4294967295` вместо `-1`.
-  #[pyo3(signature = (expect = None))]
-  fn result(&self, py: Python<'_>, expect: Option<&Bound<'_, PyAny>>) -> PyResult<Py<PyAny>>
+  fn result(&self, py: Python<'_>) -> PyResult<Py<PyAny>>
   {
-    let expect: String = match expect
+    let expect: String = match inferredExpectToken(py)?
     {
-      Some(token) => expectToken(token)?,
+      Some(annotation) => expectToken(&annotation)?,
       None => "void".to_string()
     };
     let outcome: Result<RetVal, FFIError> = self.finish(py, expect);
@@ -298,9 +298,9 @@ impl PyCall
       "короткая запись lib.name(...) убрана: тип результата C-функции нельзя вывести \
        из значений аргументов (strtod с не-float аргументами вернул бы 0 вместо 2.5, \
        sqrtf(16.0) — мусор вместо 4.0, отрицательный i32 — 4294967295 вместо -1). \
-       Объяви тип финализатором: lib.sqrt.arg(16.0).result(\"f64\"); \
-       пустой .result() — void (запустить и выбросить); errno — .errno().result(...); \
-       varargs — .arg(fmt).variadic().arg(...)"
+       Объяви тип аннотацией цели присваивания: pid: chillffi.I32 = lib.getpid.result() \
+       (тип из аннотации); пустой .result() без аннотации — void (запустить и выбросить); \
+       errno — .errno().result(); varargs — .arg(fmt).variadic().arg(...)"
     ))
   }
 
