@@ -900,17 +900,19 @@ fn annAssignAnnotation<'py>(py: Python<'py>, callNode: &Bound<'py, PyAny>) -> Py
   {
     if current.get_type().is(&annAssign)
     {
-      // Аннотация применяется, только если вызов — само значение присваивания:
-      // `pid: chillffi.I32 = lib.getpid.result()`. Вызов внутри чужого
-      // выражения (`identity(lib.f.result())`, элемент comprehension) аннотацию
-      // обёртки не получает: у присваивания своё значение, ему отвечает
-      // ВНЕШНИЙ вызов — этот остаётся честным void, чтение регистра чужим
-      // типом (и отказ на нескалярной аннотации контейнера) исключены.
-      let isTarget: bool = current
-        .getattr("value")
-        .ok()
-        .map(|value| !value.is_none() && value.is(callNode))
-        .unwrap_or(false);
+      // Аннотация применяется, только если вызов — само значение присваивания
+      // (`pid: chillffi.I32 = lib.getpid.result()`) или узел внутри цепочки,
+      // чей внешний вызов — `.result()` (многострочный RHS: `executing` может
+      // указать на внутренний `CALL`, а не на узел всего выражения).
+      // Вызов внутри чужого выражения (`identity(lib.f.result())`, элемент
+      // comprehension) аннотацию обёртки не получает: значение присваивания
+      // само не является вызовом `.result()`.
+      let value: Option<Bound<'_, PyAny>> = current.getattr("value").ok().filter(|value| !value.is_none());
+      let isTarget: bool = match &value
+      {
+        Some(value) => value.is(callNode) || (isResultCall(&ast, value) && nodeWithin(value, callNode)),
+        None => false
+      };
 
       return if isTarget
       {
@@ -939,12 +941,15 @@ fn annAssignAnnotation<'py>(py: Python<'py>, callNode: &Bound<'py, PyAny>) -> Py
 /// строится) — None: запасной путь не имеет права ломать вызов.
 ///
 /// Привязка — по позиции текущей инструкции кадра (`f_lasti` →
-/// `co_positions()`, PEP 657, 3.11+): CALL-инструкция вызова покрывает вызов
-/// целиком, поэтому спаном значения может совпасть только «свой» `AnnAssign`
-/// — вложенный вызов (аргумент другого вызова, элемент comprehension, второй
-/// стейтмент на строке) чужую аннотацию не получает и остаётся void. На 3.10
-/// позиций нет — строка вызова плюс структурная проверка: RHS обязан быть
-/// цепочкой вызовов, кончающейся `.result()` (best-effort).
+/// `co_positions()`, PEP 657, 3.11+). Спан `CALL` у однострочного вызова
+/// совпадает со спаном RHS. У многострочной цепочки (скобки, переносы)
+/// инструкция `.result()` покрывает только свою строку, не всё выражение —
+/// тогда спан инструкции лежит внутри спана значения, и значение само
+/// является вызовом `.result()`. Вложенный вызов (`identity(...result())`,
+/// элемент comprehension) внутри чужого RHS не является таким значением
+/// и остаётся void. На 3.10 позиций нет — строка вызова плюс структурная
+/// проверка: RHS обязан быть цепочкой вызовов, кончающейся `.result()`
+/// (best-effort).
 fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>>
 {
   let Ok(linecache) = py.import("linecache") else { return Ok(None) };
@@ -982,20 +987,26 @@ fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResu
   // Точная привязка (3.11+): спан текущей инструкции == спан значения.
   if let Some(span) = instructionSpan(py, frame)?
   {
-    return annotationBySpan(py, &tree, &annAssign, span);
+    return annotationBySpan(&tree, &annAssign, span);
   }
 
   // 3.10: позиций нет — строка вызова + структура RHS (best-effort).
   annotationByLine(py, frame, &tree, &annAssign, &ast)
 }
 
-/// Точное сопоставление (3.11+): `AnnAssign`, чьё значение совпадает спаном
-/// (строки и колонки) с текущей инструкцией — вызов и есть RHS. Совпадений
-/// нет — None: вызов вложен в чужое выражение, никакого угадывания по строке.
-fn annotationBySpan<'py>(py: Python<'py>, tree: &Bound<'py, PyAny>, annAssign: &Bound<'py, PyAny>, span: (i64, i64, i64, i64)) -> PyResult<Option<Bound<'py, PyAny>>>
+/// Точное сопоставление (3.11+): `AnnAssign`, чей спан значения равен спану
+/// инструкции, либо (многострочная цепочка) содержит его, и само значение —
+/// вызов `.result()`. Несколько «содержащих» кандидатов — None: без точного
+/// равенства угадывать нельзя. Вложенный вызов в чужом выражении не проходит
+/// проверку `isResultCall` на значении присваивания.
+fn annotationBySpan<'py>(tree: &Bound<'py, PyAny>, annAssign: &Bound<'py, PyAny>, span: (i64, i64, i64, i64)) -> PyResult<Option<Bound<'py, PyAny>>>
 {
-  let ast: Bound<'_, PyModule> = py.import("ast")?;
+  let ast: Bound<'_, PyModule> = tree.py().import("ast")?;
   let walk = ast.call_method1("walk", (tree,))?.try_iter()?;
+
+  let mut exact: Option<Bound<'py, PyAny>> = None;
+  let mut contained: Option<Bound<'py, PyAny>> = None;
+  let mut containedCount: usize = 0;
 
   for node in walk
   {
@@ -1005,7 +1016,7 @@ fn annotationBySpan<'py>(py: Python<'py>, tree: &Bound<'py, PyAny>, annAssign: &
     let value: Bound<'_, PyAny> = match node.getattr("value") { Ok(value) => value, Err(_) => continue };
     if value.is_none() { continue }
 
-    let (start, end, startCol, endCol): (i64, i64, i64, i64) = match (
+    let valueSpan: (i64, i64, i64, i64) = match (
       value.getattr("lineno").and_then(|bound| bound.extract()),
       value.getattr("end_lineno").and_then(|bound| bound.extract()),
       value.getattr("col_offset").and_then(|bound| bound.extract()),
@@ -1016,13 +1027,100 @@ fn annotationBySpan<'py>(py: Python<'py>, tree: &Bound<'py, PyAny>, annAssign: &
       _ => continue
     };
 
-    if (start, end, startCol, endCol) == span
+    if valueSpan == span
     {
-      return node.getattr("annotation").map(Some);
+      exact = Some(node);
+      break;
+    }
+
+    if spanContains(valueSpan, span) && isResultCall(&ast, &value)
+    {
+      containedCount += 1;
+      contained = Some(node);
     }
   }
 
-  Ok(None)
+  let chosen: Option<Bound<'py, PyAny>> = if exact.is_some()
+  {
+    exact
+  }
+  else if containedCount == 1
+  {
+    contained
+  }
+  else
+  {
+    None
+  };
+
+  match chosen
+  {
+    Some(node) => node.getattr("annotation").map(Some),
+    None => Ok(None)
+  }
+}
+
+/// `inner` целиком лежит в `outer` (строки и колонки, как у AST / `co_positions`).
+fn spanContains(outer: (i64, i64, i64, i64), inner: (i64, i64, i64, i64)) -> bool
+{
+  let (outerStart, outerEnd, outerCol, outerEndCol) = outer;
+  let (innerStart, innerEnd, innerCol, innerEndCol) = inner;
+
+  if innerStart < outerStart || innerEnd > outerEnd
+  {
+    return false;
+  }
+
+  if innerStart == outerStart && innerCol < outerCol
+  {
+    return false;
+  }
+
+  if innerEnd == outerEnd && innerEndCol > outerEndCol
+  {
+    return false;
+  }
+
+  true
+}
+
+/// Узел `node` — это `root` или лежит под ним (`executing` проставляет `parent`).
+fn nodeWithin(root: &Bound<'_, PyAny>, node: &Bound<'_, PyAny>) -> bool
+{
+  let mut cursor: Option<Bound<'_, PyAny>> = Some(node.clone());
+
+  while let Some(current) = cursor
+  {
+    if current.is(root)
+    {
+      return true;
+    }
+
+    cursor = match current.getattr("parent")
+    {
+      Ok(parent) if !parent.is_none() => Some(parent),
+      _ => None
+    };
+  }
+
+  false
+}
+
+/// RHS — вызов метода `result` (внешний вызов цепочки, в том числе многострочной).
+fn isResultCall(ast: &Bound<'_, PyModule>, value: &Bound<'_, PyAny>) -> bool
+{
+  let Ok(call) = ast.getattr("Call") else { return false };
+  let Ok(attribute) = ast.getattr("Attribute") else { return false };
+
+  value.get_type().is(&call)
+    && value.getattr("func").ok()
+      .map(|func|
+        func.get_type().is(&attribute)
+        && func.getattr("attr").and_then(|name| name.extract::<String>())
+          .map(|name| name == "result")
+          .unwrap_or(false)
+      )
+      .unwrap_or(false)
 }
 
 /// Best-effort для 3.10 (позиций нет): `AnnAssign`, значение которого —
