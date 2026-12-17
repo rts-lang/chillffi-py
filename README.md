@@ -71,3 +71,33 @@ The tests are needed to verify the internal operation.
 - `cargo test <test>`: Run a specific example with its output;
 - `cargo test`: Run all tests, briefly;
 - `cargo testv`: Run all tests, but with the full output of each.
+
+---
+
+### 📦 Installation
+
+Wheels are built in CI and published to [PyPI](https://pypi.org/project/chillffi/).
+
+```bash
+pip install --pre chillffi
+```
+
+The latest PyPI release is currently a pre-release, so the `--pre` flag is required.
+Once a stable release is published, it can be omitted.
+
+
+The extension is compiled via PyO3 with the stable `abi3` ABI (`abi3-py310`),
+so one wheel per platform covers all supported Python versions (`3.10` – `3.14`).
+
+We only support what the original `chillffi` supports:
+
+| Platforms         | Wheels                                                             |
+| ----------------- | ------------------------------------------------------------------ |
+| Linux (glibc)     | ✅ `manylinux_2_17` (x86_64 & ARM64)                                 |
+| Linux (musl)      | ✅ `musllinux_1_2` (x86_64 & ARM64)                                  |
+| macOS             | ✅ macOS 15 / 26 (Intel & Apple Silicon)                             |
+| Windows (MSVC)    | ✅ Windows Server 2025 (x86_64) and Windows 11 ARM                    |
+| Windows (GNU)     | ❌ `libffi-sys` has no vendored build for this toolchain              |
+| WASM              | ⏳ [#43](https://github.com/rts-lang/chillffi/issues/43)              |
+
+You can read more about this [here](https://github.com/rts-lang/chillffi#-installation).
