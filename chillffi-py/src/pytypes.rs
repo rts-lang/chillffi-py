@@ -3,7 +3,7 @@ use crate::memory::PyMemory;
 use chillffi::ffi::types::Type as FfiType;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyFloat, PyInt, PyModule, PyString, PyType};
+use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyModule, PyString, PyType};
 // =================================================================================================
 // `pytypes.rs` — питоновские типы FFI: зеркало `Type` из `chillffi`
 // (`chillffi.I32(-7)`, `chillffi.Pointer(...)`, строковые типы) + интероп
@@ -594,29 +594,31 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 // | строковый токен (`inferredExpectToken` достаёт её из кадра вызывающего)
 // → токен диспетчера.
 
-/// Класс нашего типа → токен `.result()`.
-fn expectTokenOfName(name: &str) -> Option<&'static str>
+/// Класс нашего типа по идентичности → токен `.result()`. Сравнение `is` с
+/// классами самих pyclass (`py.get_type`) — без `getattr`: пользовательский
+/// код (property, `__getattr__`) не исполняется, самозванка с тем же
+/// `__name__` не проходит.
+fn ownTypeToken<'py>(py: Python<'py>, object: &Bound<'py, PyAny>) -> Option<&'static str>
 {
-  match name
-  {
-    "I8" => Some("i8"),
-    "I16" => Some("i16"),
-    "I32" => Some("i32"),
-    "I64" => Some("i64"),
-    "Isize" => Some("isize"),
-    "U8" => Some("u8"),
-    "U16" => Some("u16"),
-    "U32" => Some("u32"),
-    "U64" => Some("u64"),
-    "Usize" => Some("usize"),
-    "F32" => Some("f32"),
-    "F64" => Some("f64"),
-    "Bool" => Some("bool"),
-    "Pointer" => Some("pointer"),
-    // Аннотация Python `bool` — тот же `_Bool` регистра, ширины не выбирает.
-    "bool" => Some("bool"),
-    _ => None
-  }
+  if object.is(&py.get_type::<TypedI8>())    { return Some("i8") }
+  if object.is(&py.get_type::<TypedI16>())   { return Some("i16") }
+  if object.is(&py.get_type::<TypedI32>())   { return Some("i32") }
+  if object.is(&py.get_type::<TypedI64>())   { return Some("i64") }
+  if object.is(&py.get_type::<TypedIsize>()) { return Some("isize") }
+  if object.is(&py.get_type::<TypedU8>())    { return Some("u8") }
+  if object.is(&py.get_type::<TypedU16>())   { return Some("u16") }
+  if object.is(&py.get_type::<TypedU32>())   { return Some("u32") }
+  if object.is(&py.get_type::<TypedU64>())   { return Some("u64") }
+  if object.is(&py.get_type::<TypedUsize>()) { return Some("usize") }
+  if object.is(&py.get_type::<TypedF32>())   { return Some("f32") }
+  if object.is(&py.get_type::<TypedF64>())   { return Some("f64") }
+  if object.is(&py.get_type::<TypedBool>())  { return Some("bool") }
+  if object.is(&py.get_type::<TypedPointer>()) { return Some("pointer") }
+
+  // Аннотация Python `bool` — тот же `_Bool` регистра, ширины не выбирает.
+  if object.is(&py.get_type::<PyBool>()) { return Some("bool") }
+
+  None
 }
 
 /// Код `ctypes._type_` класса → токен `.result()`. Результат-тип — то, что читается
@@ -657,6 +659,62 @@ fn ctypesExpectToken(code: &str) -> Option<&'static str>
   }
 }
 
+/// Классы ctypes, читаемые из регистра результата: `(имя, код _type_)`.
+/// Код → токен — та же таблица `ctypesExpectToken`; класс берётся по имени
+/// из настоящего модуля `ctypes` (сравнение по идентичности). `c_char`/`c_wchar`
+/// не читаются как результат (символ ≠ число из регистра), `c_ssize_t`/`c_size_t`
+/// — платформенная ширина, как у `c_long`/`c_ulong`.
+const CtypesResultTypes: [(&str, &str); 18] =
+[
+  ("c_bool", "?"),
+  ("c_byte", "b"), ("c_ubyte", "B"),
+  ("c_short", "h"), ("c_ushort", "H"),
+  ("c_int", "i"), ("c_uint", "I"),
+  ("c_long", "l"), ("c_ulong", "L"),
+  ("c_longlong", "q"), ("c_ulonglong", "Q"),
+  ("c_ssize_t", "l"), ("c_size_t", "L"),
+  ("c_float", "f"), ("c_double", "d"),
+  ("c_char_p", "z"), ("c_wchar_p", "Z"), ("c_void_p", "P")
+];
+
+/// Класс ctypes по идентичности с классами настоящего модуля: `(имя, код)` →
+/// токен. `getattr` выполняется только на модуле `ctypes` (доверенном, без
+/// property/`__getattr__`); подкласс не идентичен классу — не проходит:
+/// набор типов точный, а не duck-типизация по `_type_`. Модуля нет
+/// (экзотика) — `None`: таблица пуста.
+fn ctypesTypeToken<'py>(py: Python<'py>, object: &Bound<'py, PyAny>) -> PyResult<Option<&'static str>>
+{
+  let ctypes: Bound<'_, PyModule> = match py.import("ctypes")
+  {
+    Ok(module) => module,
+    Err(_) => return Ok(None)
+  };
+
+  for (name, code) in CtypesResultTypes
+  {
+    if let Ok(class) = ctypes.getattr(name)
+    {
+      if object.is(&class)
+      {
+        return Ok(ctypesExpectToken(code));
+      }
+    }
+  }
+
+  Ok(None)
+}
+
+/// Строковый тип нашего класса по идентичности — имя для отказа: адрес
+/// читается через `.result(Pointer)`, байты — из `Memory`.
+fn ownStringTypeName<'py>(py: Python<'py>, object: &Bound<'py, PyAny>) -> Option<&'static str>
+{
+  if object.is(&py.get_type::<TypedCString>())   { return Some("CString") }
+  if object.is(&py.get_type::<TypedRawString>()) { return Some("RawString") }
+  if object.is(&py.get_type::<TypedString>())    { return Some("String") }
+
+  None
+}
+
 /// Известные диспетчеру токены результата. Проверка здесь,
 /// чтобы опечатка ловилась на строковой аннотации `"i3"`, а не на вызове.
 const ExpectTokens: [&str; 20] =
@@ -669,14 +727,18 @@ const ExpectTokens: [&str; 20] =
 
 /// Аннотация цели присваивания (объект из `inferredExpectToken`): класс нашего
 /// типа (`chillffi.I32`), класс ctypes (`ctypes.c_int32`) или строковый токен
-/// (`"i32"` — мост к старой записи; с `from __future__ import annotations`
-/// все аннотации приходят строками). Всё сводится в один токен диспетчера
+/// (`"i32"` — мост к старой записи). Всё сводится в один токен диспетчера
 /// `dispatch`.
+///
+/// Классы сверяются по идентичности с фиксированным набором (наши pyclass и
+/// классы настоящего модуля `ctypes`): подкласс ctypes, класс-самозванка по
+/// имени, посторонний объект — отказ. Никакого `getattr` по чужому объекту:
+/// сравнение `is` пользовательский код не исполняет.
 ///
 /// Строковые типы результатом не читаются: адрес — аннотация `chillffi.Pointer`,
 /// байты — из `Memory`. Значения (`chillffi.I32(5)`) в аннотации не проходят —
 /// там нужен тип, не значение.
-pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
+pub(crate) fn expectToken(py: Python<'_>, object: &Bound<'_, PyAny>) -> PyResult<String>
 {
   // 1. Строковый токен: строковая аннотация `"i32"`.
   if let Ok(token) = object.extract::<String>()
@@ -684,32 +746,23 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
     return if ExpectTokens.contains(&token.as_str()) {
       Ok(token)
     } else {
-      Err(PyRuntimeError::new_err(format!(
-        ".result(): unknown result type '{token}': expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
-      )))
+      Err(unknownResultType(&token))
     };
   }
 
-  // 2. Класс ctypes (`ctypes.c_int32`) — тип из `_type_`.
-  if let Ok(code) = object.getattr("_type_")
+  // 2. Класс нашего типа (`chillffi.I32`) — по идентичности.
+  if let Some(token) = ownTypeToken(py, object)
   {
-    if let Ok(code) = code.extract::<String>()
-    {
-      if code.len() == 1
-      {
-        return ctypesExpectToken(&code)
-          .map(|token| token.to_string())
-          .ok_or_else(|| {
-            PyRuntimeError::new_err(format!(
-              ".result(): ctypes type with _type_ '{code}' is not readable as a result \
-               (numbers and bool only; char*/void* is an address - .result(Pointer))"
-            ))
-          });
-      }
-    }
+    return Ok(token.to_string());
   }
 
-  // 3. Форма структуры (`chillffi.Structure([...])`) — не скаляр: её
+  // 3. Класс ctypes (`ctypes.c_int32`) — по идентичности с настоящим модулем.
+  if let Some(token) = ctypesTypeToken(py, object)?
+  {
+    return Ok(token.to_string());
+  }
+
+  // 4. Форма структуры (`chillffi.Structure([...])`) — не скаляр: её
   //    читает `.resultStruct([...])`.
   if object.cast::<crate::structs::PyStructure>().is_ok()
   {
@@ -719,32 +772,19 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
     ));
   }
 
-  // 4. Класс нашего типа (`chillffi.I32`).
-  if object.is_instance_of::<PyType>()
+  // 5. Строковые типы — по идентичности: имя известно без `getattr`.
+  if let Some(name) = ownStringTypeName(py, object)
   {
-    let name: String = object.getattr("__name__")?.extract()?;
-
-    if let Some(token) = expectTokenOfName(&name) {
-      return Ok(token.to_string());
-    }
-
-    return if matches!(name.as_str(), "CString" | "RawString" | "String")
-    {
-      Err(PyRuntimeError::new_err(format!(
-        ".result(): string types ({name}) are not readable as a result: \
-         the address goes via .result(Pointer), the bytes are read from Memory"
-      )))
-    } else
-    {
-      Err(PyRuntimeError::new_err(format!(
-        ".result(): chillffi type '{name}' cannot be a result"
-      )))
-    };
+    return Err(PyRuntimeError::new_err(format!(
+      ".result(): string types ({name}) are not readable as a result: \
+       the address goes via .result(Pointer), the bytes are read from Memory"
+    )));
   }
 
   Err(PyRuntimeError::new_err(format!(
     ".result(): in an annotation expected a chillffi class (I32), a ctypes class \
-     (c_int32) or a string token ('i32'), got {}",
+     (c_int32) or a string token ('i32'), got {}. Exact classes only: ctypes \
+     subclasses and same-named classes are not resolved",
     object.get_type().name()?
   )))
 }
@@ -754,10 +794,10 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
 /// Голый `.result()`: тип результата выводится из аннотации цели присваивания —
 /// `pid: chillffi.I32 = lib.getpid.result()` (аналог `let pid: i32 = ...result()?`
 /// в Rust, где тип из `let` выводит компилятор; в Python его доставляет
-/// аннотация). Аннотация читается словарём `expectToken` (класс нашего типа /
-/// класс ctypes / строковый токен) — нового словаря типов не появляется.
-/// Аннотация разрешается в объект без произвольного `eval`: белый список
-/// форм — имя, цепочка атрибутов, строковый литерал (см. `resolveAnnotation`).
+/// аннотация). Аннотация — правописание одного из известных C ABI типов:
+/// `from __future__ import annotations` роли не играет (читается AST исходника,
+/// не `__annotations__`), классы сверяются по идентичности — чтение аннотации
+/// не исполняет пользовательский код (см. `resolveAnnotation`, `expectToken`).
 ///
 /// Оркестрация — в Rust, примитивы — API Python (`sys`, `ast`, `linecache`,
 /// `executing`) через pyo3, без встроенных Python-исходников. Два пути до
@@ -765,13 +805,15 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
 ///   * `executing` — точный узел по байткоду (`f_lasti` → AST): многострочные
 ///     цепочки, IPython; узел найден — ответ окончательный, фолбэка нет;
 ///   * без него (не установлен / узел не сопоставился) — разбор исходника
-///     кадра через `linecache` + `ast`: аннотация ближайшего `AnnAssign`,
-///     значение которого накрывает строку вызова.
+///     кадра через `linecache` + `ast`: привязка по спану текущей инструкции
+///     (`f_lasti` → `co_positions()`, PEP 657, 3.11+) — аннотация только того
+///     `AnnAssign`, чьё значение и есть этот вызов; на 3.10 позиций нет —
+///     строка вызова плюс структурная проверка RHS (best-effort).
 ///
-/// Нет узла или аннотации (REPL/`exec` без исходника, не-присваивание) — None:
-/// голый `.result()` остаётся void, как раньше. Аннотации без ширины
-/// (`int`/`float`) — строгий отказ: они не задают чтение регистра C ABI
-/// (`int` мог бы значить i32/i64/isize, `float` — f32/f64).
+/// Нет узла или аннотации (REPL/`exec` без исходника, не-присваивание, вызов
+/// внутри чужого выражения) — None: голый `.result()` остаётся void, как
+/// раньше. Аннотации без ширины (`int`/`float`) — строгий отказ: они не задают
+/// чтение регистра C ABI (`int` мог бы значить i32/i64/isize, `float` — f32/f64).
 pub(crate) fn inferredExpectToken(py: Python<'_>) -> PyResult<Option<Bound<'_, PyAny>>>
 {
   let frame: Bound<'_, PyAny> = match callerFrame(py)?
@@ -841,8 +883,9 @@ fn callNodeByExecuting<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> Optio
 }
 
 /// Подъём от узла вызова к обёртке присваивания: `AnnAssign` — вернуть
-/// аннотацию; обёртки без аннотации (`Assign`, `Expr`, ...) — None;
-/// дальше — к родителю (у корня дерева `parent` отсутствует).
+/// аннотацию, но только если вызов — само значение присваивания; обёртки без
+/// аннотации (`Assign`, `Expr`, ...) — None; дальше — к родителю (у корня
+/// дерева `parent` отсутствует).
 fn annAssignAnnotation<'py>(py: Python<'py>, callNode: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>>
 {
   let ast: Bound<'_, PyModule> = py.import("ast")?;
@@ -857,7 +900,26 @@ fn annAssignAnnotation<'py>(py: Python<'py>, callNode: &Bound<'py, PyAny>) -> Py
   {
     if current.get_type().is(&annAssign)
     {
-      return current.getattr("annotation").map(Some);
+      // Аннотация применяется, только если вызов — само значение присваивания:
+      // `pid: chillffi.I32 = lib.getpid.result()`. Вызов внутри чужого
+      // выражения (`identity(lib.f.result())`, элемент comprehension) аннотацию
+      // обёртки не получает: у присваивания своё значение, ему отвечает
+      // ВНЕШНИЙ вызов — этот остаётся честным void, чтение регистра чужим
+      // типом (и отказ на нескалярной аннотации контейнера) исключены.
+      let isTarget: bool = current
+        .getattr("value")
+        .ok()
+        .map(|value| !value.is_none() && value.is(callNode))
+        .unwrap_or(false);
+
+      return if isTarget
+      {
+        current.getattr("annotation").map(Some)
+      }
+      else
+      {
+        Ok(None)
+      };
     }
 
     if noAnnotation.iter().any(|wrapper| current.get_type().is(wrapper))
@@ -871,11 +933,18 @@ fn annAssignAnnotation<'py>(py: Python<'py>, callNode: &Bound<'py, PyAny>) -> Py
   Ok(None)
 }
 
-/// Разбор исходника кадра: `AnnAssign` со значением, чьи строки накрывают
-/// строку вызова (`frame.f_lineno`). Исходник — весь файл через `linecache`:
-/// присваивание бывает многострочным. Любой сбой (нет исходника, файл не
-/// читается, дерево не строится) — None: запасной путь не имеет права
-/// ломать вызов.
+/// Разбор исходника кадра: `AnnAssign`, чьё значение и есть вызов.
+/// Исходник — весь файл через `linecache`: присваивание бывает
+/// многострочным. Любой сбой (нет исходника, файл не читается, дерево не
+/// строится) — None: запасной путь не имеет права ломать вызов.
+///
+/// Привязка — по позиции текущей инструкции кадра (`f_lasti` →
+/// `co_positions()`, PEP 657, 3.11+): CALL-инструкция вызова покрывает вызов
+/// целиком, поэтому спаном значения может совпасть только «свой» `AnnAssign`
+/// — вложенный вызов (аргумент другого вызова, элемент comprehension, второй
+/// стейтмент на строке) чужую аннотацию не получает и остаётся void. На 3.10
+/// позиций нет — строка вызова плюс структурная проверка: RHS обязан быть
+/// цепочкой вызовов, кончающейся `.result()` (best-effort).
 fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>>
 {
   let Ok(linecache) = py.import("linecache") else { return Ok(None) };
@@ -909,6 +978,62 @@ fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResu
   };
 
   let annAssign: Bound<'_, PyAny> = ast.getattr("AnnAssign")?;
+
+  // Точная привязка (3.11+): спан текущей инструкции == спан значения.
+  if let Some(span) = instructionSpan(py, frame)?
+  {
+    return annotationBySpan(py, &tree, &annAssign, span);
+  }
+
+  // 3.10: позиций нет — строка вызова + структура RHS (best-effort).
+  annotationByLine(py, frame, &tree, &annAssign, &ast)
+}
+
+/// Точное сопоставление (3.11+): `AnnAssign`, чьё значение совпадает спаном
+/// (строки и колонки) с текущей инструкцией — вызов и есть RHS. Совпадений
+/// нет — None: вызов вложен в чужое выражение, никакого угадывания по строке.
+fn annotationBySpan<'py>(py: Python<'py>, tree: &Bound<'py, PyAny>, annAssign: &Bound<'py, PyAny>, span: (i64, i64, i64, i64)) -> PyResult<Option<Bound<'py, PyAny>>>
+{
+  let ast: Bound<'_, PyModule> = py.import("ast")?;
+  let walk = ast.call_method1("walk", (tree,))?.try_iter()?;
+
+  for node in walk
+  {
+    let node: Bound<'_, PyAny> = node?;
+    if !node.get_type().is(annAssign) { continue }
+
+    let value: Bound<'_, PyAny> = match node.getattr("value") { Ok(value) => value, Err(_) => continue };
+    if value.is_none() { continue }
+
+    let (start, end, startCol, endCol): (i64, i64, i64, i64) = match (
+      value.getattr("lineno").and_then(|bound| bound.extract()),
+      value.getattr("end_lineno").and_then(|bound| bound.extract()),
+      value.getattr("col_offset").and_then(|bound| bound.extract()),
+      value.getattr("end_col_offset").and_then(|bound| bound.extract())
+    )
+    {
+      (Ok(start), Ok(end), Ok(startCol), Ok(endCol)) => (start, end, startCol, endCol),
+      _ => continue
+    };
+
+    if (start, end, startCol, endCol) == span
+    {
+      return node.getattr("annotation").map(Some);
+    }
+  }
+
+  Ok(None)
+}
+
+/// Best-effort для 3.10 (позиций нет): `AnnAssign`, значение которого —
+/// цепочка вызовов, кончающаяся `.result()`, и чьи строки накрывают строку
+/// вызова (`frame.f_lineno`). Структурная проверка отсекает чужие RHS
+/// (`identity(...result())`, comprehension) — остаётся неоднозначность двух
+/// вызовов на одной строке, различить их без позиций нельзя.
+fn annotationByLine<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, tree: &Bound<'py, PyAny>, annAssign: &Bound<'py, PyAny>, ast: &Bound<'py, PyModule>) -> PyResult<Option<Bound<'py, PyAny>>>
+{
+  let call: Bound<'_, PyAny> = ast.getattr("Call")?;
+  let attribute: Bound<'_, PyAny> = ast.getattr("Attribute")?;
   let line: i64 = frame.getattr("f_lineno")?.extract()?;
   let walk = ast.call_method1("walk", (tree,))?.try_iter()?;
 
@@ -916,10 +1041,23 @@ fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResu
   for node in walk
   {
     let node: Bound<'_, PyAny> = node?;
-    if !node.get_type().is(&annAssign) { continue }
+    if !node.get_type().is(annAssign) { continue }
 
     let value: Bound<'_, PyAny> = match node.getattr("value") { Ok(value) => value, Err(_) => continue };
     if value.is_none() { continue }
+
+    // Структурная проверка: RHS — вызов метода `result` (внешний вызов цепочки).
+    let isResultChain: bool = value.get_type().is(&call)
+      && value.getattr("func").ok()
+        .map(|func|
+          func.get_type().is(&attribute)
+          && func.getattr("attr").and_then(|name| name.extract::<String>())
+            .map(|name| name == "result")
+            .unwrap_or(false)
+        )
+        .unwrap_or(false);
+
+    if !isResultChain { continue }
 
     let (start, end): (i64, i64) = match (
       value.getattr("lineno").and_then(|bound| bound.extract()),
@@ -943,77 +1081,211 @@ fn annotationBySource<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResu
   }
 }
 
+/// Спан текущей инструкции кадра: `f_lasti` → `co_positions()` (PEP 657,
+/// 3.11+). Позиций по слоту на инструкцию, CACHE-слоты включены, инструкция
+/// занимает 2 байта: индекс — `f_lasti / 2`. CALL-инструкция вызова покрывает
+/// выражение целиком — её спан и есть спан RHS. Нет атрибута (3.10), слота
+/// или позиция синтетическая (`None`) — None: без точного спана привязки нет.
+fn instructionSpan<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>) -> PyResult<Option<(i64, i64, i64, i64)>>
+{
+  let code: Bound<'_, PyAny> = frame.getattr("f_code")?;
+
+  if !code.hasattr("co_positions")?
+  {
+    return Ok(None);
+  }
+
+  let lasti: i64 = frame.getattr("f_lasti")?.extract()?;
+
+  if lasti < 0
+  {
+    return Ok(None);
+  }
+
+  let positions: Bound<'_, PyAny> = code.call_method0("co_positions")?;
+
+  let entry: Bound<'_, PyAny> = match positions.try_iter()?.nth((lasti / 2) as usize)
+  {
+    Some(entry) => entry?,
+    None => return Ok(None)
+  };
+
+  let (lineno, endLineno, col, endCol): (Option<i64>, Option<i64>, Option<i64>, Option<i64>) = entry.extract()?;
+
+  Ok(match (lineno, endLineno, col, endCol)
+  {
+    (Some(lineno), Some(endLineno), Some(col), Some(endCol)) =>
+      Some((lineno, endLineno, col, endCol)),
+    _ => None
+  })
+}
+
 /// Разрешает узел аннотации в объект в контексте кадра — без произвольного
-/// `eval`. Белый список форм — ровно те выражения, что Python сам вычисляет
-/// в обычном аннотированном присваивании уровня модуля: имя (`I32`), цепочка
-/// атрибутов от имени (`chillffi.I32`, `ctypes.c_int32`) и строковый литерал
-/// (`"i32"`). Разрешение — lookup в `f_locals`/`f_globals`/builtins и
-/// `getattr` по цепочке; вызовы, индексации и операторы отбрасываются по
-/// форме узла ДО всякого исполнения — аннотация не может запустить
-/// произвольный код (side effect) в момент `.result()`. Атрибутный доступ
-/// разрешённой формы — то же, что делает сам Python, вычисляя
-/// `chillffi.I32` в обычной аннотации, — новой поверхности исполнения нет.
-/// Не разрешили (опечатка в имени, нет атрибута) — громкая ошибка: тихий
-/// void здесь спрятал бы опечатку пользователя.
+/// `eval` и без исполнения пользовательского кода. Аннотация — правописание
+/// ОДНОГО из известных C ABI типов (набор сверяет `expectToken` по
+/// идентичности), формами:
+///   * строковый токен (`"i32"`) — в диспетчер как есть, резолва нет;
+///   * другая строка (`"chillffi.F64"`) — dotted-путь: парсится в узел и
+///     проходит тот же строгий резолв (литеральная запись и PEP 563);
+///   * имя (`I32` после `from chillffi import I32`) — lookup словарей кадра
+///     (`f_locals` → `f_globals` → builtins): доступ по ключу словаря, без
+///     hooks;
+///   * цепочка атрибутов (`chillffi.I32`, `ctypes.c_int32`) — корень обязан
+///     быть настоящим модулем `chillffi`/`ctypes` (сравнение `is`), `getattr`
+///     выполняется только на доверенном модуле: property, `__getattr__`
+///     (PEP 562) и посторонние объекты не трогаются вовсе.
+/// Вызовы, индексации и операторы отбрасываются по форме узла ДО всякого
+/// касания объектов. Не разрешили (опечатка, чужой корень, форма вне белого
+/// списка) — громкая ошибка: тихий void здесь спрятал бы опечатку.
 fn resolveAnnotation<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, annotation: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>>
 {
   let ast: Bound<'_, PyModule> = py.import("ast")?;
-  let name: Bound<'_, PyAny> = ast.getattr("Name")?;
-  let attribute: Bound<'_, PyAny> = ast.getattr("Attribute")?;
   let constant: Bound<'_, PyAny> = ast.getattr("Constant")?;
 
-  // Строковый литерал — уже токен диспетчера (`"i32"`): разрешение имён не
-  // нужно. Нестроковая константа (`42`) — вне белого списка.
+  // Строковый литерал: токен диспетчера — как есть (быстрый путь, без
+  // парса); другая строка — dotted-путь тем же строгим резолвом.
+  // Нестроковая константа (`42`) — вне белого списка.
   if annotation.get_type().is(&constant)
   {
     let value: Bound<'_, PyAny> = annotation.getattr("value")?;
 
     if value.is_instance_of::<PyString>()
     {
-      return Ok(value);
+      let text: String = value.extract()?;
+
+      if ExpectTokens.contains(&text.as_str())
+      {
+        return Ok(value);
+      }
+
+      return resolveAnnotationText(py, frame, &text);
     }
 
     return Err(unsupportedAnnotationForm(annotation)?);
+  }
+
+  resolveAnnotationNode(py, frame, annotation, &ast)
+}
+
+/// Имя или цепочка атрибутов → объект (общий шаг для узла аннотации и
+/// текстового dotted-пути). Имя — lookup словарей кадра; цепочка — корень
+/// `Name` и только доверенный модуль (`chillffi`/`ctypes`) на пути.
+fn resolveAnnotationNode<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, node: &Bound<'py, PyAny>, ast: &Bound<'py, PyModule>) -> PyResult<Bound<'py, PyAny>>
+{
+  let name: Bound<'_, PyAny> = ast.getattr("Name")?;
+  let attribute: Bound<'_, PyAny> = ast.getattr("Attribute")?;
+
+  // Голое имя: lookup словарей кадра — доступ по ключу, без hooks. Набор
+  // типов сверяет `expectToken` — по идентичности, без `getattr`.
+  if node.get_type().is(&name)
+  {
+    let id: String = node.getattr("id")?.extract()?;
+    return lookupName(py, frame, &id);
   }
 
   // Цепочка атрибутов: собираем `attr` от листа к корню, корень — только
   // `Name` (`f().x`, `a[0].b` — отказ по форме: вызов и индексация не
   // исполняются вовсе).
-  let mut attrs: Vec<String> = Vec::new();
-  let mut cursor: Bound<'_, PyAny> = annotation.clone();
-
-  let root: Bound<'_, PyAny> = loop
+  if node.get_type().is(&attribute)
   {
-    if cursor.get_type().is(&attribute)
+    let mut attrs: Vec<String> = Vec::new();
+    let mut cursor: Bound<'_, PyAny> = node.clone();
+
+    let root: Bound<'_, PyAny> = loop
     {
-      attrs.push(cursor.getattr("attr")?.extract()?);
-      cursor = cursor.getattr("value")?;
-      continue;
+      if cursor.get_type().is(&attribute)
+      {
+        attrs.push(cursor.getattr("attr")?.extract()?);
+        cursor = cursor.getattr("value")?;
+        continue;
+      }
+
+      if cursor.get_type().is(&name)
+      {
+        break cursor;
+      }
+
+      return Err(unsupportedAnnotationForm(node)?);
+    };
+
+    let rootName: String = root.getattr("id")?.extract()?;
+    let mut object: Bound<'_, PyAny> = lookupName(py, frame, &rootName)?;
+
+    // Корень — только настоящий модуль `chillffi`/`ctypes`: сравнение `is`
+    // пользовательский код не исполняет, посторонний объект (переменная,
+    // инстанс с property, чужой модуль с `__getattr__`) не трогается вовсе.
+    let chillffi: Bound<'_, PyModule> = py.import("chillffi")?;
+    let ctypes: Bound<'_, PyModule> = py.import("ctypes")?;
+
+    if !object.is(&chillffi) && !object.is(&ctypes)
+    {
+      return Err(untrustedAnnotationRoot(&rootName, &object)?);
     }
 
-    if cursor.get_type().is(&name)
+    // `getattr` только на доверенном модуле: у `chillffi`/`ctypes` на этих
+    // атрибутах нет ни property, ни модульного `__getattr__`.
+    for attr in attrs.iter().rev()
     {
-      break cursor;
+      object = object.getattr(attr.as_str()).map_err(failedToEvaluate)?;
     }
 
-    return Err(unsupportedAnnotationForm(annotation)?);
-  };
-
-  let rootName: String = root.getattr("id")?.extract()?;
-  let mut object: Bound<'_, PyAny> = lookupName(py, frame, &rootName)?;
-
-  for attr in attrs.iter().rev()
-  {
-    object = object.getattr(attr.as_str()).map_err(failedToEvaluate)?;
+    return Ok(object);
   }
 
-  Ok(object)
+  Err(unsupportedAnnotationForm(node)?)
+}
+
+/// Строковая аннотация не-токен (`"chillffi.F64"`): dotted-путь парсится в
+/// узел и проходит тот же строгий резолв. Сбой парса — громкий отказ:
+/// исполнение не начиналось; форма/имя внутри строки — текст ошибки
+/// резолва (тот же строгий путь).
+fn resolveAnnotationText<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, text: &str) -> PyResult<Bound<'py, PyAny>>
+{
+  let ast: Bound<'_, PyModule> = py.import("ast")?;
+
+  let tree: Bound<'_, PyAny> = match ast.call_method1("parse", (text, "<chillffi.annotation>", "eval"))
+  {
+    Ok(tree) => tree,
+    Err(_) => return Err(unresolvableStringAnnotation(text)?)
+  };
+
+  let body: Bound<'_, PyAny> = match tree.getattr("body")
+  {
+    Ok(body) => body,
+    Err(_) => return Err(unresolvableStringAnnotation(text)?)
+  };
+
+  let name: Bound<'_, PyAny> = ast.getattr("Name")?;
+
+  // Голое имя в строке: найдено — объект (импортированный тип: `"I32"`);
+  // нигде не найдено — строка задумывалась токеном диспетчера: диагноз
+  // даёт таблица токенов (опечатка `"i3"`), не NameError про имя.
+  if body.get_type().is(&name)
+  {
+    let id: String = body.getattr("id")?.extract()?;
+
+    return match lookupNameFound(py, frame, &id)?
+    {
+      Some(object) => Ok(object),
+      None => Err(unknownResultType(text))
+    };
+  }
+
+  resolveAnnotationNode(py, frame, &body, &ast)
+}
+
+/// Единый текст «токена нет в таблице» — для строковой аннотации и для
+/// `expectToken`: опечатка (`"i3"`) ловится на аннотации, не на вызове.
+fn unknownResultType(token: &str) -> PyErr
+{
+  PyRuntimeError::new_err(format!(
+    ".result(): unknown result type '{token}': expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
+  ))
 }
 
 /// Имя аннотации: `f_locals` → `f_globals` → builtins. builtins нужен, чтобы
 /// строгий отказ "no width" выше по стеку сработал и для голых `int`/`float`.
-/// Нигде не найдено — громкий отказ с текстом, как у `NameError`.
-fn lookupName<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, name: &str) -> PyResult<Bound<'py, PyAny>>
+fn lookupNameFound<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, name: &str) -> PyResult<Option<Bound<'py, PyAny>>>
 {
   let locals: Bound<'_, PyAny> = frame.getattr("f_locals")?;
   let globals: Bound<'_, PyAny> = frame.getattr("f_globals")?;
@@ -1023,16 +1295,23 @@ fn lookupName<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, name: &str) -> Py
     // Ключа нет (`KeyError`) — «не найдено», пробуем следующее пространство.
     if let Ok(value) = space.get_item(name)
     {
-      return Ok(value);
+      return Ok(Some(value));
     }
   }
 
   let builtins: Bound<'_, PyModule> = py.import("builtins")?;
 
-  match builtins.getattr(name)
+  Ok(builtins.getattr(name).ok())
+}
+
+/// Имя аннотации: найденное — объект; нигде не найдено — громкий отказ с
+/// текстом, как у `NameError`.
+fn lookupName<'py>(py: Python<'py>, frame: &Bound<'py, PyAny>, name: &str) -> PyResult<Bound<'py, PyAny>>
+{
+  match lookupNameFound(py, frame, name)?
   {
-    Ok(value) => Ok(value),
-    Err(_) => Err(PyRuntimeError::new_err(format!(
+    Some(value) => Ok(value),
+    None => Err(PyRuntimeError::new_err(format!(
       "chillffi: failed to evaluate the result annotation: name '{name}' is not defined"
     )))
   }
@@ -1047,6 +1326,27 @@ fn unsupportedAnnotationForm(annotation: &Bound<'_, PyAny>) -> PyResult<PyErr>
      (chillffi.I32, ctypes.c_int32) or a string literal ('i32') is resolved - \
      arbitrary expressions are not evaluated",
     annotation.get_type().name()?
+  )))
+}
+
+/// Громкий отказ постороннего корня цепочки: объект не тронут (исполнение
+/// не начиналось), диагноз — по типу корня (безопасный `get_type`).
+fn untrustedAnnotationRoot(rootName: &str, object: &Bound<'_, PyAny>) -> PyResult<PyErr>
+{
+  Ok(PyRuntimeError::new_err(format!(
+    ".result(): annotation root '{rootName}' is not the chillffi or ctypes module \
+     (got {}): only chillffi.* and ctypes.* names are resolved - foreign objects \
+     are not touched",
+    object.get_type().name()?
+  )))
+}
+
+/// Громкий отказ строковой аннотации, не разобравшейся в выражение.
+fn unresolvableStringAnnotation(text: &str) -> PyResult<PyErr>
+{
+  Ok(PyRuntimeError::new_err(format!(
+    ".result(): string annotation '{text}' is not a valid result type: expected \
+     a token ('i32') or a dotted name (chillffi.I32, ctypes.c_int32)"
   )))
 }
 

@@ -7,14 +7,19 @@ typed — явные типы аргументов: зеркало `Type` из `
 (`ctypes.c_int32(-7)` — то же самое, тип берётся из `_type_`).
 
 Финализатор `.result()` аргументов не принимает: тип результата объявляет аннотация
-цели присваивания — `value: chillffi.I32 = ...result()`. Аннотация вычисляется в
-объект и читается тем же словарём токенов (Python-аналог `let x: i32 = ...result()?`
-в Rust): класс нашего типа, класс ctypes или строковый токен (`"i32"` — мост к
-старой записи). Без аннотации — void; `int`/`float` без ширины — строгий отказ
-(они не задают чтение регистра C ABI). Форма структуры (`chillffi.Structure([...])`)
-в `.result()` не проходит — это `.resultStruct([...])`. Старой записи с типом в
-скобках больше нет, короткой записи `lib.name(...)` тоже. Формы раскладки — те же
-имена без пути через зеркало: `chillffi.Type.I32` → `chillffi.I32`.
+цели присваивания — `value: chillffi.I32 = ...result()`. Аннотация — правописание
+одного из известных C ABI типов (Python-аналог `let x: i32 = ...result()?` в Rust):
+строковый токен (`"i32"` — мост к старой записи), класс нашего типа или класс
+ctypes — сверка по идентичности (подкласс ctypes и самозванка по имени не проходят);
+разрешение — без исполнения пользовательского кода: lookup словарей кадра и
+`getattr` только на модулях `chillffi`/`ctypes` (посторонний корень `obj.I32` —
+громкий отказ, объект не трогается). Вызов привязан к присваиванию точно: узел
+(`executing`) или спан инструкции (PEP 657 на фолбэке, 3.11+) — вложенный вызов
+чужую аннотацию не получает. Без аннотации — void; `int`/`float` без ширины —
+строгий отказ (они не задают чтение регистра C ABI). Форма структуры
+(`chillffi.Structure([...])`) в `.result()` не проходит — это `.resultStruct([...])`.
+Старой записи с типом в скобках больше нет, короткой записи `lib.name(...)` тоже.
+Формы раскладки — те же имена без пути через зеркало: `chillffi.Type.I32` → `chillffi.I32`.
 
 Механика — та же, что в RTS `bridge.rs`: `FfiArgValue` + typed `pushArg` +
 `callWithResult`, только источник явности другой — класс значения в Python
@@ -273,6 +278,75 @@ def typedInference() -> None:
     except (ValueError, RuntimeError) as error:
       callError = str(error)
 
+    # Посторонний корень цепочки (`foreign.I32`) — отказ ДО всякого getattr:
+    # property на чужом объекте не исполняется, флаг не поднимается.
+    class Foreign:
+      def __init__(self) -> None:
+        self.touched: list = []
+
+      @property
+      def I32(self):
+        self.touched.append(1)
+        return chillffi.I32
+
+    foreign = Foreign()
+    foreignError: str | None = None
+    try:
+      sneaky: foreign.I32 = libtyped.neg32.arg(chillffi.I32(7)).result()
+    except (ValueError, RuntimeError) as error:
+      foreignError = str(error)
+
+    # Самозванка: класс с тем же именем `I32` не проходит — набор типов
+    # сверяется по идентичности, не по `__name__`.
+    class I32: pass
+
+    fakeError: str | None = None
+    try:
+      fake: I32 = libtyped.neg32.arg(chillffi.I32(7)).result()
+    except (ValueError, RuntimeError) as error:
+      fakeError = str(error)
+
+    # Подкласс ctypes-типа не идентичен классу — набор типов точный.
+    class MyInt(ctypes.c_int32): pass
+
+    subclassError: str | None = None
+    try:
+      subclassed: MyInt = libtyped.neg32.arg(chillffi.I32(7)).result()
+    except (ValueError, RuntimeError) as error:
+      subclassError = str(error)
+
+    # Литеральная строка с dotted-путём — тот же строгий резолв.
+    viaDottedStr: "chillffi.I32" = libtyped.neg32.arg(chillffi.I32(7)).result()
+
+    # Вызов внутри чужого выражения — не цель аннотации: аннотация описывает
+    # `identity(...)`, внутренний `.result()` остаётся честным void.
+    def identity(value): return value
+
+    wrapped: chillffi.I32 = identity(
+      libtyped.neg32.arg(chillffi.I32(7)).result()
+    )
+
+    # comprehension — то же: вызов внутри значения присваивания не цель.
+    results: list = [
+      libtyped.neg32.arg(chillffi.I32(7)).result()
+      for _ in range(2)
+    ]
+
+    # Фолбэк без `executing` — та же привязка, по спану инструкции (PEP 657):
+    # простое присваивание читается, вложенный вызов остаётся void.
+    savedExecuting = sys.modules.get("executing")
+    sys.modules["executing"] = None
+    try:
+      fallbacked: chillffi.I32 = libtyped.neg32.arg(chillffi.I32(7)).result()
+      fallbackWrapped: chillffi.I32 = identity(
+        libtyped.neg32.arg(chillffi.I32(7)).result()
+      )
+    finally:
+      if savedExecuting is None:
+        sys.modules.pop("executing", None)
+      else:
+        sys.modules["executing"] = savedExecuting
+
   assert inferred == -7, f"inferred chillffi.I32 != -7 ({inferred})"
   assert viaCtypes == -7 and viaStr == -7, \
     f"inference dictionaries diverged: {viaCtypes} / {viaStr}"
@@ -283,6 +357,18 @@ def typedInference() -> None:
   assert typoError and "failed to evaluate" in typoError, f"typoed annotation not loud: {typoError!a}"
   assert callError and "unsupported annotation form" in callError, f"call annotation not rejected: {callError!a}"
   assert sideEffect == [], f"annotation expression must not run: {sideEffect!r}"
+  assert foreignError and "not the chillffi or ctypes module" in foreignError, \
+    f"foreign root not rejected: {foreignError!a}"
+  assert foreign.touched == [], f"foreign object must not be touched: {foreign.touched!r}"
+  assert fakeError and "Exact classes only" in fakeError, \
+    f"same-named class not rejected: {fakeError!a}"
+  assert subclassError and "Exact classes only" in subclassError, \
+    f"ctypes subclass not rejected: {subclassError!a}"
+  assert viaDottedStr == -7, f"dotted string annotation != -7 ({viaDottedStr})"
+  assert wrapped is None, f"nested call must stay void, got {wrapped!r}"
+  assert results == [None, None], f"comprehension calls must stay void: {results!r}"
+  assert fallbacked == -7, f"fallback inference != -7 ({fallbacked})"
+  assert fallbackWrapped is None, f"fallback nested call must stay void, got {fallbackWrapped!r}"
   print("ok: neg32.arg(I32(7)).result() via 'chillffi.I32' annotation ->", inferred)
   print("ok: annotations ctypes.c_int32 / \"i32\" ->", viaCtypes, viaStr)
   print("ok: multi-line chain ->", chained, "; in-function ->", inFunctionValue)
@@ -290,6 +376,11 @@ def typedInference() -> None:
   print("ok: 'int' annotation rejected ->", widthError)
   print("ok: typoed annotation is loud ->", typoError)
   print("ok: call annotation rejected without running ->", callError)
+  print("ok: foreign root rejected without touching ->", foreignError)
+  print("ok: same-named class and ctypes subclass rejected by identity ->", subclassError)
+  print("ok: dotted string 'chillffi.I32' ->", viaDottedStr)
+  print("ok: nested call and comprehension stay void ->", wrapped, results)
+  print("ok: fallback (no executing) by instruction span ->", fallbacked, "; nested stays void ->", fallbackWrapped)
 
 # ======================================================================================================================
 

@@ -272,7 +272,7 @@ impl PyCall
   {
     let expect: String = match inferredExpectToken(py)?
     {
-      Some(annotation) => expectToken(&annotation)?,
+      Some(annotation) => expectToken(py, &annotation)?,
       None => "void".to_string()
     };
     let outcome: Result<RetVal, FFIError> = self.finish(py, expect);
