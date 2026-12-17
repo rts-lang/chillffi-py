@@ -59,7 +59,7 @@ def pointTranslate() -> None:
       .arg(point)
       .arg(chillffi.I32(10))
       .arg(chillffi.I32(20))
-      .resultStruct([chillffi.Type.I32, chillffi.Type.I32])
+      .resultStruct([chillffi.I32, chillffi.I32])
     )
 
     x: int = out.get(0)
@@ -95,7 +95,7 @@ def bigStruct() -> None:
       lib.bigScale
       .arg(big2)
       .arg(chillffi.F64(2.0))
-      .resultStruct([chillffi.Type.F64, chillffi.Type.F64, chillffi.Type.F64, chillffi.Type.I32])
+      .resultStruct([chillffi.F64, chillffi.F64, chillffi.F64, chillffi.I32])
     )
 
     a: float = out.get(0)
@@ -114,7 +114,7 @@ def bigStruct() -> None:
 #
 # Rust: `Type::structure([Type::I32, Type::I32])` — вложенная структура:
 # в аргументе — вложенный `chillffi.StructValue`, в форме возврата —
-# `chillffi.Type.Structure([...])`, чтение — `out.getStruct(0)`.
+# `chillffi.Structure([...])`, чтение — `out.getStruct(0)`.
 def nestedStruct() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ByValueDir)
@@ -138,8 +138,8 @@ def nestedStruct() -> None:
       lib.nestedDouble
       .arg(nested2)
       .resultStruct([
-        chillffi.Type.Structure([chillffi.Type.I32, chillffi.Type.I32]),
-        chillffi.Type.F32,
+        chillffi.Structure([chillffi.I32, chillffi.I32]),
+        chillffi.F32,
       ])
     )
 

@@ -20,7 +20,7 @@
 |---|---|
 | `StructValue::new([Arg::from(10i32), Arg::from(32i32)])` | `chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])` |
 | `lib.call("pointSum").arg(point).result()` | `lib.pointSum.arg(point).result("i32")` |
-| `.resultStruct(&[Type::I32, Type::I32])` | `.resultStruct([chillffi.Type.I32, chillffi.Type.I32])` |
+| `.resultStruct(&[Type::I32, Type::I32])` | `.resultStruct([chillffi.I32, chillffi.I32])` |
 | `out.get(0)?` / `out.getStruct(0)?` | `out.get(0)` / `out.getStruct(0)` |
 | вложенное: `Arg::from(StructValue::new(...))` | вложенный `chillffi.StructValue([...])` в списке полей |
 
@@ -35,7 +35,7 @@
   как в Rust (`Value::String cannot be a field of a by-value struct`).
 * Форма возврата в `.resultStruct([...])` обязательна: возвращаемый буфер
   нетипизирован, пока его не прочитают (вложенность —
-  `chillffi.Type.Structure([...])`, аналог `Type::structure`).
+  `chillffi.Structure([...])`, аналог `Type::structure`).
 * Прочитанное — тот же класс `chillffi.StructValue`: `get(i)` возвращает
   Python-значение тем типом, под которым поле прочитал клон (int/float/bool/
   адрес- int/вложенный StructValue); длину даёт `len(out)`; передать

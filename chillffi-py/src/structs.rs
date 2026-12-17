@@ -1,154 +1,54 @@
 use crate::args::{FfiArgValue, pyToFfiArg, valueToArg};
+use crate::pytypes::scalarShapeOf;
 use chillffi::ffi::types::Type as FfiType;
 use chillffi::ffi::types::primitive::{Pointer as FfiPointer, StructValue as FfiStructValue};
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyBool, PyBytes, PyType};
+use pyo3::types::{PyAny, PyBool, PyBytes};
 // =================================================================================================
-// `structs.rs` — движок структур: `Type` и `StructValue` (зеркало `chillffi/src/ffi/types`).
+// `structs.rs` — движок структур: `Structure` и `StructValue` (зеркало `chillffi/src/ffi/types`).
 //
 // Три уровня структур ядра, все проброшены:
 //
-//  * форма раскладки — `chillffi.Type`: скаляры, `Pointer` и вложенные
-//    `Type.Structure([...])`;
+//  * форма раскладки — скаляры-классы (`chillffi.I32`, `chillffi.Pointer`, ...)
+//    и вложенная `chillffi.Structure([...])`;
 //  * динамические — `scope.allocStruct` / `readDynamicStruct` /
 //    `writeDynamicStruct` (`scope.rs`): раскладку считает клон — та же
 //    ABI-математика `libffi`, что и у вызовов;
 //  * по значению — `chillffi.StructValue([...])` в `.arg()` и
 //    `.resultStruct([...])` на билдере (`library.rs`).
 // =================================================================================================
-// Type (python): зеркало `chillffi::ffi::types::Type`
+// Structure (python): вложенная форма раскладки — аналог `Type::structure([...])`
 
-/// Форма раскладки структуры — зеркало `chillffi::ffi::types::Type`.
+/// Форма раскладки вложенной структуры — аналог `Type::structure([...])` в Rust.
 ///
-/// Скаляры — константы (`chillffi.Type.I32`, `chillffi.Type.Pointer`, ...),
-/// вложенные структуры — `chillffi.Type.Structure([...])` (аналог
-/// `Type::structure([...])` в Rust). Форма нужна движку структур:
-/// `scope.allocStruct([...])`, `scope.readDynamicStruct(addr, [...])`,
-/// `scope.writeDynamicStruct(...)`, `.resultStruct([...])`.
-#[pyclass(name = "Type")]
-pub struct PyFfiType
+/// Скаляры в списке формы — классы нашего типа (`chillffi.I32`,
+/// `chillffi.Pointer`, ...), вложенное — `chillffi.Structure([...])`.
+/// Форма нужна движку структур: `scope.allocStruct([...])`,
+/// `scope.readDynamicStruct(addr, [...])`, `scope.writeDynamicStruct(...)`,
+/// `.resultStruct([...])`.
+///
+/// ```python
+/// shape = [chillffi.Structure([chillffi.I32, chillffi.I32]), chillffi.F32]
+/// mem = scope.allocStruct(shape)
+/// ```
+#[pyclass(name = "Structure")]
+pub struct PyStructure
 {
   // todo desc
   pub(crate) t: FfiType
 }
 
 #[pymethods]
-impl PyFfiType
+impl PyStructure
 {
-  // ===============================================================================================
-  
-  /// `Type::I8` — скалярное поле раскладки.
-  #[classattr]
-  pub fn I8() -> Self
+  /// Список полей: скаляры — классы нашего типа (`chillffi.I32`,
+  /// `chillffi.Pointer`, ...), вложенное — `chillffi.Structure([...])`.
+  #[new]
+  fn new(fields: &Bound<'_, PyAny>) -> PyResult<Self>
   {
-    PyFfiType { t: FfiType::I8 }
-  }
-  
-  /// `Type::I16` — скалярное поле раскладки.
-  #[classattr]
-  pub fn I16() -> Self
-  {
-    PyFfiType { t: FfiType::I16 }
-  }
-  
-  /// `Type::I32` — скалярное поле раскладки.
-  #[classattr]
-  pub fn I32() -> Self
-  {
-    PyFfiType { t: FfiType::I32 }
-  }
-  
-  /// `Type::I64` — скалярное поле раскладки.
-  #[classattr]
-  pub fn I64() -> Self
-  {
-    PyFfiType { t: FfiType::I64 }
-  }
-  
-  /// `Type::Isize` — скалярное поле раскладки.
-  #[classattr]
-  pub fn Isize() -> Self
-  {
-    PyFfiType { t: FfiType::Isize }
-  }
-  
-  /// `Type::U8` — скалярное поле раскладки.
-  #[classattr]
-  pub fn U8() -> Self
-  {
-    PyFfiType { t: FfiType::U8 }
-  }
-  
-  /// `Type::U16` — скалярное поле раскладки.
-  #[classattr]
-  pub fn U16() -> Self
-  {
-    PyFfiType { t: FfiType::U16 }
-  }
-  
-  /// `Type::U32` — скалярное поле раскладки.
-  #[classattr]
-  pub fn U32() -> Self
-  {
-    PyFfiType { t: FfiType::U32 }
-  }
-  
-  /// `Type::U64` — скалярное поле раскладки.
-  #[classattr]
-  pub fn U64() -> Self
-  {
-    PyFfiType { t: FfiType::U64 }
-  }
-  
-  /// `Type::Usize` — скалярное поле раскладки.
-  #[classattr]
-  pub fn Usize() -> Self
-  {
-    PyFfiType { t: FfiType::Usize }
-  }
-  
-  /// `Type::F32` — скалярное поле раскладки.
-  #[classattr]
-  pub fn F32() -> Self
-  {
-    PyFfiType { t: FfiType::F32 }
-  }
-  
-  /// `Type::F64` — скалярное поле раскладки.
-  #[classattr]
-  pub fn F64() -> Self {
-    PyFfiType { t: FfiType::F64 }
-  }
-  
-  /// `Type::Bool` — скалярное поле раскладки.
-  #[classattr]
-  pub fn Bool() -> Self
-  {
-    PyFfiType { t: FfiType::Bool }
-  }
-
-  // ===============================================================================================
-  
-  /// `Type::Pointer` — поле-указатель. Значение поля — адрес в пространстве
-  /// клона (`Memory.address()`, адрес от C); адрес хоста в клоне невалиден.
-  #[classattr]
-  pub fn Pointer() -> Self
-  {
-    PyFfiType { t: FfiType::Pointer }
-  }
-
-  /// `Type::structure(fields)` — вложенная структура как поле.
-  ///
-  /// ```python
-  /// shape = [chillffi.Type.Structure([chillffi.Type.I32, chillffi.Type.I32]), chillffi.Type.F32]
-  /// mem = scope.allocStruct(shape)
-  /// ```
-  #[classmethod]
-  pub fn Structure(_cls: &Bound<'_, PyType>, fields: &Bound<'_, PyAny>) -> PyResult<Self>
-  {
-    let nested: Vec<FfiType> = shapeFromPy(fields)?;
-    Ok(PyFfiType { t: FfiType::Struct(nested.into_boxed_slice()) })
+    let shape: Vec<FfiType> = shapeFromPy(fields)?;
+    Ok(PyStructure { t: FfiType::Struct(shape.into_boxed_slice()) })
   }
 
   // todo desc
@@ -161,53 +61,58 @@ impl PyFfiType
   /// канонический `Debug`).
   fn __eq__(&self, other: &Bound<'_, PyAny>) -> PyResult<bool>
   {
-    match other.cast::<PyFfiType>()
+    match other.cast::<PyStructure>()
     {
       Ok(o) => Ok(format!("{:?}", self.t) == format!("{:?}", o.borrow().t)),
       Err(_) => Ok(false)
     }
   }
-
-  // ===============================================================================================
 }
 
 // =================================================================================================
 
-/// Рекурсивный repr: `chillffi.Type.Structure([chillffi.Type.I32, ...])`.
+/// Рекурсивный repr: `chillffi.Structure([chillffi.I32, ...])`.
 fn typeRepr(t: &FfiType) -> String
 {
   match t
   {
     FfiType::Struct(fields) => format!(
-      "chillffi.Type.Structure([{}])",
+      "chillffi.Structure([{}])",
       fields.iter().map(typeRepr).collect::<Vec<_>>().join(", ")
     ),
-    other => format!("chillffi.Type.{other:?}")
+    other => format!("chillffi.{other:?}")
   }
 }
 
-/// Python-список `chillffi.Type` → `Vec<Type>` ядра. Общий вход для
+/// Python-список формы → `Vec<Type>` ядра. Общий вход для
 /// `allocStruct`/`readDynamicStruct`/`writeDynamicStruct`/`.resultStruct`.
+/// Скаляр — класс нашего типа (`chillffi.I32`, `chillffi.Pointer`), вложенная
+/// структура — `chillffi.Structure([...])`.
 pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
 {
   let mut shape: Vec<FfiType> = Vec::new();
   for item in object.try_iter()?
   {
     let item = item?;
-    let t: PyRef<'_, PyFfiType> = match item.extract()
+
+    if let Ok(t) = item.extract::<PyRef<PyStructure>>()
     {
-      Ok(t) => t,
-      Err(_) =>
-      {
-        let name: String = item.get_type().name()
-          .map(|n| n.to_string_lossy().into_owned())
-          .unwrap_or_else(|_| "?".to_string());
-        return Err(PyRuntimeError::new_err(format!(
-          "ожидаю список chillffi.Type (chillffi.Type.I32, chillffi.Type.Structure([...])), получил {name}"
-        )));
-      }
-    };
-    shape.push(t.t.clone());
+      shape.push(t.t.clone());
+      continue;
+    }
+
+    if let Some(t) = scalarShapeOf(item.py(), &item)
+    {
+      shape.push(t);
+      continue;
+    }
+
+    let name: String = item.get_type().name()
+      .map(|n| n.to_string_lossy().into_owned())
+      .unwrap_or_else(|_| "?".to_string());
+    return Err(PyRuntimeError::new_err(format!(
+      "ожидаю класс chillffi (chillffi.I32, chillffi.Pointer) или chillffi.Structure([...]), получил {name}"
+    )));
   }
   Ok(shape)
 }

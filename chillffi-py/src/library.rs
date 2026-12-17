@@ -306,12 +306,12 @@ impl PyCall
 
   /// Финализация структурой по значению: запустить вызов и вернуть поля
   /// как `chillffi.StructValue` — аналог `.resultStruct(&[Type])` в Rust.
-  /// Форма (в том числе вложенная — `Type.Structure([...])`) обязательна:
+  /// Форма (в том числе вложенная — `chillffi.Structure([...])`) обязательна:
   /// возвращаемый буфер нетипизирован, пока его не прочитают.
   ///
   /// ```python
   /// out = lib.pointTranslate.arg(point).arg(10).arg(20) \
-  ///   .resultStruct([chillffi.Type.I32, chillffi.Type.I32])
+  ///   .resultStruct([chillffi.I32, chillffi.I32])
   /// out.get(0)  # → 11
   /// ```
   fn resultStruct(&self, py: Python<'_>, fields: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>>

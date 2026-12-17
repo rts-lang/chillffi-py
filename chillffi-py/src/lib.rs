@@ -12,7 +12,7 @@
 //   `bridge.rs`   — вызов символа и выбор типа результата;
 //   `callback.rs` — питоновская функция как C function pointer;
 //   `memory.rs`   — блок памяти в куче клона + `readStruct`/`writeStruct`;
-//   `structs.rs`  — `Type` и `StructValue`: движок структур (зеркало
+//   `structs.rs`  — `Structure` и `StructValue`: движок структур (зеркало
 //                 `chillffi/src/ffi/types`);
 //   `error.rs`    — `FFIError` → `PyErr`;
 //   `errnoPolicy.rs` — глобальный уровень errno-политики (`setGlobalReadErrno`);
@@ -43,7 +43,7 @@ use crate::pytypes::{
   TypedPointer, TypedRawString, TypedString, TypedU16, TypedU32, TypedU64, TypedU8, TypedUsize,
 };
 use crate::scope::Scope;
-use crate::structs::{PyFfiType, PyStructValue};
+use crate::structs::{PyStructure, PyStructValue};
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
 // =================================================================================================
@@ -103,8 +103,8 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   module.add_class::<PyMemory>()?;
 
   // Движок структур — зеркало `chillffi/src/ffi/types` (`structs.rs`):
-  // `Type` (форма раскладки) и `StructValue` (структура по значению).
-  module.add_class::<PyFfiType>()?;
+  // `Structure` (вложенная форма раскладки) и `StructValue` (структура по значению).
+  module.add_class::<PyStructure>()?;
   module.add_class::<PyStructValue>()?;
 
   // Типы FFI — зеркало `chillffi::ffi::types::Type` (`pytypes.rs`):

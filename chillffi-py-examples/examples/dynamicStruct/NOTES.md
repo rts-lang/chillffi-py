@@ -18,17 +18,17 @@
 
 | Rust | Python |
 |---|---|
-| `scope.allocStruct(&dataShape)` | `scope.allocStruct([chillffi.Type.I32, chillffi.Type.Pointer])` |
+| `scope.allocStruct(&dataShape)` | `scope.allocStruct([chillffi.I32, chillffi.Pointer])` |
 | `Scope::readDynamicStruct(addr, &shape)` | `scope.readDynamicStruct(addr, shape)` |
 | `Scope::writeDynamicStruct(addr, &shape, vec![Arg::from(...), ...])` | `scope.writeDynamicStruct(addr, shape, [chillffi.I32(n), chillffi.Pointer(mem)])` |
 | `Scope::readMemory(valuesPtr, size * 4)` | `scope.readMemory(valuesPtr, size * 4)` |
 | `fields.get(0)?` / `fields.getStruct(0)?` | `fields.get(0)` / `fields.getStruct(0)` |
 
-* Форма — список `chillffi.Type` (зеркало `Type`: `chillffi.Type.I64`,
-  `chillffi.Type.Pointer`, вложенная — `chillffi.Type.Structure([...])`,
+* Форма — список классов (`chillffi.I64`, `chillffi.Pointer`),
+  вложенная — `chillffi.Structure([...])`,
   аналог `Type::structure`).
 * Значения в `writeDynamicStruct` — те же аргументы, что в `.arg()`;
-  ширина должна совпадать с типом поля (`chillffi.I32(n)` под `Type.I32` —
+  ширина должна совпадать с типом поля (`chillffi.I32(n)` под `chillffi.I32` —
   голый int ушёл бы как i64 и был бы отвергнут движком с тем же текстом,
   что в Rust).
 * Поле-указатель — `chillffi.Pointer(...)` с адресом клона; чтение массива

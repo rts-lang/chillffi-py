@@ -416,13 +416,13 @@ impl Scope
   }
 
   /// `chillffi` `Scope::allocStruct` — блок памяти клона под структуру с
-  /// динамической формой (`[chillffi.Type...]`). Размер не считается на
+  /// динамической формой (`[chillffi.I32, ...]`). Размер не считается на
   /// вызывающем: его считает клон той же ABI-математикой `libffi`
   /// (`ffi_get_struct_offsets` — padding, выравнивание, вложенные формы),
   /// как для `readDynamicStruct`/`writeDynamicStruct`.
   ///
   /// ```python
-  /// mem = scope.allocStruct([chillffi.Type.I32, chillffi.Type.Pointer])
+  /// mem = scope.allocStruct([chillffi.I32, chillffi.Pointer])
   /// ```
   fn allocStruct(&self, py: Python<'_>, fields: &Bound<'_, PyAny>) -> PyResult<PyMemory>
   {
@@ -451,7 +451,7 @@ impl Scope
   /// `out.getStruct(0)`, размер — `len(out)`.
   ///
   /// ```python
-  /// fields = scope.readDynamicStruct(mem.address(), [chillffi.Type.I64, chillffi.Type.I64])
+  /// fields = scope.readDynamicStruct(mem.address(), [chillffi.I64, chillffi.I64])
   /// secs, nanos = fields.get(0), fields.get(1)
   /// ```
   fn readDynamicStruct(
@@ -481,7 +481,7 @@ impl Scope
   /// по адресу клона под формой из рантайма. Значения — список аргументов
   /// (те же, что в `.arg()`); поле-указатель — `chillffi.Pointer(...)` с
   /// адресом клона; ширина значения должна совпадать с типом поля
-  /// (`chillffi.I32(...)` под `Type.I32` — голый `int` ушёл бы как `i64`).
+  /// (`chillffi.I32(...)` под `chillffi.I32` — голый `int` ушёл бы как `i64`).
   ///
   /// ```python
   /// scope.writeDynamicStruct(data.address(), shape, [chillffi.I32(len(values)), chillffi.Pointer(valuesMem)])

@@ -1,5 +1,6 @@
 use crate::args::FfiArgValue;
 use crate::memory::PyMemory;
+use chillffi::ffi::types::Type as FfiType;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyType};
@@ -375,6 +376,38 @@ pub(crate) fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue
   else if let Ok(v) = object.cast::<TypedRawString>() { Ok(Some(FfiArgValue::RawString(v.borrow().bytes.clone()))) }
   else if let Ok(v) = object.cast::<TypedString>()    { Ok(Some(FfiArgValue::String(v.borrow().text.clone()))) }
   else                                                { Ok(None) }
+}
+
+// =================================================================================================
+// Классы-скаляры → форма раскладки.
+
+/// Класс нашего типа в списке формы (`[chillffi.I32, chillffi.Pointer]`) →
+/// скаляр `FfiType`. Класс сам и есть форма: инстанс сюда не проходит —
+/// он значение вызова, а не тип раскладки.
+pub(crate) fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiType>
+{
+  if !object.is_instance_of::<PyType>() {
+    return None;
+  }
+
+  let t =
+       if object.is(&py.get_type::<TypedI8>())      { FfiType::I8 }
+  else if object.is(&py.get_type::<TypedI16>())     { FfiType::I16 }
+  else if object.is(&py.get_type::<TypedI32>())     { FfiType::I32 }
+  else if object.is(&py.get_type::<TypedI64>())     { FfiType::I64 }
+  else if object.is(&py.get_type::<TypedIsize>())   { FfiType::Isize }
+  else if object.is(&py.get_type::<TypedU8>())      { FfiType::U8 }
+  else if object.is(&py.get_type::<TypedU16>())     { FfiType::U16 }
+  else if object.is(&py.get_type::<TypedU32>())     { FfiType::U32 }
+  else if object.is(&py.get_type::<TypedU64>())     { FfiType::U64 }
+  else if object.is(&py.get_type::<TypedUsize>())   { FfiType::Usize }
+  else if object.is(&py.get_type::<TypedF32>())     { FfiType::F32 }
+  else if object.is(&py.get_type::<TypedF64>())     { FfiType::F64 }
+  else if object.is(&py.get_type::<TypedBool>())    { FfiType::Bool }
+  else if object.is(&py.get_type::<TypedPointer>()) { FfiType::Pointer }
+  else { return None };
+
+  Some(t)
 }
 
 // =================================================================================================

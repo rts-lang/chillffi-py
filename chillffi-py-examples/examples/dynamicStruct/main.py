@@ -1,7 +1,7 @@
 """
 `dynamicStruct` — зеркало` chillffi/examples/dynamicStruct/main.rs`.
 
-Динамические структуры: раскладка задаётся в рантайме списком `chillffi.Type`,
+Динамические структуры: раскладка задаётся в рантайме списком классов (`chillffi.I32`, `chillffi.Pointer`, ...) и `chillffi.Structure([...])`,
 Rust-типа (и питоновского класса раскладки) не требуется. Размер, смещения и
 выравнивание считает клон той же ABI-математикой libffi, что и вызовы:
 `scope.allocStruct([...])`, `scope.readDynamicStruct(addr, [...])`,
@@ -33,7 +33,7 @@ DynamicDir: str = os.path.join(TestDir, "dynamicStruct")
 #
 # Rust: `Scope::readDynamicStruct(mem.address(), &[Type::I64, Type::I64])`.
 #
-# Форма — список `chillffi.Type`; поля возвращаются тем типом, под которым
+# Форма — список классов (`chillffi.I32`, ...); поля возвращаются тем типом, под которым
 # их прочитал клон (`fields.get(0)` -> int). Без `struct.Struct`: раскладку
 # и смещения считает движок ядра.
 def readDynamicStruct() -> None:
@@ -48,13 +48,13 @@ def readDynamicStruct() -> None:
       # Unix: `clock_gettime(CLOCK_REALTIME, struct timespec { i64, i64 })`.
       getattr(clockLib, TimeSymbolName).arg(ClockRealtime).arg(mem).result()
       fields: chillffi.StructValue = scope.readDynamicStruct(
-        mem.address(), [chillffi.Type.I64, chillffi.Type.I64]
+        mem.address(), [chillffi.I64, chillffi.I64]
       )
       secs, nanos = fields.get(0), fields.get(1)
     else:
       # Windows: `GetSystemTimeAsFileTime(FILETIME { u64 ticks })`.
       getattr(clockLib, TimeSymbolName).arg(mem).result()
-      fields: chillffi.StructValue = scope.readDynamicStruct(mem.address(), [chillffi.Type.U64])
+      fields: chillffi.StructValue = scope.readDynamicStruct(mem.address(), [chillffi.U64])
       ticks: int = fields.get(0)
       sinceEpoch: int = max(0, ticks - FileTimeUnixEpoch)
       secs = sinceEpoch // 10_000_000
@@ -74,7 +74,7 @@ def readDynamicStruct() -> None:
 # `4` байта `int` + `4` байта выравнивания + `8` байт указателя = `16` на x86_64).
 # Поле-указатель — `chillffi.Pointer(valuesMem)` с адресом клона.
 def structAsCallParameter() -> None:
-  dataShape: list[chillffi.Type] = [chillffi.Type.I32, chillffi.Type.Pointer]
+  dataShape: list = [chillffi.I32, chillffi.Pointer]
   values: tuple[int, ...] = (10, 20, 30)
 
   with chillffi.Scope() as scope:
@@ -115,7 +115,7 @@ def structAsCallResult() -> None:
     dataPtr: int = lib.process.result("pointer")
     assert dataPtr != 0, "process() returned NULL"
 
-    dataShape: list[chillffi.Type] = [chillffi.Type.I32, chillffi.Type.Pointer]
+    dataShape: list = [chillffi.I32, chillffi.Pointer]
     fields: chillffi.StructValue = scope.readDynamicStruct(dataPtr, dataShape)
     size: int = fields.get(0)
     valuesPtr: int = fields.get(1)
@@ -140,14 +140,14 @@ def structAsCallResult() -> None:
 # Rust: `Scope::allocStruct` со вложенным `Type::Struct` — движок раскладки
 # сам считает размер с учётом выравнивания (`ffi_get_struct_offsets`).
 #
-# Вложенность задаётся `chillffi.Type.Structure([...])` (аналог `Type::structure([...])` в Rust). 
+# Вложенность задаётся `chillffi.Structure([...])` (аналог `Type::structure([...])` в Rust). 
 # 
 # Вложенное поле читается `getStruct`, скаляры внутри него — обычным `get`.
 def nestedStructShapeIsSized() -> None:
-  shape: list[chillffi.Type] = [
-    chillffi.Type.Structure([chillffi.Type.U64, chillffi.Type.U8, chillffi.Type.F64]),
-    chillffi.Type.I8,
-    chillffi.Type.I64,
+  shape: list = [
+    chillffi.Structure([chillffi.U64, chillffi.U8, chillffi.F64]),
+    chillffi.I8,
+    chillffi.I64,
   ]
   inner: chillffi.StructValue = chillffi.StructValue([
     chillffi.U64(7),
@@ -170,7 +170,7 @@ def nestedStructShapeIsSized() -> None:
   assert size > 0, f"allocStruct returned size {size}"
   assert (a, b, tail, last) == (7, 3, -2, 99), f"nested fields = {(a, b, tail, last)}"
   assert abs(c - 1.5) < 1e-12, f"nested f64 = {c}"
-  print(f"ok: nested Type.Structure -> {size} bytes, getStruct ->", (a, b, c), tail, last)
+  print(f"ok: nested chillffi.Structure -> {size} bytes, getStruct ->", (a, b, c), tail, last)
 
 # ======================================================================================================================
 
