@@ -140,23 +140,37 @@ def structAsCallResult() -> None:
 # Rust: `Scope::allocStruct` со вложенным `Type::Struct` — движок раскладки
 # сам считает размер с учётом выравнивания (`ffi_get_struct_offsets`).
 #
-# Вложенность задаётся `chillffi.Type.Structure([...])` (аналог
-# `Type::structure([...])` в Rust). Чтение вложенного поля по публичному API
-# ядра ограничено (`get::<T>` — только скаляры); здесь проверяется размер,
-# который посчитал клон.
+# Вложенность задаётся `chillffi.Type.Structure([...])` (аналог `Type::structure([...])` в Rust). 
+# 
+# Вложенное поле читается `getStruct`, скаляры внутри него — обычным `get`.
 def nestedStructShapeIsSized() -> None:
   shape: list[chillffi.Type] = [
     chillffi.Type.Structure([chillffi.Type.U64, chillffi.Type.U8, chillffi.Type.F64]),
     chillffi.Type.I8,
     chillffi.Type.I64,
   ]
+  inner: chillffi.StructValue = chillffi.StructValue([
+    chillffi.U64(7),
+    chillffi.U8(3),
+    chillffi.F64(1.5),
+  ])
 
   with chillffi.Scope() as scope:
     mem: chillffi.Memory = scope.allocStruct(shape)
     size: int = mem.length()
+    scope.writeDynamicStruct(mem.address(), shape, [inner, chillffi.I8(-2), chillffi.I64(99)])
+    fields: chillffi.StructValue = scope.readDynamicStruct(mem.address(), shape)
+    nested: chillffi.StructValue = fields.getStruct(0)
+    a: int = nested.get(0)
+    b: int = nested.get(1)
+    c: float = nested.get(2)
+    tail: int = fields.get(1)
+    last: int = fields.get(2)
 
   assert size > 0, f"allocStruct returned size {size}"
-  print(f"ok: nested Type.Structure shape sized to {size} bytes (extraction not yet public)")
+  assert (a, b, tail, last) == (7, 3, -2, 99), f"nested fields = {(a, b, tail, last)}"
+  assert abs(c - 1.5) < 1e-12, f"nested f64 = {c}"
+  print(f"ok: nested Type.Structure -> {size} bytes, getStruct ->", (a, b, c), tail, last)
 
 # ======================================================================================================================
 
