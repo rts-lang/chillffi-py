@@ -57,6 +57,26 @@ use pyo3::types::PyModule;
 #[pymodule(name = "chillffi")]
 fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
 {
+  // Замороженные сборки (`PyInstaller`/`cx_Freeze`/`Nuitka`) пока не поддерживаются:
+  // в них `sys.executable` — это `exe` приложения, а не интерпретатор, так что
+  // команда зиготы (`exe -I -c bootstrap`) не имеет смысла: загрузчик `PyInstaller`
+  // игнорирует флаги и просто перезапускает всё приложение.
+  // 
+  // Падаем сразу с понятной ошибкой.
+  let frozen: bool = py.import("sys").ok()
+    .and_then(|sys| sys.getattr("frozen").ok())
+    .and_then(|v| v.is_truthy().ok())
+    .unwrap_or(false);
+
+  if frozen
+  {
+    return Err(pyo3::exceptions::PyRuntimeError::new_err(
+      "chillffi: frozen builds (PyInstaller/cx_Freeze/Nuitka) are not supported yet: \
+       `sys.executable` is the bundled executable, not a Python interpreter, \
+       so the zygote cannot be started. See README (`Frozen builds`) for details."
+    ));
+  }
+
   // Зигота = этот же интерпретатор в изолированном режиме: он dlopen-ит
   // этот же `.so` и входит в цикл зиготы. Один и тот же `.so` у хоста и
   // у зиготы — обязателен для колбэков (`moduleBase()` + `offset`).
