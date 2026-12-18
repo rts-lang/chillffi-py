@@ -1,3 +1,14 @@
+//!
+//! Здесь описан механизм вызова символа и диспетчер типа результата.
+//!
+//! Библиотека грузится в удерживаемый `scope` на каждый вызов,
+//! аргументы идут через typed `.arg::<T>()`;
+//! 
+//! Токен результата приходит из финализатора `.result(...)` и всегда явный.
+//! 
+//! `Expect` — единый интерфейс над обычным и вариативным билдером.
+//! 
+// =================================================================================================
 use crate::args::{FfiArgValue, pushArg, pushVariadicArg, valueToArg};
 use crate::scope::ScopeSlot;
 use chillffi::ffi::errors::FFIError;
@@ -9,21 +20,14 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 // =================================================================================================
-// bridge.rs — вызов символа и диспетчер типа результата.
-//
-// Библиотека грузится в удерживаемый scope на каждый вызов, аргументы
-// идут через typed `.arg::<T>()`; токен результата приходит из финализатора
-// `.result(...)` и всегда явный. `Expect` — единый интерфейс над обычным
-// и вариативным билдером.
-// =================================================================================================
 
 /// Результат вызова в Rust-представлении; в Python конвертируется после `detach`.
 #[derive(Debug)]
 pub enum RetVal
 {
-  Float(f64),
   Int(i64),
   UInt(u64),
+  Float(f64),
   Bool(bool),
   None
 }
@@ -36,8 +40,8 @@ pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyRe
     Ok(RetVal::Float(v)) => Ok(v.into_pyobject(py)?.into_any().unbind()),
     Ok(RetVal::Int(v)) => Ok(v.into_pyobject(py)?.into_any().unbind()),
     Ok(RetVal::UInt(v)) => Ok(v.into_pyobject(py)?.into_any().unbind()),
-    // bool в pyo3 0.30 конвертируется в Borrowed<PyBool> (синглтон Py_True/Py_False)
-    // — нужен to_owned() перед unbind().
+    // `bool` в `pyo3` `0.30` конвертируется в `Borrowed<PyBool>`
+    // (синглтон `Py_True`/`Py_False`) — нужен `to_owned()` перед `unbind()`.
     Ok(RetVal::Bool(v)) => Ok(pyo3::types::PyBool::new(py, v).to_owned().into_any().unbind()),
     Ok(RetVal::None) => Ok(py.None()),
     Err(error) => Err(PyRuntimeError::new_err(format!("chillffi: {error:?}")))
@@ -45,19 +49,20 @@ pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyRe
 }
 
 // =================================================================================================
-// `bridge.rs`: `callPointerWithScope`.
 
 /// Наши `FfiArgValue` → публичный `chillffi::Arg` для `Scope::callPointer`
 /// (делегирует `valueToArg`, `args.rs`).
+// todo Вторая строка какое-то оправдание?
 fn argToFfi(value: &FfiArgValue) -> FfiArg
 {
   valueToArg(value)
 }
 
-/// Вызов по адресу в удерживаемом scope (`Scope::callPointer` /
-/// `Scope::callPointerErrno`): адрес приходит извне — вернулся из
-/// предыдущего вызова (`signal()`, `calloc`) или прочитан из памяти,
-/// dlopen не участвует. Токен результата — тот же, что у `dispatch`.
+/// Вызов по адресу в удерживаемом scope (`Scope::callPointer` /  `Scope::callPointerErrno`):
+/// адрес приходит извне — вернулся из предыдущего вызова (`signal()`, `calloc`)
+/// или прочитан из памяти, `dlopen` не участвует.
+/// 
+/// Токен результата — тот же, что у `dispatch`.
 pub fn callPointerWithScope(
   slot: &ScopeSlot,
   address: usize,
@@ -66,7 +71,9 @@ pub fn callPointerWithScope(
   errno: bool
 ) -> Result<RetVal, FFIError>
 {
-  if !slot.isOpen() { return Err(FFIError::Other("scope is closed".to_string())); }
+  if !slot.isOpen() {
+    return Err(FFIError::Other("scope is closed".to_string()));
+  }
 
   let ffiArgs: Vec<FfiArg> = args.iter().map(argToFfi).collect();
   let expect: String = expect.to_string();
@@ -111,11 +118,12 @@ pub fn callPointerWithScope(
 }
 
 // =================================================================================================
-// `bridge.rs`: `callExternalWithScope`.
 
-/// Загружает библиотеку в удерживаемом scope
-/// и зовёт её метод. Один и тот же scope на всём протяжении `with`-блока
-/// (Scope Retention) — вызовы внутри блока живут в одном клоне.
+/// Загружает библиотеку в удерживаемом `scope` и зовёт её метод.
+/// 
+/// Один и тот же `scope` на всём протяжении `with`-блока (Scope Retention) —
+/// вызовы внутри блока живут в одном клоне.
+// todo Я бы уточнил, что не клоне а `Zygote clone`?
 pub fn callExternalWithScope(
   slot: &ScopeSlot,
   libraryPath: &str,
@@ -147,12 +155,22 @@ pub fn callExternalStructWithScope(
     move |builder| builder.resultStruct(&fields))
 }
 
-/// Общая сборка цепочки: библиотека в удерживаемом scope, фиксированные
-/// аргументы → consuming `.variadic()` при заданной границе → `errno`-флаг.
+/// Общая сборка цепочки:
+/// 
+/// - Библиотека в удерживаемом scope;
+/// 
+/// - Фиксированные аргументы → 
+/// 
+/// - consuming `.variadic()` при заданной границе →
+/// 
+/// - `errno`-флаг.
+/// 
 /// Билдер заимствует локальные `scope`/`lib` — наружу не выходит: финализатор
-/// применяется здесь же, внутри заимствования (замыкание получает готовый
-/// билдер). Всё исполняется на потоке скоупа (`ScopeSlot::withScope`):
+/// применяется здесь же, внутри заимствования (замыкание получает готовый билдер).
+/// 
+/// Всё исполняется на потоке скоупа (`ScopeSlot::withScope`):
 /// с другого потока вызов — ошибка, а не вызов в чужой клон.
+// todo Я бы уточнил, что не клоне а `Zygote clone`?
 fn withBuilder<R>(
   slot: &ScopeSlot,
   libraryPath: &str,
@@ -165,10 +183,16 @@ fn withBuilder<R>(
 where
   R: Send + 'static
 {
+  // -----------------------------------------------------------------------------------------------
+  // todo desc стадии
+  
   if !slot.isOpen() {
     return Err(FFIError::Other("scope is closed".to_string()));
   }
 
+  // -----------------------------------------------------------------------------------------------
+  // todo desc стадии
+  
   let split: usize = fixedArgs.unwrap_or(args.len());
   if fixedArgs.is_some() && split >= args.len()
   {
@@ -177,13 +201,16 @@ where
     ));
   }
 
+  // -----------------------------------------------------------------------------------------------
+  // todo desc стадии
+
   let libraryPath: String = libraryPath.to_string();
   let methodName: String = methodName.to_string();
 
   slot.withScope(move |ffiScope: &FFIScope|
   {
     let scope: ChillScope<'_> = ffiScope.scope();
-    // Библиотека грузится на каждый вызов: dlopen клон кэширует по пути,
+    // Библиотека грузится на каждый вызов: `dlopen` клон кэширует по пути,
     // на стороне хоста — только реестр.
     let lib: Library<'_> = scope.load(&libraryPath)?;
     let mut builder: CallBuilder<'_, '_> = lib.call(&methodName);
@@ -205,11 +232,15 @@ where
     };
     finalize(errnoBuilder)
   })?
+
+  // -----------------------------------------------------------------------------------------------
 }
 
-// -------------------------------------------------------------------------------------------------
-// Диспетчер типа результата.
+// =================================================================================================
 
+// Диспетчер типа результата.
+// todo если это относилось к `Expect` 
+//  то должно быть в его описании как термин или быть удалено.
 /// Единый интерфейс над обычным и вариативным билдером — в `chillffi` у обоих
 /// одинаковые финализаторы `.result::<T>()` / `.void()`.
 enum Expect<'a, 'g>
@@ -223,6 +254,7 @@ enum Expect<'a, 'g>
 
 impl<'a, 'g> Expect<'a, 'g>
 {
+  // todo desc
   fn result<T: chillffi::ffi::types::primitive::FfiPrimitive>(self) -> Result<T, FFIError>
   {
     match self
@@ -232,6 +264,7 @@ impl<'a, 'g> Expect<'a, 'g>
     }
   }
 
+  // todo desc
   fn void(self) -> Result<(), FFIError>
   {
     match self
@@ -254,8 +287,9 @@ impl<'a, 'g> Expect<'a, 'g>
 }
 
 /// Тип результата выбирается диспетчером по токену,
-/// пришедшему из `.result(...)` (строка / класс нашего типа / класс ctypes —
+/// пришедшему из `.result(...)` (строка / класс нашего типа / класс `ctypes` —
 /// сводятся в один токен в `pytypes.rs` `expectToken`).
+// todo Здесь упомянут `pytypes.rs` - выглядит как о правдание и кривое описание.
 fn dispatch(builder: Expect<'_, '_>, expect: &str) -> Result<RetVal, FFIError>
 {
   match expect

@@ -1,3 +1,10 @@
+//!
+//! Здесь механизм типизированные аргументы вызова.
+//!
+//! `FfiArgValue` — Python-объект → типизированный C-аргумент (`pyToFfiArg`),
+//! приклеивание к билдеру — `pushArg` / `pushVariadicArg`.
+//! 
+// =================================================================================================
 use crate::callback::PyCallback;
 use crate::memory::PyMemory;
 use crate::pytypes::{ctypesArg, typedArg};
@@ -7,58 +14,89 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 // =================================================================================================
-// `args.rs` — типизированные аргументы вызова.
-//
-// `FfiArgValue` — Python-объект → типизированный C-аргумент (`pyToFfiArg`),
-// приклеивание к билдеру — `pushArg` / `pushVariadicArg`.
-// =================================================================================================
 
-/// Конкретный типизированный аргумент, который можно
-/// положить в `CallBuilder::arg::<T>`. Конвертируется из Python-объекта
-/// под GIL, до отпускания GIL.
+// todo Здесь рекомендация - не должно быть такого. Также лишние оправдания и ссылки;
+//  Также лишние упоминания использования, rust кода - всё это мусор.
+/// Конкретный типизированный аргумент, который можно положить в `CallBuilder::arg::<T>`.
+/// 
+/// Конвертируется из Python-объекта под `GIL`, до отпускания `GIL`.
 ///
-/// Важно про семантику строк в `chillffi` (см. `worker.rs` и `types/primitive/strings.rs`):
-///  * `String` — два C-аргумента (ptr, len): питоновский `str` маппится сюда —
-///    как `&str` в Rust (`From<&str> for Value` → `Value::String` → `[pointer, usize]`).
-///    `NUL` внутри — легален (длина явная),
-///    как у Rust `&str`. NUL-терминированные API (`strlen`, `strcmp`, `printf`-fmt)
-///    берите явно: `chillffi.CString("...")` — как литерал `c"..."` в Rust;
-///  * `CString` — один C-аргумент (указатель на NUL-терминированный буфер):
-///    только явный тип — `chillffi.CString(...)` (`pytypes.rs`) или ctypes `c_char_p`;
-///  * `RawString` (`Vec<u8>`) — один C-аргумент (указатель на байты, без NUL):
-///    питоновский `bytes` — как `b"..."` в Rust (`From<&[u8]>` → `Value::RawString`).
+/// Важно про семантику строк в `chillffi`:
+/// - `String`: Два C-аргумента (`ptr`, `len`).
+/// 
+///   Питоновский `str` маппится сюда как `&str` в Rust
+///   (`From<&str> for Value` → `Value::String` → `[pointer, usize]`).
+/// 
+///   `NUL` внутри — легален (длина явная), как у Rust `&str`.
+/// 
+///   `NUL`-терминированные API (`strlen`, `strcmp`, `printf`-fmt) берите явно:
+///   `chillffi.CString("...")` — как литерал `c"..."` в Rust;
+/// 
+/// - `CString` — один C-аргумент (указатель на `NUL`-терминированный буфер):
+///   только явный тип — `chillffi.CString(...)` (`pytypes.rs`) или ctypes `c_char_p`;
+/// 
+/// - `RawString` (`Vec<u8>`) — один C-аргумент (указатель на байты, без `NUL`):
+///   питоновский `bytes` — как `b"..."` в Rust (`From<&[u8]>` → `Value::RawString`).
 ///
-/// Полный набор ширин (U8..U64, I8..I64, Isize/Usize, F32) приходит из наших
+/// Полный набор ширин (`U8..U64`, `I8..I64`, `Isize`/`Usize`, `F32`) приходит из наших
 /// pyclass-типов (`chillffi.I32(-7)` и т.д., `pytypes.rs` — зеркало `Type` из
-/// `chillffi`) и из ctypes-инстансов (`ctypes.c_int32(5)` → `I32`, по `_type_`).
-/// Голый int/float — конвертация по значению (`i64`/`u64`/`f64`).
+/// `chillffi`) и из `ctypes`-инстансов (`ctypes.c_int32(5)` → `I32`, по `_type_`).
+/// 
+/// Голый `int`/`float` — конвертация по значению (`i64`/`u64`/`f64`).
 #[derive(Debug, Clone)]
 pub enum FfiArgValue
 {
-  U64(u64),
-  U32(u32),
-  U16(u16),
+  // todo Тут ниже я бы взял все описания из chillffi, а также последовательность.
+  
+  // -----------------------------------------------------------------------------------------------
+  
   U8(u8),
+  U16(u16),
+  U32(u32),
+  U64(u64),
   Usize(usize),
-  I64(i64),
-  I32(i32),
-  I16(i16),
+
+  // -----------------------------------------------------------------------------------------------
+  
   I8(i8),
+  I16(i16),
+  I32(i32),
+  I64(i64),
   Isize(isize),
+
+  // -----------------------------------------------------------------------------------------------
+  
   F64(f64),
   F32(f32),
+  
+  // -----------------------------------------------------------------------------------------------
+  
   Bool(bool),
+  
+  // -----------------------------------------------------------------------------------------------
+
+  /// Сырой адрес в пространстве клона (`Value::Pointer`) — `scope.alloc()`.
+  Pointer(usize),
+
+  // -----------------------------------------------------------------------------------------------
+
+  // todo desc
   CString(std::ffi::CString),
+
+  // todo desc
   RawString(Vec<u8>),
 
   /// `Value::String` — `utf8`-байты; клон передаст C как (`ptr`, `len`).
   String(String),
 
+  // -----------------------------------------------------------------------------------------------
+
   /// Зарегистрированный в клоне колбэк (`Value::Function(id)`).
+  /// 
+  /// todo Он назывался `Function` в chillffi?
   Callback(FfiCallback),
 
-  /// Сырой адрес в пространстве клона (`Value::Pointer`) — `scope.alloc()`.
-  Pointer(usize),
+  // -----------------------------------------------------------------------------------------------
 
   /// Структура по значению (`Value::Struct`) — `chillffi.StructValue([...])`.
   /// Поля — те же `FfiArgValue`; `worker` сериализует в транзитный буфер
@@ -66,12 +104,18 @@ pub enum FfiArgValue
   /// `CString`/`RawString` (один указатель); голый `str` (`ptr`+`len`) полем быть
   /// не может — как в Rust.
   Struct(Vec<FfiArgValue>)
+
+  // -----------------------------------------------------------------------------------------------
 }
 
+// =================================================================================================
+
 /// Динамический аргумент → типизированный.
+/// 
 /// `bool` проверяется до `int`: в Python `bool` — подкласс `int`.
+/// 
 /// Наши типы (`chillffi.I32(...)` и т.д.) и ctypes-инстансы проверяются
-/// до голых int/float — явный тип перебивает конвертацию по значению.
+/// до голых `int`/`float` — явный тип перебивает конвертацию по значению.
 pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 {
   if object.is_instance_of::<pyo3::types::PyBool>() {
@@ -79,6 +123,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   }
 
   // Структура по значению (`chillffi.StructValue([...])`) → `Value::Struct`.
+  //
   // Вложенные структуры — рекурсивно (поля уже сконвертированы в `#[new]`).
   if let Ok(structRef) = object.cast::<crate::structs::PyStructValue>() {
     return Ok(FfiArgValue::Struct(structRef.borrow().fields.clone()));
@@ -123,7 +168,9 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   
   // `str` → `String` (`ptr`+`len`): один питоновский аргумент, клон развернёт в два
   // C-аргумента (`const char*`, `size_t`) — как `&str` в Rust (`Value::String`).
+  //
   // `NUL` внутри легален: длина идёт рядом, `NUL`-терминация не требуется.
+  //
   // `NUL`-терминированные параметры — явно `chillffi.CString(...)` (ветка выше).
   if let Ok(s) = object.extract::<String>() {
     return Ok(FfiArgValue::String(s));
@@ -134,8 +181,9 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   )))
 }
 
-/// Один `FfiArgValue` → typed `builder.arg::<T>`. Общий макрос
-/// для обычного и вариативного билдера — у обоих одинаковый набор `arg::<T>`.
+/// Один `FfiArgValue` → typed `builder.arg::<T>`.
+/// 
+/// Общий макрос для обычного и вариативного билдера — у обоих одинаковый набор `arg::<T>`.
 macro_rules! pushTyped
 {
   ($builder:expr, $arg:expr) =>
@@ -180,32 +228,52 @@ pub fn pushVariadicArg<'a, 'g>(builder: VariadicCallBuilder<'a, 'g>, arg: &FfiAr
   pushTyped!(builder, arg)
 }
 
-/// `FfiArgValue` → публичный `chillffi::Arg`. Общий конвертер для всех путей:
-/// поля `StructValue`, значения `Scope::writeDynamicStruct` и пути через
-/// `Scope::callPointer` (`bridge.rs`). `Struct` — рекурсивно.
+/// `FfiArgValue` → публичный `chillffi::Arg`.
+/// 
+/// Общий конвертер для всех путей:
+/// - Поля `StructValue`;
+/// - Значения `Scope::writeDynamicStruct`;
+/// - Пути через `Scope::callPointer` (`bridge.rs`).
+/// 
+/// `Struct` — рекурсивно.
 pub(crate) fn valueToArg(value: &FfiArgValue) -> Arg
 {
   match value
   {
-    FfiArgValue::U64(v)       => Arg::from(*v),
-    FfiArgValue::U32(v)       => Arg::from(*v),
-    FfiArgValue::U16(v)       => Arg::from(*v),
-    FfiArgValue::U8(v)        => Arg::from(*v),
-    FfiArgValue::Usize(v)     => Arg::from(*v),
-    FfiArgValue::I64(v)       => Arg::from(*v),
-    FfiArgValue::I32(v)       => Arg::from(*v),
-    FfiArgValue::I16(v)       => Arg::from(*v),
-    FfiArgValue::I8(v)        => Arg::from(*v),
-    FfiArgValue::Isize(v)     => Arg::from(*v),
-    FfiArgValue::F64(v)       => Arg::from(*v),
-    FfiArgValue::F32(v)       => Arg::from(*v),
-    FfiArgValue::Bool(v)      => Arg::from(*v),
+    //
+    FfiArgValue::U8(v)    => Arg::from(*v),
+    FfiArgValue::U16(v)   => Arg::from(*v),
+    FfiArgValue::U32(v)   => Arg::from(*v),
+    FfiArgValue::U64(v)   => Arg::from(*v),
+    FfiArgValue::Usize(v) => Arg::from(*v),
+    
+    //
+    FfiArgValue::I8(v)    => Arg::from(*v),
+    FfiArgValue::I16(v)   => Arg::from(*v),
+    FfiArgValue::I32(v)   => Arg::from(*v),
+    FfiArgValue::I64(v)   => Arg::from(*v),
+    FfiArgValue::Isize(v) => Arg::from(*v),
+    
+    //
+    FfiArgValue::F64(v) => Arg::from(*v),
+    FfiArgValue::F32(v) => Arg::from(*v),
+    
+    //
+    FfiArgValue::Bool(v) => Arg::from(*v),
+    
+    //
     FfiArgValue::CString(v)   => Arg::from(v.clone()),
     FfiArgValue::RawString(v) => Arg::from(v.clone()),
     FfiArgValue::String(v)    => Arg::from(v.clone()),
-    FfiArgValue::Callback(v)  => Arg::from(*v),
-    FfiArgValue::Pointer(v)   => Arg::from(FfiPointer(*v)),
-    FfiArgValue::Struct(v)    => Arg::from(FfiStructValue::new(v.iter().map(valueToArg)))
+
+    //
+    FfiArgValue::Pointer(v) => Arg::from(FfiPointer(*v)),
+    
+    //
+    FfiArgValue::Callback(v) => Arg::from(*v),
+
+    //
+    FfiArgValue::Struct(v) => Arg::from(FfiStructValue::new(v.iter().map(valueToArg)))
   }
 }
 

@@ -1,3 +1,12 @@
+//!
+//! Здесь механизм блока памяти в куче клона.
+// todo Уточнить какого клона. `Zygote clone`?
+//!
+//! `Memory` — проброс `AllocatedMemory` + `Scope::readMemory`/`writeMemory`:
+//! данные живут в `клоне`, хост читает/пишет их через `IPC`. Освобождение — RAII.
+//! 
+// todo Уточнить какого клона. `Zygote clone`?
+// =================================================================================================
 use crate::error::toPyErr;
 use crate::scope::ScopeSlot;
 use chillffi::ffi::scope::{FFIScope, Scope as ChillScope};
@@ -6,19 +15,18 @@ use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBytes, PyType};
 use std::sync::Arc;
 // =================================================================================================
-// `memory.rs` — блок памяти в куче клона.
-//
-// `Memory` — проброс `AllocatedMemory` + `Scope::readMemory`/`writeMemory`:
-// данные живут в клоне, хост читает/пишет их через IPC. Освобождение — RAII.
-// =================================================================================================
 
-/// Блок памяти в куче клона — проброс `AllocatedMemory` + `Scope::readMemory`
-/// / `Scope::writeMemory`. Данные живут в клоне: C видит их по адресу
-/// `asPointer()`, хост читает/пишет через IPC. Освобождение — `Scope::free`
-/// при сборке объекта или закрытии скоупа.
+// todo Уточнить какого клона. `Zygote clone`?
+/// Блок памяти в куче клона — проброс `AllocatedMemory` + `Scope::readMemory` / `Scope::writeMemory`.
+/// 
+/// Данные живут в `клоне`: C видит их по адресу `asPointer()`, хост читает/пишет через IPC.
+/// 
+/// Освобождение — `Scope::free` при сборке объекта или закрытии скоупа.
 ///
 /// Статические структуры — `readStruct(cls)` / `writeStruct(inst)`:
-/// `ctypes.Structure` здесь — то, чем в Rust был `#[repr(C)]` + Pod.
+/// `ctypes.Structure` здесь — то, чем в Rust был `#[repr(C)]` + `Pod`.
+// todo Выглядит как оправдание про rust.
+/// 
 /// Динамические формы — `scope.allocStruct`/`readDynamicStruct`/
 /// `writeDynamicStruct` (`scope.rs`); по значению — `chillffi.StructValue`.
 #[pyclass(name = "Memory")]
@@ -44,6 +52,7 @@ impl PyMemory
   }
 
   /// Адрес блока в пространстве клона (не хоста!).
+  // todo `не хоста!` выглядит как оправдание?
   fn address(&self) -> usize
   {
     self.address
@@ -88,10 +97,11 @@ impl PyMemory
   }
 
   /// `AllocatedMemory::readStruct::<T>()` — читает блок как статически
-  /// типизированную C-структуру. `T` в Rust — `#[repr(C)]` + Pod (bytemuck);
-  /// здесь — подкласс `ctypes.Structure` (`_fields_`): раскладку считает
-  /// ctypes по тем же C-правилам, `from_buffer_copy` — аналог
-  /// `pod_read_unaligned` (переинтерпретация байтов).
+  /// типизированную C-структуру.
+  /// 
+  /// `T` в Rust — `#[repr(C)]` + `Pod` (`bytemuck`); здесь — подкласс
+  /// `ctypes.Structure` (`_fields_`): раскладку считает `ctypes` по тем же C-правилам,
+  /// `from_buffer_copy` — аналог `pod_read_unaligned` (переинтерпретация байтов).
   ///
   /// Читаются только байты, которые нужны типу (`ctypes.sizeof(cls)`) —
   /// блок может быть больше; размер проверяется как в ядре.
@@ -104,6 +114,9 @@ impl PyMemory
   /// ```
   fn readStruct<'py>(&self, py: Python<'py>, cls: &Bound<'py, PyType>) -> PyResult<Bound<'py, PyAny>>
   {
+    // ---------------------------------------------------------------------------------------------
+    // todo Описание стадии.
+    
     self.checkOpen()?;
     let ctypes: Bound<'py, PyAny> = py.import("ctypes")?.into_any();
     let structure: Bound<'py, PyType> = ctypes.getattr("Structure")?.cast_into()?;
@@ -116,6 +129,9 @@ impl PyMemory
       )));
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // todo Описание стадии.
+    
     let expectedSize: usize = ctypes.call_method1("sizeof", (cls,))?.extract()?;
     if self.length < expectedSize
     {
@@ -125,8 +141,11 @@ impl PyMemory
       )));
     }
 
+    // ---------------------------------------------------------------------------------------------
     // Читаем только байты, нужные типу — не весь блок (как `readStruct` в ядре).
+    //
     // Чтение идёт на потоке скоупа (`ScopeSlot::withScope`).
+    
     let address: usize = self.address;
     let slot: Arc<ScopeSlot> = self.slot.clone();
     let bytes: Vec<u8> = py.detach(move ||
@@ -144,8 +163,12 @@ impl PyMemory
       )));
     }
 
-    // pod_read_unaligned в Rust; ctypes на своей платформе раскладывает так же.
+    // ---------------------------------------------------------------------------------------------
+    
+    // `pod_read_unaligned` в Rust; `ctypes` на своей платформе раскладывает так же.
     cls.call_method1("from_buffer_copy", (PyBytes::new(py, &bytes),))
+
+    // ---------------------------------------------------------------------------------------------
   }
 
   /// `AllocatedMemory::writeStruct::<T>(&value)` — пишет статически
@@ -157,6 +180,9 @@ impl PyMemory
   /// ```
   fn writeStruct(&self, py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<()>
   {
+    // ---------------------------------------------------------------------------------------------
+    // todo Описание стадии.
+    
     self.checkOpen()?;
     let ctypes: Bound<'_, PyAny> = py.import("ctypes")?.into_any();
     let structure: Bound<'_, PyType> = ctypes.getattr("Structure")?.cast_into()?;
@@ -169,6 +195,9 @@ impl PyMemory
       )));
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // todo Описание стадии.
+    
     let cls: Bound<'_, PyType> = value.get_type();
     let expectedSize: usize = ctypes.call_method1("sizeof", (&cls,))?.extract()?;
     if self.length < expectedSize
@@ -179,7 +208,10 @@ impl PyMemory
       )));
     }
 
+    // ---------------------------------------------------------------------------------------------
+    
     // Байты инстанса (buffer protocol) — как `bytemuck::bytes_of` в Rust.
+    // todo Выглядит как оправдание?
     let bytes: Bound<'_, PyAny> = py.import("builtins")?.getattr("bytes")?.call1((value,))?;
     let data: Vec<u8> = bytes.extract()?;
     let address: usize = self.address;
@@ -191,6 +223,8 @@ impl PyMemory
         ChillScope::writeMemory(address, data)
       })
     }).map_err(toPyErr)?.map_err(toPyErr)
+
+    // ---------------------------------------------------------------------------------------------
   }
 
   // todo desc
@@ -215,13 +249,14 @@ impl PyMemory
 
 impl Drop for PyMemory
 {
-  /// RAII: блок освобождается `Scope::free`, пока скоуп жив.
+  /// RAII: блок освобождается `Scope::free`, пока `скоуп` жив.
   fn drop(&mut self) -> ()
   {
     if self.slot.isOpen()
     {
       let address: usize = self.address;
-      // Ждём ответа клона с отпущенным GIL (`Drop` вызывается под GIL).
+      
+      // Ждём ответа клона с отпущенным GIL (`Drop` вызывается под `GIL`).
       let slot: Arc<ScopeSlot> = self.slot.clone();
       Python::attach(|py| py.detach(move ||
       {

@@ -1,8 +1,5 @@
-// chillffi-py — PyO3-обвязка над `chillffi`: `cdylib`, питон-модуль `chillffi`.
-// Процессы (зигота, клон) создаёт само ядро; хост без своего `main()` один раз
-// сообщает `chillffi`, чем запускать зиготу (`setZygoteCommand` — см. `setup`).
-// =================================================================================================
 
+// todo С этим надо будет разобраться. Перенести, убрать и так далее.
 // Модули: реализация разложена по тематике.
 //
 //   `scope.rs`    — удерживаемый scope, `Scope` и движок структур (`allocStruct`,
@@ -47,10 +44,10 @@ use crate::structs::{PyStructure, PyStructValue};
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
 // =================================================================================================
-// Setup.
 
-/// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать Main Zygote
-/// (host — интерпретатор, у `chillffi` нет своего `main()`/`ctor` здесь).
+// todo Если это setup - тогда почему оно не называется setup?
+/// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать `Main Zygote`
+/// (`host` — интерпретатор, у `chillffi` нет своего `main()`/`ctor` здесь).
 /// 
 /// Зигота поднимается здесь же, при первом `import` (`chillffi::init`);
 /// одна на процесс; из Python её не видно и не достать.
@@ -77,6 +74,7 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     ));
   }
 
+  // todo Не уточнена какая зигота. main или cloned.
   // Зигота = этот же интерпретатор в изолированном режиме: он dlopen-ит
   // этот же `.so` и входит в цикл зиготы. Один и тот же `.so` у хоста и
   // у зиготы — обязателен для колбэков (`moduleBase()` + `offset`).
@@ -87,11 +85,12 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
 
   if let (Some(soPath), Some(exe)) = (soFile, exe)
   {
-    // Main zygote = тот же интерпретатор: грузит этот же `.so` как модуль,
+    // `Main zygote` = тот же интерпретатор: грузит этот же `.so` как модуль,
     // а `chillffi::init` в `PyInit` видит маркер в окружении и не возвращается.
+    //
     // `ctypes` прогружается заранее: первая загрузка C-extension в клоне
-    // падает (`DLL load failed while importing _ctypes: The handle is
-    // invalid`), а загруженный до клона модуль клонируется уже в памяти.
+    // падает (`DLL load failed while importing _ctypes: The handle is invalid`),
+    // а загруженный до клона модуль клонируется уже в памяти.
     let bootstrap: String = format!(
       "import ctypes; import importlib.util as u; s = u.spec_from_file_location('chillffi', {soPath:?}); m = u.module_from_spec(s); s.loader.exec_module(m)"
     );
@@ -103,8 +102,9 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
         std::ffi::OsString::from(bootstrap)
       ]
     );
-    // GIL отпущен: в main zygote цикл не возвращается, а трэмплину колбэка
-    // нужен `PyGILState_Ensure` (как раньше при вызове через ctypes).
+    // `GIL` отпущен: в `Main zygote` цикл не возвращается, а трэмплину колбэка
+    // нужен `PyGILState_Ensure` (как раньше при вызове через `ctypes`).
+    // todo как и раньше? как раньше? это по сути надо убрать.
     py.detach(move || chillffi::init(Some(command)))
     .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(format!("chillffi: {error}")))?;
   }
@@ -122,11 +122,13 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   module.add_class::<PyCallback>()?;
   module.add_class::<PyMemory>()?;
 
+  // todo А зачем уточнение что это зеркало? лишнее оправдание по сути?
   // Движок структур — зеркало `chillffi/src/ffi/types` (`structs.rs`):
   // `Structure` (вложенная форма раскладки) и `StructValue` (структура по значению).
   module.add_class::<PyStructure>()?;
   module.add_class::<PyStructValue>()?;
 
+  // todo А зачем уточнение что это зеркало? лишнее оправдание по сути?
   // Типы FFI — зеркало `chillffi::ffi::types::Type` (`pytypes.rs`):
   // числовые, `Pointer` и строковые; принимают ctypes-значения (`c_int32` и т.д.).
   module.add_class::<TypedI8>()?;
@@ -146,6 +148,8 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   module.add_class::<TypedCString>()?;
   module.add_class::<TypedRawString>()?;
   module.add_class::<TypedString>()?;
+  
+  //
   Ok(())
 }
 

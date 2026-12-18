@@ -1,3 +1,9 @@
+//!
+//! Здесь механизм питоновских обёрток над библиотекой и её символами:
+//!
+//! `PyLib` и цепочка вызова `PyCall`.
+//!
+// =================================================================================================
 use crate::args::{FfiArgValue, pyToFfiArg};
 use crate::bridge::{RetVal, callExternalStructWithScope, callExternalWithScope, callPointerWithScope, retValToPython};
 use crate::errnoPolicy::globalReadErrno;
@@ -12,17 +18,14 @@ use chillffi::ffi::types::Type as FfiType;
 use pyo3::exceptions::{PyAttributeError, PyRuntimeError};
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-// =================================================================================================
-// `library.rs` — питоновские обёртки над библиотекой и её символами:
-//
-// `PyLib` и цепочка вызова `PyCall`.
+use std::sync::atomic::{AtomicBool, Ordering};
 // =================================================================================================
 // `PyLib` (python): проброс методов `library`.
 
-/// Хэндл библиотеки внутри скоупа: хранит (скоуп, путь),
+/// Хэндл библиотеки внутри скоупа: хранит (`скоуп`, `путь`),
 /// а все методы пробрасываются в `chillffi` на вызове.
+/// 
 /// Символы ищутся динамически: `lib.sqrt` → `__getattr__("sqrt")` → `CallBuilder`.
 #[pyclass(name = "Library")]
 pub struct PyLib
@@ -34,6 +37,7 @@ pub struct PyLib
   pub path: String,
 
   /// `Library::unload` забирает `self` — после него хэндл использовать нельзя.
+  /// 
   /// Флаг общий с `CallBuilder`, полученными от этой библиотеки.
   pub unloaded: Arc<AtomicBool>
 }
@@ -47,9 +51,11 @@ impl PyLib
     &self.path
   }
 
-  /// Проброс `Library::unload`. В Rust метод забирает `self` и хэндл после нельзя
-  /// использовать; здесь после `unload()` любое обращение к этой `Library`, к её
-  /// `CallBuilder` и повторный `unload()` — `RuntimeError` (`LibraryNotFound`).
+  /// Проброс `Library::unload`.
+  /// 
+  /// В Rust метод забирает `self` и хэндл после нельзя использовать;
+  /// здесь после `unload()` любое обращение к этой `Library`, к её `CallBuilder`
+  /// и повторный `unload()` — `RuntimeError` (`LibraryNotFound`).
   ///
   /// Хэндла `chillffi` между вызовами нет (библиотека грузится на каждый вызов),
   /// поэтому `Library::unload` зовётся на свежем хэндле; ограничение держит
@@ -78,22 +84,27 @@ impl PyLib
   }
 
   /// Символ библиотеки — старт цепочки: `lib.sqrt.arg(16.0).result("f64")`.
-  /// Само обращение к атрибуту символ не резолвит и не запускает: dlopen/dlsym
-  /// и вызов происходят на финализаторе в клоне, ошибки пути/символа/типа —
-  /// там же. Имя из переменной достаётся штатным `getattr(lib, symbolName)` —
-  /// это тот же `__getattr__`. Имена, затенённые методами обвязки (`path`,
-  /// `unload`), и имена на `__...` / `_..._`, из Python недостижимы.
+  /// 
+  /// Само обращение к атрибуту символ не резолвит и не запускает: `dlopen`/`dlsym`
+  /// и вызов происходят на финализаторе в клоне, ошибки пути/символа/типа — там же.
+  /// 
+  /// Имя из переменной достаётся штатным `getattr(lib, symbolName)` —
+  /// это тот же `__getattr__`. Имена, затенённые методами обвязки (`path`, `unload`),
+  /// и имена на `__...` / `_..._`, из Python недостижимы.
   fn __getattr__(&self, name: &str) -> PyResult<PyCall>
   {
     if !self.slot.isOpen() {
       return Err(PyRuntimeError::new_err("scope is closed"));
     }
     self.checkLoaded()?;
-    // Python-протоколы probing'ают приватные имена (`__deepcopy__`,
+    // Python-протоколы `probing`'ают приватные имена (`__deepcopy__`,
     // `_repr_html_`, `_ipython_canary_method_should_not_exist_`): билдер вместо
-    // AttributeError их ломает. Поэтому закрыты имена на `__...` и `_..._`.
+    // AttributeError их ломает.
+    // 
+    // Поэтому закрыты имена на `__...` и `_..._`.
+    // 
     // Настоящие символы с одним `_` в начале (`_exit`, `_pipe`, `_stat64` —
-    // обычные для Windows UCRT) достижимы.
+    // обычные для `Windows UCRT`) достижимы.
     if name.starts_with('_') && (name.starts_with("__") || name.ends_with('_'))
     {
       return Err(PyAttributeError::new_err(format!(
@@ -125,8 +136,9 @@ pub fn unloadedError(path: &str) -> PyErr
 }
 
 // =================================================================================================
-// CallBuilder (python): единственный способ вызвать — цепочка a.b().c()
+// CallBuilder (python): единственный способ вызвать — цепочка `a.b().c()`.
 
+// todo Смысл упоминать, что это зеркало? выглядит как оправдание.
 /// Цепочка вызова — зеркало `CallBuilder`/`VariadicCallBuilder` из `chillffi`:
 /// `.arg()` / `.variadic()` / `.errno()` / `.noErrno()` и финализатор
 /// `.result(...)` — единственная точка запуска.
@@ -135,6 +147,7 @@ pub fn unloadedError(path: &str) -> PyErr
 /// вызов по адресу из клона. Тип результата финализатор объявляет явно —
 /// из значений аргументов он не выводится (подробности — на `result` ниже):
 ///
+// todo Я бы тут взял и название и код и так на строки разделил если это разны примеры, а не кашу.
 /// ```python
 /// lib.abs.arg(-5).result("i32")            # токен: как .result::<i32>() в Rust
 /// lib.abs.arg(-5).result(chillffi.I32)     # класс нашего типа — то же
@@ -152,10 +165,11 @@ pub struct PyCall
   slot: Arc<ScopeSlot>,
 
   /// Флаг `unload()` библиотеки-владельца. У `Pointer`-цели библиотеки нет —
-  /// сюда кладётся свежий флаг (всегда false): адрес не привязан к библиотеке.
+  /// сюда кладётся свежий флаг (всегда `false`): адрес не привязан к библиотеке.
   unloaded: Arc<AtomicBool>,
 
-  /// Цель вызова: символ библиотеки или адрес в клоне.
+  /// Цель вызова: символ библиотеки или адрес в `клоне`.
+  // todo `Zygote clone`? Стоит уточнить.
   target: Target,
 
   /// Уже приклеенные аргументы.
@@ -174,7 +188,7 @@ pub struct PyCall
 #[derive(Clone)]
 enum Target
 {
-  /// Символ библиотеки: dlopen/dlsym на стороне клона (`Library::call`).
+  /// Символ библиотеки: `dlopen`/`dlsym` на стороне клона (`Library::call`).
   Named { path: String, name: String },
 
   /// Адрес в пространстве клона (`Scope::callPointer`): вернулся из
@@ -212,8 +226,10 @@ impl PyCall
 
   /// Граница фиксированных аргументов заморожена здесь: все последующие
   /// `.arg()` уходят в `...`. Float в `...` корректны (`ffi_prep_cif_var`);
+  /// 
   /// C применяет default argument promotions в вариативной части
   /// (`f32` → `double`, малые целые → `int`) — передавай уже повышенные типы.
+  /// 
   /// Только для символ-целей: вариативной формы
   /// у `Scope::callPointer` в `chillffi` нет.
   fn variadic(mut slf: PyRefMut<'_, Self>) -> PyResult<Py<Self>>
@@ -237,6 +253,7 @@ impl PyCall
     Ok(slf.into())
   }
 
+  // todo Ссылка, можно сделать [] или удалить.
   /// Принудительно читать `errno` после вызова (см. `Scope::lastErrno`).
   fn errno(mut slf: PyRefMut<'_, Self>) -> Py<Self>
   {
@@ -251,6 +268,7 @@ impl PyCall
     slf.into()
   }
 
+  // todo `тот же` слишком размыто - не понятно о чём речь, выглядит как оправдание.
   /// Финализация: запускает вызов и объявляет, чего ждать от результата —
   /// аналог `.result::<T>()` в Rust.
   ///
@@ -259,14 +277,15 @@ impl PyCall
   /// класс ctypes (`.result(ctypes.c_int32)`) — всё сводится в один токен
   /// диспетчера.
   ///
-  /// Без аргумента — void: запустить и выбросить результат
+  /// Без аргумента — `void`: запустить и выбросить результат
   /// (`.result("void")` — то же).
   ///
-  /// Infer нет ни в какой форме: регистр возврата C ABI позволяет читать
+  /// `infer` нет ни в какой форме: регистр возврата C ABI позволяет читать
   /// одни и те же байты под любым типом, поэтому тип не выводится из
-  /// значений аргументов — `strtod` с не-float аргументами дал бы 0 вместо
+  /// значений аргументов — `strtod` с не-`float` аргументами дал бы `0` вместо
   /// `2.5`, `sqrtf(16.0)` — мусор вместо` 4.0`, отрицательный `i32` —
   /// `4294967295` вместо `-1`.
+  /// todo По поводу `infer` - можно ссылаться на PR теперь по этой теме и перенести описание сюда.
   #[pyo3(signature = (expect = None))]
   fn result(&self, py: Python<'_>, expect: Option<&Bound<'_, PyAny>>) -> PyResult<Py<PyAny>>
   {
@@ -280,6 +299,7 @@ impl PyCall
   }
 
   /// Билдер нельзя вызвать как функцию: короткой записи `lib.name(...)` нет.
+  /// 
   /// Ошибка подсказывает перейти на цепочку: тип результата в скобках не
   /// угадывается, а `varargs`/`errno` выражаются только в цепочке.
   #[pyo3(signature = (*_args))]
@@ -294,6 +314,7 @@ impl PyCall
       return Err(toPyErr(self.unloadedErr()));
     }
 
+    // todo Оправдание явное - `убрано и бла-бла`.
     Err(PyRuntimeError::new_err(
       "короткая запись lib.name(...) убрана: тип результата C-функции нельзя вывести \
        из значений аргументов (strtod с не-float аргументами вернул бы 0 вместо 2.5, \
@@ -304,8 +325,10 @@ impl PyCall
     ))
   }
 
+  // todo `аналог` - прямое оправдание реализации.
   /// Финализация структурой по значению: запустить вызов и вернуть поля
   /// как `chillffi.StructValue` — аналог `.resultStruct(&[Type])` в Rust.
+  /// 
   /// Форма (в том числе вложенная — `chillffi.Structure([...])`) обязательна:
   /// возвращаемый буфер нетипизирован, пока его не прочитают.
   ///
@@ -372,7 +395,7 @@ impl PyCall
     }
   }
 
-  /// Общая финализация: проверки → клонирование → detach → bridge.
+  /// Общая финализация: проверки → клонирование → `detach` → `bridge`.
   fn finish(&self, py: Python<'_>, expect: String) -> Result<RetVal, FFIError>
   {
     self.prepared()?;
@@ -385,7 +408,8 @@ impl PyCall
     // не перебивается глобальным, голый вызов наследует дефолт.
     let errno: bool = self.errno.or_else(|| slot.readErrno()).unwrap_or_else(globalReadErrno);
 
-    // GIL отпускается на время IPC-вызова: клон — отдельный процесс.
+    // `GIL` отпускается на время IPC-вызова: клон — отдельный процесс.
+    // todo `Zygote clone` стоит уточнить какой.
     py.detach(move || match target
     {
       Target::Named { path, name } =>
@@ -400,8 +424,9 @@ impl PyCall
   }
 
   /// Финализация структурой по значению (`.resultStruct`): та же подготовка,
-  /// другой bridge-вызов. Форма возвращаемого буфера объявлена вызывающим
-  /// (`fields`).
+  /// другой `bridge`-вызов.
+  /// 
+  /// Форма возвращаемого буфера объявлена вызывающим (`fields`).
   fn finishStruct(
     &self,
     py: Python<'_>,
@@ -413,7 +438,7 @@ impl PyCall
     let (slot, target) = (self.slot.clone(), self.target.clone());
     let args: Vec<FfiArgValue> = self.args.clone();
     let fixedArgs: Option<usize> = self.fixedArgs;
-    // errno-политика — как в `finish` выше: per-call → скоуп → глобальный дефолт.
+    // `errno`-политика — как в `finish` выше: per-call → `скоуп` → глобальный дефолт.
     let errno: bool = self.errno.or_else(|| slot.readErrno()).unwrap_or_else(globalReadErrno);
 
     py.detach(move || match target
@@ -425,6 +450,7 @@ impl PyCall
       Target::Pointer { .. } =>
       { // Формы возврата структуры у `Scope::callPointer` в `chillffi` нет —
         // только финализаторы билдера.
+        // todo Выглядит коммент + ошибка как оправдание - нужно переписать.
         Err(FFIError::Other(
           "Scope::callPointer has no struct-return form in chillffi: call through a library symbol (.resultStruct) or read the struct via Memory".to_string()
         ))
@@ -432,8 +458,8 @@ impl PyCall
     })
   }
 
-  /// Общие проверки перед запуском вызова: открытый скоуп, живая библиотека,
-  /// граница variadic (после `.variadic()` нужен хотя бы один аргумент в `...`).
+  /// Общие проверки перед запуском вызова: открытый `скоуп`, живая библиотека,
+  /// граница `variadic` (после `.variadic()` нужен хотя бы один аргумент в `...`).
   fn prepared(&self) -> Result<(), FFIError>
   {
     if !self.slot.isOpen() {

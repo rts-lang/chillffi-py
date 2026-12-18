@@ -1,3 +1,19 @@
+//!
+//! Здесь механизм движка структур: `Structure` и `StructValue`.
+//!
+//! Три уровня структур ядра:
+//!
+//! - Форма раскладки — скаляры-классы (`chillffi.I32`, `chillffi.Pointer`, ...)
+//!   и вложенная `chillffi.Structure([...])`;
+//! 
+//! - Динамические — `scope.allocStruct` / `readDynamicStruct` /
+//!   `writeDynamicStruct` (`scope.rs`): раскладку считает `клон` — та же // todo Уточнить что за клон, `Zygote clone`?
+//!   ABI-математика `libffi`, что и у вызовов;
+//! 
+//! - По значению — `chillffi.StructValue([...])` в `.arg()` и
+//!   `.resultStruct([...])` на билдере (`library.rs`).
+//!
+// =================================================================================================
 use crate::args::{FfiArgValue, pyToFfiArg, valueToArg};
 use crate::pytypes::scalarShapeOf;
 use chillffi::ffi::types::Type as FfiType;
@@ -6,24 +22,13 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyBytes};
 // =================================================================================================
-// `structs.rs` — движок структур: `Structure` и `StructValue` (зеркало `chillffi/src/ffi/types`).
-//
-// Три уровня структур ядра, все проброшены:
-//
-//  * форма раскладки — скаляры-классы (`chillffi.I32`, `chillffi.Pointer`, ...)
-//    и вложенная `chillffi.Structure([...])`;
-//  * динамические — `scope.allocStruct` / `readDynamicStruct` /
-//    `writeDynamicStruct` (`scope.rs`): раскладку считает клон — та же
-//    ABI-математика `libffi`, что и у вызовов;
-//  * по значению — `chillffi.StructValue([...])` в `.arg()` и
-//    `.resultStruct([...])` на билдере (`library.rs`).
-// =================================================================================================
 // Structure (python): вложенная форма раскладки — аналог `Type::structure([...])`
 
 /// Форма раскладки вложенной структуры — аналог `Type::structure([...])` в Rust.
 ///
 /// Скаляры в списке формы — классы нашего типа (`chillffi.I32`,
 /// `chillffi.Pointer`, ...), вложенное — `chillffi.Structure([...])`.
+/// 
 /// Форма нужна движку структур: `scope.allocStruct([...])`,
 /// `scope.readDynamicStruct(addr, [...])`, `scope.writeDynamicStruct(...)`,
 /// `.resultStruct([...])`.
@@ -42,8 +47,8 @@ pub struct PyStructure
 #[pymethods]
 impl PyStructure
 {
-  /// Список полей: скаляры — классы нашего типа (`chillffi.I32`,
-  /// `chillffi.Pointer`, ...), вложенное — `chillffi.Structure([...])`.
+  /// Список полей: скаляры — классы нашего типа (`chillffi.I32`, `chillffi.Pointer`, ...),
+  /// вложенное — `chillffi.Structure([...])`.
   #[new]
   fn new(fields: &Bound<'_, PyAny>) -> PyResult<Self>
   {
@@ -57,8 +62,7 @@ impl PyStructure
     typeRepr(&self.t)
   }
 
-  /// Сравнение форм (ядро не даёт `PartialEq` для `Type` наружу — сравниваем
-  /// канонический `Debug`).
+  /// Сравнение форм (ядро не даёт `PartialEq` для `Type` наружу — сравниваем канонический `Debug`).
   fn __eq__(&self, other: &Bound<'_, PyAny>) -> PyResult<bool>
   {
     match other.cast::<PyStructure>()
@@ -86,6 +90,7 @@ fn typeRepr(t: &FfiType) -> String
 
 /// Python-список формы → `Vec<Type>` ядра. Общий вход для
 /// `allocStruct`/`readDynamicStruct`/`writeDynamicStruct`/`.resultStruct`.
+/// 
 /// Скаляр — класс нашего типа (`chillffi.I32`, `chillffi.Pointer`), вложенная
 /// структура — `chillffi.Structure([...])`.
 pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
@@ -159,6 +164,7 @@ impl PyStructValue
   // ===============================================================================================
   
   /// Построение: список полей, типы inferred из значений.
+  /// 
   /// Вложенные структуры — вложенные `chillffi.StructValue([...])`.
   #[new]
   fn new(fields: &Bound<'_, PyAny>) -> PyResult<Self>
@@ -268,7 +274,9 @@ fn boundError(index: isize, len: usize) -> PyErr
 // Ядро → Python
 
 /// `StructValue`/`DynamicList` ядра → `PyStructValue` по форме, под которой
-/// клон читал поля. Каждое поле извлекается тем типом, каким его прочитали:
+/// клон читал поля.
+/// 
+/// Каждое поле извлекается тем типом, каким его прочитали:
 /// `get::<i64>`, `get::<bool>`, `get::<Pointer>`, вложенное — `getStruct`.
 /// Одновременно восстанавливаются FFI-поля (передать обратно в `.arg()`).
 pub(crate) fn structValueToPython(
@@ -298,7 +306,7 @@ pub(crate) fn structValueToPython(
         v.into_pyobject(py)?.into_any().unbind()
       }
 
-      // Адрес (Pointer) — как `.result("pointer")`: наружу Python int.
+      // Адрес (Pointer) — как `.result("pointer")`: наружу Python `int`.
       FfiType::Pointer =>
       {
         let v: FfiPointer = structValue.get::<FfiPointer>(index).map_err(toTypeErr)?;

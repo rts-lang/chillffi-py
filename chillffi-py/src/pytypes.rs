@@ -1,3 +1,9 @@
+//!
+//! Здесь механизм питоновских типов FFI: зеркало `Type` из `chillffi`
+//! (`chillffi.I32(-7)`, `chillffi.Pointer(...)`, строковые типы) + интероп
+//! с `ctypes` (инстансы как аргументы, классы в `.result()`).
+//! 
+// =================================================================================================
 use crate::args::FfiArgValue;
 use crate::memory::PyMemory;
 use chillffi::ffi::types::Type as FfiType;
@@ -5,18 +11,15 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyType};
 // =================================================================================================
-// `pytypes.rs` — питоновские типы FFI: зеркало `Type` из `chillffi`
-// (`chillffi.I32(-7)`, `chillffi.Pointer(...)`, строковые типы) + интероп
-// с `ctypes` (инстансы как аргументы, классы в `.result()`).
-// =================================================================================================
 // Числовые типы: `I8..I64`, `Isize`, `U8..U64`, `Usize`, `F32`, `F64`, `Bool`.
 
-/// Реализует типизированный целочисленный pyclass:
-/// Python int с проверкой диапазона (выход за границу — ошибка).
+/// Реализует типизированный целочисленный `pyclass`:
+/// Python `int` с проверкой диапазона (выход за границу — ошибка).
 macro_rules! typedInt
 {
   ($class:ident, $pyName:literal, $rust:ty, $min:expr, $max:expr) =>
   {
+    // todo `как в rust` выглядит как оправдание?
     #[doc = concat!("Явно типизированный FFI-аргумент `", $pyName,
                     "` — зеркало `chillffi::ffi::types::Type::", $pyName,
                     "` (как `arg::<", stringify!($rust), ">()` в Rust).\n\n",
@@ -166,8 +169,9 @@ impl TypedBool
 }
 
 // =================================================================================================
-// `Pointer`: сырой адрес в пространстве клона (`Value::Pointer`).
 
+// `Pointer`: сырой адрес в пространстве клона (`Value::Pointer`).
+// todo если этот коммент к общему - то что он тут делает? приписать или удалить.
 /// `Pointer` — один C-аргумент, сырой адрес (`void*`).
 ///
 /// Адрес обязан быть из пространства клона: `scope.alloc()` (Memory) или
@@ -194,7 +198,8 @@ impl TypedPointer
   #[new]
   fn new(value: &Bound<'_, PyAny>) -> PyResult<Self>
   {
-    // Память клона → её адрес (то же, что голый Memory в `arg()`).
+    // Память `клона` → её адрес (то же, что голый `Memory` в `arg()`).
+    // todo Какого клона? надо уточнить. `Zygote clone`?
     if let Ok(memory) = value.cast::<PyMemory>() {
       return Ok(Self { address: memory.borrow().address });
     }
@@ -231,12 +236,16 @@ impl TypedPointer
 }
 
 // =================================================================================================
-// Строковые типы: `CString` / `RawString` / `String` (`ptr`+`len`).
+// Строковые типы: `String` / `CString` / `RawString`.
 
 /// `CString` — один C-аргумент, `NUL`-терминированный (`const char*`).
+/// 
 /// Явный тип — как литерал `c"..."` в Rust: `NUL`-терминированные параметры
-/// (`strlen`, `strcmp`, printf-fmt). Голый `str` уходит в `String` (ptr+len);
-/// сюда же идёт ctypes `c_char_p`. Принимает и `bytes` для не-UTF8 C-строк.
+/// (`strlen`, `strcmp`, `printf`-fmt).
+/// 
+/// Голый `str` уходит в `String` (`ptr`+`len`); сюда же идёт ctypes `c_char_p`.
+/// 
+/// Принимает и `bytes` для не-UTF8 C-строк.
 #[pyclass(name = "CString")]
 pub(crate) struct TypedCString
 {
@@ -279,6 +288,7 @@ impl TypedCString
 }
 
 /// `RawString` — один C-аргумент, указатель на байты без `NUL` (`uint8_t*`).
+/// 
 /// Голый `bytes` в `arg()` маппится сюда же. Длину C-сторона знает сама —
 /// если нужен `(ptr, len)`, это `chillffi.String`.
 #[pyclass(name = "RawString")]
@@ -313,6 +323,7 @@ impl TypedRawString
 }
 
 /// `String` — два C-аргумента `(ptr, len)` — `const char*, size_t`.
+/// 
 /// Один питоновский аргумент разворачивается в два C-аргумента силами
 /// `chillffi` (`Value::String`). Голый `str` в `arg()` маппится сюда же
 /// (как `&str` в Rust): `lib.call("strnlen").arg("hello world")` вместо
@@ -351,9 +362,8 @@ impl TypedString
 }
 
 // =================================================================================================
-// Наши типы → `FfiArgValue`.
 
-/// Наши pyclass-значения → `FfiArgValue`. Явный тип перебивает конвертацию
+/// Наши `pyclass`-значения → `FfiArgValue`. Явный тип перебивает конвертацию
 /// по значению: `chillffi.I32(-7)` уходит как `arg::<i32>()`, а не как `i64`.
 pub(crate) fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
@@ -379,8 +389,8 @@ pub(crate) fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue
 }
 
 // =================================================================================================
-// Классы-скаляры → форма раскладки.
 
+// todo переписать описание Классы-скаляры → форма раскладки.
 /// Класс нашего типа в списке формы (`[chillffi.I32, chillffi.Pointer]`) →
 /// скаляр `FfiType`. Класс сам и есть форма: инстанс сюда не проходит —
 /// он значение вызова, а не тип раскладки.
@@ -411,8 +421,9 @@ pub(crate) fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option
 }
 
 // =================================================================================================
-// `ctypes`-инстансы → `FfiArgValue` (интероп).
 
+// todo указать `FfiArgValue` (интероп) ? типо интероп.
+// todo Я бы ещё переписал тут пункты, сделал бы выделения нормально.
 /// `ctypes`-инстанс → `FfiArgValue`; `None` — `это не ctypes`, идём в обычные ветки.
 ///
 /// Таблица по `_type_` (коду `ctypes._SimpleCData`):
@@ -426,7 +437,9 @@ pub(crate) fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option
 /// (упаковка — через `Memory`; структуры по значению — `chillffi.StructValue([...])`).
 pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
+  // -----------------------------------------------------------------------------------------------
   // `_type_` есть у инстансов `ctypes._SimpleCData` (унаследован от класса).
+  
   let code: String = match object.getattr("_type_")
   {
     Ok(code) => match code.extract::<String>()
@@ -438,13 +451,19 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
     Err(_) => return nonCdataArg(object)
   };
 
+  // -----------------------------------------------------------------------------------------------
   // `.value` есть у всех `_SimpleCData`: `int`/`float`/`bool`/`bytes`/`None`.
+  
   let value: Bound<'_, PyAny> = object.getattr("value")?;
 
   match code.as_str()
   {
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    
     "?" => Ok(Some(FfiArgValue::Bool(value.extract::<bool>()?))),
 
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    
     "b" => Ok(Some(FfiArgValue::I8(value.extract::<i64>()? as i8))),
     "h" => Ok(Some(FfiArgValue::I16(value.extract::<i64>()? as i16))),
     "i" => Ok(Some(FfiArgValue::I32(value.extract::<i64>()? as i32))),
@@ -459,6 +478,8 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
       }
     }
 
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
     "B" => Ok(Some(FfiArgValue::U8(value.extract::<i64>()? as u8))),
     "H" => Ok(Some(FfiArgValue::U16(value.extract::<i64>()? as u16))),
     "I" => Ok(Some(FfiArgValue::U32(value.extract::<i64>()? as u32))),
@@ -472,9 +493,13 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
       }
     }
 
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
     "f" => Ok(Some(FfiArgValue::F32(value.extract::<f64>()? as f32))),
     "d" => Ok(Some(FfiArgValue::F64(value.extract::<f64>()?))),
 
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    
     // `c_char_p`: `None` → `NULL`, `bytes` → `CString` (один указатель, `NUL` снаружи уже стоит).
     "z" =>
     {
@@ -488,6 +513,8 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
         Ok(Some(FfiArgValue::CString(text)))
       }
     }
+
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
     // `c_void_p`: только `NULL` — ненулевое значение это адрес хоста.
     "P" =>
@@ -508,21 +535,31 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
       }
     }
 
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
     "c" | "u" | "Z" => Err(PyRuntimeError::new_err(format!(
       "ctypes _type_ '{code}' не поддержан: в chillffi нет одиночного c_char и wide-string \
        — используй chillffi.I8/U8, chillffi.CString(str) или chillffi.RawString(bytes)"
     ))),
 
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
     other => Err(PyRuntimeError::new_err(format!(
       "ctypes _type_ '{other}' не поддержан (нужны числовые, bool, c_char_p, c_void_p)"
     )))
+
+    // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   }
+
+  // -----------------------------------------------------------------------------------------------
 }
 
 /// Не `_SimpleCData`: `byref()`, `Array`, `Structure`, `POINTER(...)` — свой разбор.
 fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
+  // -----------------------------------------------------------------------------------------------
   // `byref(obj)` — `CArgObject`: указатель на память хоста, в клоне невалиден.
+  
   let typeName: String = object.get_type().name()?.to_string();
   if typeName == "CArgObject"
   {
@@ -532,9 +569,14 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     ));
   }
 
+  // -----------------------------------------------------------------------------------------------
+  
   // Дальше нужен `ctypes`: `Array` / `Structure` / `_Pointer`.
   let Ok(ctypes) = object.py().import("ctypes") else { return Ok(None) };
 
+  // -----------------------------------------------------------------------------------------------
+  // todo Описание стадии.
+  
   let isArray: bool = ctypes
     .getattr("Array")
     .and_then(|t| object.is_instance(&t))
@@ -547,6 +589,9 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     ));
   }
 
+  // -----------------------------------------------------------------------------------------------
+  // todo Описание стадии.
+  
   let isStructure: bool = ctypes
     .getattr("Structure")
     .and_then(|t| object.is_instance(&t))
@@ -560,6 +605,9 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     ));
   }
 
+  // -----------------------------------------------------------------------------------------------
+  // todo Описание стадии.
+  
   let isPointer: bool = ctypes
     .getattr("_Pointer")
     .and_then(|t| object.is_instance(&t))
@@ -584,7 +632,11 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     };
   }
 
+  // -----------------------------------------------------------------------------------------------
+
   Ok(None)
+
+  // -----------------------------------------------------------------------------------------------
 }
 
 // =================================================================================================
@@ -651,8 +703,9 @@ fn ctypesExpectToken(code: &str) -> Option<&'static str>
   }
 }
 
-/// Известные диспетчеру токены результата. Проверка здесь,
-/// чтобы опечатка ловилась на `.result("i3")`, а не на вызове.
+/// Известные диспетчеру токены результата.
+/// 
+/// Проверка здесь, чтобы опечатка ловилась на `.result("i3")`, а не на вызове.
 const ExpectTokens: [&str; 20] =
 [
   "f64", "double", "f32", "float",
@@ -669,7 +722,9 @@ const ExpectTokens: [&str; 20] =
 /// там нужен тип, не значение.
 pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
 {
-  // 1. Строковый токен — как раньше: `.result("i32")`.
+  // -----------------------------------------------------------------------------------------------
+  // Строковый токен — как раньше: `.result("i32")`.
+  
   if let Ok(token) = object.extract::<String>()
   {
     return if ExpectTokens.contains(&token.as_str()) {
@@ -681,7 +736,9 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
     };
   }
 
-  // 2. Класс `ctypes`: `.result(ctypes.c_int32)` — тип из `_type_`.
+  // -----------------------------------------------------------------------------------------------
+  // Класс `ctypes`: `.result(ctypes.c_int32)` — тип из `_type_`.
+  
   if let Ok(code) = object.getattr("_type_")
   {
     if let Ok(code) = code.extract::<String>()
@@ -700,7 +757,9 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
     }
   }
 
-  // 3. Класс нашего типа: `.result(chillffi.I32)`.
+  // -----------------------------------------------------------------------------------------------
+  // Класс нашего типа: `.result(chillffi.I32)`.
+  
   if object.is_instance_of::<PyType>()
   {
     let name: String = object.getattr("__name__")?.extract()?;
@@ -723,11 +782,15 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
     };
   }
 
+  // -----------------------------------------------------------------------------------------------
+
   Err(PyRuntimeError::new_err(format!(
     ".result(): жду строковый токен ('i32'), класс chillffi (I32) или класс ctypes \
      (c_int32), получил {}",
     object.get_type().name()?
   )))
+
+  // -----------------------------------------------------------------------------------------------
 }
 
 // =================================================================================================
