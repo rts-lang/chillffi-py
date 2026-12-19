@@ -115,7 +115,7 @@ pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
       .map(|n| n.to_string_lossy().into_owned())
       .unwrap_or_else(|_| "?".to_string());
     return Err(PyRuntimeError::new_err(format!(
-      "ожидаю класс chillffi (chillffi.I32, chillffi.Pointer) или chillffi.Structure([...]), получил {name}"
+      "expected a chillffi class (chillffi.I32, chillffi.Pointer) or chillffi.Structure([...]), got {name}"
     )));
   }
   Ok(shape)

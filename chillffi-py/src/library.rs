@@ -316,11 +316,12 @@ impl PyCall
 
     // todo Оправдание явное - `убрано и бла-бла`.
     Err(PyRuntimeError::new_err(
-      "короткая запись lib.name(...) убрана: тип результата C-функции нельзя вывести \
-       из значений аргументов (strtod с не-float аргументами вернул бы 0 вместо 2.5, \
-       sqrtf(16.0) — мусор вместо 4.0, отрицательный i32 — 4294967295 вместо -1). \
-       Объяви тип финализатором: lib.sqrt.arg(16.0).result(\"f64\"); \
-       пустой .result() — void (запустить и выбросить); errno — .errno().result(...); \
+      "the short lib.name(...) form is removed: the result type of a C function \
+       cannot be inferred from argument values (strtod with non-float arguments \
+       would return 0 instead of 2.5, sqrtf(16.0) — garbage instead of 4.0, \
+       a negative i32 — 4294967295 instead of -1). \
+       Declare the type with a finalizer: lib.sqrt.arg(16.0).result(\"f64\"); \
+       an empty .result() — void (run and discard); errno — .errno().result(...); \
        varargs — .arg(fmt).variadic().arg(...)"
     ))
   }

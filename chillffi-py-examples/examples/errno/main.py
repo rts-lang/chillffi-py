@@ -72,7 +72,7 @@ def callErrnoDirectCall() -> None:
 
   assert typedResult == -1, f"failWithErrno != -1 ({typedResult})"
   assert typedErrno == 9, f"errno != 9 ({typedErrno})"
-  assert shortError and "короткая запись" in shortError, f"short form not rejected: {shortError!a}"
+  assert shortError and "form is removed" in shortError, f"short form not rejected: {shortError!a}"
   print("ok: short form rejected")
   print(f"ok: errno chain-only -> errno={typedErrno}, Typed(i32)={typedResult}")
 

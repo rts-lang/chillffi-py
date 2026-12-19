@@ -703,7 +703,7 @@ fn addressValue(object: &Bound<'_, PyAny>) -> PyResult<usize>
   if let Ok(m) = object.cast::<PyMemory>() { return Ok(m.borrow().address); }
   if let Ok(p) = object.cast::<TypedPointer>() { return Ok(p.borrow().address); }
   Err(PyRuntimeError::new_err(format!(
-    "address: ожидаю int (адрес из пространства Zygote clone), Memory или chillffi.Pointer, got {}",
+    "address: expected int (an address in the Zygote clone space), Memory or chillffi.Pointer, got {}",
     object.get_type().name()?
   )))
 }

@@ -51,7 +51,7 @@ def typedWidths() -> None:
     rolled: int = libtyped.roll8.arg(chillffi.U8(255)).result(chillffi.U8)
 
   assert typedResult == -7, f"neg32(I32(7)) != -7 ({typedResult})"
-  assert shortError and "короткая запись" in shortError, f"neg32(7) not rejected: {shortError!a}"
+  assert shortError and "form is removed" in shortError, f"neg32(7) not rejected: {shortError!a}"
   assert rolled == 0, f"roll8(U8(255)) != 0 ({rolled})"
   print("ok: neg32(7) rejected")
   print("ok: neg32.arg(I32(7)).result(I32) ->", typedResult, " (short form rejected)")
@@ -224,9 +224,9 @@ def boundaries() -> None:
       unknownRet = str(error)
 
   assert rangeError and "out of range" in rangeError, f"I8(300) did not raise a range error: {rangeError}"
-  assert hostPointerError and "невалиден в Zygote clone" in hostPointerError, f"c_void_p(host) not rejected: {hostPointerError!a}"
+  assert hostPointerError and "invalid in the Zygote clone" in hostPointerError, f"c_void_p(host) not rejected: {hostPointerError!a}"
   assert byrefError and "byref" in byrefError, f"byref not rejected: {byrefError!a}"
-  assert unknownRet and "не читаются как результат" in unknownRet, f".result(CString) not rejected: {unknownRet!a}"
+  assert unknownRet and "not readable as a result" in unknownRet, f".result(CString) not rejected: {unknownRet!a}"
   print("ok: I8(300) ->", rangeError)
   print("ok: c_void_p(host address) rejected")
   print("ok: byref(c_int) rejected")

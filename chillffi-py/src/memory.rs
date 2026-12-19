@@ -188,7 +188,7 @@ impl PyMemory
     {
       return Err(PyRuntimeError::new_err(format!(
         "writeStruct: {} is not a ctypes.Structure instance — \
-         динамические формы — scope.writeDynamicStruct, структуры по значению — chillffi.StructValue",
+         dynamic forms — scope.writeDynamicStruct, structs by value — chillffi.StructValue",
         value.get_type().name()?
       )));
     }

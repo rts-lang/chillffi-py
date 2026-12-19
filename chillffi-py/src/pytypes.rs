@@ -205,11 +205,11 @@ impl TypedPointer
 
     let address: i128 = value.extract().map_err(|_|
       PyRuntimeError::new_err(
-        "chillffi.Pointer: ожидаю int (адрес Zygote clone) или Memory (scope.alloc)"))?;
+        "chillffi.Pointer: expected int (a Zygote clone address) or Memory (scope.alloc)"))?;
 
     if address < 0 {
       return Err(PyRuntimeError::new_err(format!(
-        "chillffi.Pointer out of range: {address} отрицательный адрес")));
+        "chillffi.Pointer out of range: {address} is a negative address")));
     }
     Ok(Self { address: address as usize })
   }
@@ -263,7 +263,7 @@ impl TypedCString
       text.into_bytes()
     } else {
       value.extract().map_err(|_|
-        PyRuntimeError::new_err("chillffi.CString: ожидаю str или bytes"))?
+        PyRuntimeError::new_err("chillffi.CString: expected str or bytes"))?
     };
 
     let text: std::ffi::CString = std::ffi::CString::new(bytes).map_err(|_|
@@ -527,9 +527,9 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
       } else
       {
         Err(PyRuntimeError::new_err(
-          "ctypes c_void_p с ненулевым адресом: адрес хоста невалиден в Zygote clone \
-           (изоляция процессов) — используй scope.alloc() (Memory) или адрес, \
-           полученный от C в этом же with-блоке: chillffi.Pointer(addr)"
+          "ctypes c_void_p with a non-zero address: a host address is invalid in the Zygote clone \
+           (process isolation) — use scope.alloc() (Memory) or an address received from C \
+           within the same with block: chillffi.Pointer(addr)"
         ))
       }
     }
@@ -537,14 +537,14 @@ pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValu
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
     "c" | "u" | "Z" => Err(PyRuntimeError::new_err(format!(
-      "ctypes _type_ '{code}' не поддержан: в chillffi нет одиночного c_char и wide-string \
-       — используй chillffi.I8/U8, chillffi.CString(str) или chillffi.RawString(bytes)"
+      "ctypes _type_ '{code}' is not supported: chillffi has no single c_char and no wide-string \
+       — use chillffi.I8/U8, chillffi.CString(str) or chillffi.RawString(bytes)"
     ))),
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
     other => Err(PyRuntimeError::new_err(format!(
-      "ctypes _type_ '{other}' не поддержан (нужны числовые, bool, c_char_p, c_void_p)"
+      "ctypes _type_ '{other}' is not supported (numeric, bool, c_char_p, c_void_p are expected)"
     )))
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -563,8 +563,8 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   if typeName == "CArgObject"
   {
     return Err(PyRuntimeError::new_err(
-      "ctypes.byref(...) даёт адрес хоста — в Zygote clone невалиден (изоляция процессов). \
-       Память Zygote clone: scope.alloc(n) → .arg(mem) / .arg(chillffi.Pointer(mem))"
+      "ctypes.byref(...) gives a host address — invalid in the Zygote clone (process isolation). \
+       Zygote clone memory: scope.alloc(n) → .arg(mem) / .arg(chillffi.Pointer(mem))"
     ));
   }
 
@@ -583,8 +583,8 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   if isArray
   {
     return Err(PyRuntimeError::new_err(
-      "ctypes.Array: данные в памяти хоста — в Zygote clone невалидны. \
-       Скопируй в память Zygote clone: mem = scope.alloc(n); mem.write(bytes)"
+      "ctypes.Array: the data lives in host memory — invalid in the Zygote clone. \
+       Copy it into Zygote clone memory: mem = scope.alloc(n); mem.write(bytes)"
     ));
   }
 
@@ -598,8 +598,8 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   if isStructure
   {
     return Err(PyRuntimeError::new_err(
-      "ctypes.Structure: инстанс уходит в память хоста, в Zygote clone невалиден. \
-       Структуры по значению — chillffi.StructValue([...]); раскладка буфера — \
+      "ctypes.Structure: the instance lives in host memory, invalid in the Zygote clone. \
+       Structs by value — chillffi.StructValue([...]); buffer layout — \
        Memory.readStruct/writeStruct (examples/byValueStruct, reprStruct)"
     ));
   }
@@ -625,8 +625,8 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     else
     {
       Err(PyRuntimeError::new_err(
-        "ctypes.POINTER(...) с ненулевым адресом: адрес хоста невалиден в Zygote clone \
-         (изоляция процессов) — используй scope.alloc() / адрес, полученный от C"
+        "ctypes.POINTER(...) with a non-zero address: a host address is invalid in the Zygote clone \
+         (process isolation) — use scope.alloc() / an address received from C"
       ))
     };
   }
@@ -748,8 +748,8 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
           .map(|token| token.to_string())
           .ok_or_else(|| {
             PyRuntimeError::new_err(format!(
-              ".result(): ctypes-тип с _type_ '{code}' не читается как результат \
-               (нужны числовые, bool; char*/void* — это адрес, .result(Pointer))"
+              ".result(): a ctypes type with _type_ '{code}' is not readable as a result \
+               (numeric and bool are; char*/void* is an address — .result(Pointer))"
             ))
           });
       }
@@ -770,13 +770,13 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
     return if matches!(name.as_str(), "CString" | "RawString" | "String")
     {
       Err(PyRuntimeError::new_err(format!(
-        ".result(): строковые типы ({name}) не читаются как результат — \
-         адрес верни .result(Pointer), байты читай из Memory"
+        ".result(): string types ({name}) are not readable as a result — \
+         return the address via .result(Pointer), read bytes from Memory"
       )))
     } else
     {
       Err(PyRuntimeError::new_err(format!(
-        ".result(): chillffi-тип '{name}' не бывает результатом"
+        ".result(): the chillffi type '{name}' cannot be a result"
       )))
     };
   }
@@ -784,8 +784,8 @@ pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
   // -----------------------------------------------------------------------------------------------
 
   Err(PyRuntimeError::new_err(format!(
-    ".result(): жду строковый токен ('i32'), класс chillffi (I32) или класс ctypes \
-     (c_int32), получил {}",
+    ".result(): expected a string token ('i32'), a chillffi class (I32) or a ctypes class \
+     (c_int32), got {}",
     object.get_type().name()?
   )))
 
