@@ -41,7 +41,7 @@ def explicitUnload() -> None:
     except RuntimeError as e:
       assert "LibraryNotFound" in str(e), f"{what}: unexpected error: {e}"
       return
-    raise SystemExit(f"{what}: use of an unloaded library did NOT fail - bad")
+    raise SystemExit(f"{what}: use of an unloaded library did not fail - bad")
 
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
@@ -85,7 +85,7 @@ def libraryLoadFailed() -> None:
     bogus: chillffi.Library = scope.load("libTotallyDoesNotExist9000")
     try:
       bogus.whatever.result()
-      raise SystemExit("call to a missing library did NOT fail - bad")
+      raise SystemExit("call to a missing library did not fail - bad")
     except RuntimeError as e:
       assert "LibraryLoadFailed" in str(e), f"unexpected error: {e}"
       print("ok: LibraryLoadFailed —", str(e)[:110])
@@ -98,7 +98,7 @@ def symbolNotFound() -> None:
     libm: chillffi.Library = scope.load(LibmPath)
     try:
       libm.thisSymbolDoesNotExistAnywhere.result()
-      raise SystemExit("call to a missing symbol did NOT fail - bad")
+      raise SystemExit("call to a missing symbol did not fail - bad")
     except RuntimeError as e:
       assert "SymbolNotFound" in str(e), f"unexpected error: {e}"
       print("ok: SymbolNotFound —", str(e)[:110])

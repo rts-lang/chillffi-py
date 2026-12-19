@@ -39,7 +39,7 @@ ChillffiExport int truthy(_Bool b)
 }
 
 // `const char*, size_t` — a (`ptr`, `len`) pair: chillffi.String passes one python
-// argument, `chillffi` unpacks it into TWO C arguments (`Value::String`).
+// argument, `chillffi` unpacks it into two C arguments (`Value::String`).
 ChillffiExport size_t countBytes(const char *s, size_t len)
 {
   (void)s;

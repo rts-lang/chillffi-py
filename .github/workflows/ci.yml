@@ -77,7 +77,7 @@ jobs:
   test-musl:
     # Allow:
     # - any pull_request;
-    # - workflow_dispatch only NOT from main.
+    # - workflow_dispatch only not from main.
     if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
     
     strategy:

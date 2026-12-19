@@ -140,7 +140,7 @@ def errors() -> None:
     buf.write(Data)
     try:
       libc.qsort.arg(buf).arg(5).arg(4).arg(bad).result()
-      raise SystemExit("callback exception did NOT propagate - bad")
+      raise SystemExit("callback exception did not propagate - bad")
     except RuntimeError as e:
       print("ok: exception containment ->", str(e)[:60], "...")
 
