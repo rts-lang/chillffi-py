@@ -8,7 +8,7 @@
 //   `args.rs`     — типизированные аргументы вызова;
 //   `bridge.rs`   — вызов символа и выбор типа результата;
 //   `callback.rs` — питоновская функция как C function pointer;
-//   `memory.rs`   — блок памяти в куче клона + `readStruct`/`writeStruct`;
+//   `memory.rs`   — блок памяти в куче `Zygote clone` + `readStruct`/`writeStruct`;
 //   `structs.rs`  — `Structure` и `StructValue`: движок структур (зеркало
 //                 `chillffi/src/ffi/types`);
 //   `error.rs`    — `FFIError` → `PyErr`;
@@ -90,9 +90,9 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     // `Main zygote` = тот же интерпретатор: грузит этот же `.so` как модуль,
     // а `chillffi::init` в `PyInit` видит маркер в окружении и не возвращается.
     //
-    // `ctypes` прогружается заранее: первая загрузка C-extension в клоне
+    // `ctypes` прогружается заранее: первая загрузка C-extension в `Zygote clone`
     // падает (`DLL load failed while importing _ctypes: The handle is invalid`),
-    // а загруженный до клона модуль клонируется уже в памяти.
+    // а загруженный до `Zygote clone` модуль клонируется уже в памяти.
     let bootstrap: String = format!(
       "import ctypes; import importlib.util as u; s = u.spec_from_file_location('chillffi', {soPath:?}); m = u.module_from_spec(s); s.loader.exec_module(m)"
     );

@@ -2,13 +2,13 @@
 //! Здесь механизм удержания FFI-`скоупа` и его питоновская обёртка.
 //!
 // todo Выглядит как оправдание и ссылка на другие проекты.
-//! `ScopeSlot` — ленивый слот. Как в `chillffi` и в RTS, клон привязан к `потоку`: стек зигот
-//! `chillffi` thread-local, каждый вызов уходит в клон на вершине стека текущего `потока`.
+//! `ScopeSlot` — ленивый слот. Как в `chillffi` и в RTS, `Zygote clone` привязан к `потоку`: стек зигот
+//! `chillffi` thread-local, каждый вызов уходит в `Zygote clone` на вершине стека текущего `потока`.
 //! 
-//! Поэтому клон создаётся на `потоке` первой операции `скоупа`, работать с ним можно только
+//! Поэтому `Zygote clone` создаётся на `потоке` первой операции `скоупа`, работать с ним можно только
 //! с этого `потока` и только когда `скоуп` — самый внутренний из открытых на нём.
 //! 
-//! Нарушение — ошибка, а не молчаливый вызов в чужой клон.
+//! Нарушение — ошибка, а не молчаливый вызов в чужой `Zygote clone`.
 //! 
 //! Для параллельной работы на каждом `потоке` открывают свой `Scope`.
 //! 
@@ -47,7 +47,7 @@ use chillffi::ffi::allocatedMemory::AllocatedMemory;
 // =================================================================================================
 
 // todo Каких zygote? main?
-/// Клон, который `FFIScope::enter` положил в `thread-local` стек `зигот` этого `потока`.
+/// `Zygote clone`, который `FFIScope::enter` положил в `thread-local` стек `зигот` этого `потока`.
 struct BoundScope
 {
   // todo desc
@@ -78,16 +78,15 @@ impl Drop for ThreadScopes
 
 thread_local!
 {
-  // todo Какой clone? `Zygote clone`?
   /// `Скоупы` этого `потока` в том же порядке, что и стек зигот `chillffi`: ядро шлёт каждый
-  /// вызов в `клон` на вершине своего стека, поэтому работать можно только с вершиной.
+  /// вызов в `Zygote clone` на вершине своего стека, поэтому работать можно только с вершиной.
   static BoundScopes: RefCell<ThreadScopes> = const { RefCell::new(ThreadScopes(Vec::new())) };
 }
 
 // todo desc
 static NextScopeId: AtomicU64 = AtomicU64::new(1);
 
-/// Снимает с вершины закрытые `скоупы`: клон умирает на потоке, где лежит его стек.
+/// Снимает с вершины закрытые `скоупы`: `Zygote clone` умирает на потоке, где лежит его стек.
 fn sweepClosed(stack: &mut Vec<BoundScope>) -> ()
 {
   while stack.last().is_some_and(|top: &BoundScope| top.closed.load(Ordering::SeqCst)) {
@@ -104,7 +103,7 @@ pub struct ScopeSlot
 
   /// `Поток`, на котором `скоуп` вошёл в `FFIScope::enter` (первая операция).
   /// 
-  /// `None` — клон ещё не создан.
+  /// `None` — `Zygote clone` ещё не создан.
   owner: Mutex<Option<ThreadId>>,
 
   /// `scope`-уровень `errno`-политики: `Some(v)` — переопределение для всех
@@ -122,8 +121,7 @@ pub struct ScopeSlot
 
   /// После выхода из `with` `скоуп` закрыт: вызовы библиотек — ошибка.
   /// 
-  /// Флаг общий с записью в `BoundScopes`: по нему `клон` снимается со стека.
-  // todo Какой clone? `Zygote clone`?
+  /// Флаг общий с записью в `BoundScopes`: по нему `Zygote clone` снимается со стека.
   closed: Arc<AtomicBool>
 }
 
@@ -168,7 +166,7 @@ impl ScopeSlot
     }
   }
 
-  /// Выполняет `body` на клоне `скоупа` и возвращает результат. Звать нужно с `потока скоупа`,
+  /// Выполняет `body` на `Zygote clone` `скоупа` и возвращает результат. Звать нужно с `потока скоупа`,
   /// пока `скоуп` — самый внутренний из открытых на нём: ядро шлёт вызов в вершину стека.
   pub fn withScope<R>(&self, body: impl FnOnce(&FFIScope) -> R) -> Result<R, FFIError>
   {
@@ -230,13 +228,13 @@ impl ScopeSlot
     *self.readErrno.lock().expect("errno mutex poisoned")
   }
 
-  /// `Errno` последней операции на клоне этого `скоупа` (не `thread-local` вызывающего).
+  /// `Errno` последней операции на `Zygote clone` этого `скоупа` (не `thread-local` вызывающего).
   pub fn lastErrno(&self) -> Option<i32>
   {
     *self.lastErrno.lock().expect("errno mutex poisoned")
   }
 
-  /// `GetLastError` последней операции на клоне этого скоупа.
+  /// `GetLastError` последней операции на `Zygote clone` этого скоупа.
   /// 
   /// Только Windows — на Unix метода нет.
   #[cfg(windows)]
@@ -250,9 +248,8 @@ impl ScopeSlot
     !self.closed.load(Ordering::SeqCst)
   }
 
-  // todo Какой clone? `Zygote clone`?
-  /// Закрывает `скоуп`: `клон` умирает, когда `скоуп` оказывается на вершине стека своего `потока` —
-  /// сразу, если он самый внутренний, иначе после закрытия вложенных. С чужого `потока` клон
+  /// Закрывает `скоуп`: `Zygote clone` умирает, когда `скоуп` оказывается на вершине стека своего `потока` —
+  /// сразу, если он самый внутренний, иначе после закрытия вложенных. С чужого `потока` `Zygote clone`
   /// снять нельзя: явное закрытие (`strict`) — ошибка, а `скоуп`, убранный `GC`, закрывается
   /// и ждёт ближайшей операции `потока`-владельца.
   fn exitBlock(&self, strict: bool) -> Result<(), FFIError>
@@ -301,7 +298,7 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 /// неизвестными на момент компиляции: границы задаёт хост-интерпретатор
 /// (`with`-блок).
 ///
-/// Как и в `chillffi`, клон привязан к `потоку`: он создаётся при первой операции `скоупа`
+/// Как и в `chillffi`, `Zygote clone` привязан к `потоку`: он создаётся при первой операции `скоупа`
 /// и живёт в стеке `клонов` этого `потока`. Звать `скоуп` можно только с этого потока и только
 /// пока он самый внутренний из открытых на нём, иначе `RuntimeError`. Для параллельной
 /// работы на каждом `потоке` открывают свой `Scope`.
@@ -321,9 +318,9 @@ pub struct Scope
 #[pymethods]
 impl Scope
 {
-  // todo не уточнено какой клон и зигота.
+  // todo не уточнено какая зигота.
   /// Вход в блок: кладёт пустой (ленивый) слот. Ничего тяжёлого:
-  /// ни `зигота`, ни `клон` не поднимаются — это делает сам `chillffi` при первом вызове.
+  /// ни `зигота`, ни `Zygote clone` не поднимаются — это делает сам `chillffi` при первом вызове.
   #[new]
   fn new() -> Self
   {
@@ -336,8 +333,7 @@ impl Scope
     slf
   }
 
-  // todo не уточнено какой клон.
-  /// Слот снимается, `клон` умирает по RAII на `потоке скоупа`.
+  /// Слот снимается, `Zygote clone` умирает по RAII на `потоке скоупа`.
   fn __exit__(
     &self,
     _excType: &Bound<'_, PyAny>,
@@ -379,8 +375,7 @@ impl Scope
     self.slot.setReadErrno(enabled);
   }
 
-  // todo не уточнено какой клон.
-  /// `Errno` последней операции этого `скоупа` (`клон` один — значение общее,
+  /// `Errno` последней операции этого `скоупа` (`Zygote clone` один — значение общее,
   /// не привязано к `потоку` Python, который читает).
   fn lastErrno(&self) -> Option<i32>
   {
@@ -397,8 +392,8 @@ impl Scope
     self.slot.lastOsError()
   }
 
-  /// `chillffi` `Scope::alloc` — блок памяти в куче клона (`AllocatedMemory`):
-  /// данные живут в клоне, пишутся/читаются через `IPC` (`writeMemory`/`readMemory`)
+  /// `chillffi` `Scope::alloc` — блок памяти в куче `Zygote clone` (`AllocatedMemory`):
+  /// данные живут в `Zygote clone`, пишутся/читаются через `IPC` (`writeMemory`/`readMemory`)
   ///
   /// Освобождается при сборке объекта или закрытии `скоупа` (`Scope::free`).
   fn alloc(&self, py: Python<'_>, length: usize) -> PyResult<PyMemory>
@@ -421,8 +416,7 @@ impl Scope
     Ok(PyMemory { slot: self.slot.clone(), address, length: realLength })
   }
 
-  // todo не уточнено какой клон.
-  /// `chillffi` `Scope::allocAligned` — блок памяти в куче `клона` с заданным
+  /// `chillffi` `Scope::allocAligned` — блок памяти в куче `Zygote clone` с заданным
   /// `alignment` (`posix_memalign`): степень двойки, не меньше размера `void*`
   /// (обычно `8` байт на `64-bit`).
   /// 
@@ -447,11 +441,10 @@ impl Scope
     Ok(PyMemory { slot: self.slot.clone(), address, length: realLength })
   }
 
-  // todo не уточнено какой клон.
-  /// `chillffi` `Scope::allocStruct` — блок памяти `клона` под структуру с
+  /// `chillffi` `Scope::allocStruct` — блок памяти `Zygote clone` под структуру с
   /// динамической формой (`[chillffi.I32, ...]`).
   /// 
-  /// Размер не считается на вызывающем: его считает клон той же ABI-математикой `libffi`
+  /// Размер не считается на вызывающем: его считает `Zygote clone` той же ABI-математикой `libffi`
   /// (`ffi_get_struct_offsets` — `padding`, выравнивание, вложенные формы),
   /// как для `readDynamicStruct`/`writeDynamicStruct`.
   ///
@@ -478,10 +471,10 @@ impl Scope
     Ok(PyMemory { slot: self.slot.clone(), address, length: realLength })
   }
 
-  // todo не уточнено какой клон. + ссылка на rust зачем?
+  // todo ссылка на rust зачем?
   /// `chillffi` `Scope::readDynamicStruct` (статический в Rust) — читает
-  /// структуру по адресу `клона` под формой из рантайма. Форма объявляет
-  /// вызывающий — поля извлекаются тем типом, под которым их прочитал `клон`.
+  /// структуру по адресу `Zygote clone` под формой из рантайма. Форма объявляет
+  /// вызывающий — поля извлекаются тем типом, под которым их прочитал `Zygote clone`.
   /// 
   /// Возвращает `chillffi.StructValue`: `out.get(0)`, вложенное —
   /// `out.getStruct(0)`, размер — `len(out)`.
@@ -513,12 +506,11 @@ impl Scope
     structValueToPython(py, &structValue, &shape)
   }
 
-  // todo не уточнено какой клон.
   /// `chillffi` `Scope::writeDynamicStruct` — пишет значения полей в структуру
-  /// по адресу `клона` под формой из рантайма.
+  /// по адресу `Zygote clone` под формой из рантайма.
   /// 
   /// Значения — список аргументов (те же, что в `.arg()`);
-  /// поле-указатель — `chillffi.Pointer(...)` с адресом `клона`; ширина значения
+  /// поле-указатель — `chillffi.Pointer(...)` с адресом `Zygote clone`; ширина значения
   /// должна совпадать с типом поля (`chillffi.I32(...)` под `chillffi.I32` —
   /// голый `int` ушёл бы как `i64`).
   ///
@@ -547,9 +539,9 @@ impl Scope
     }).map_err(toPyErr)?.map_err(toPyErr)
   }
 
-  // todo не уточнено какой клон. + ссылка на rust зачем?
+  // todo ссылка на rust зачем?
   /// `chillffi` `Scope::readMemory` (статический в Rust) — читает `length`
-  /// байт по произвольному адресу `клона`.
+  /// байт по произвольному адресу `Zygote clone`.
   /// 
   /// Для блоков `scope.alloc` есть удобный `Memory.read()`; этот метод —
   /// про адреса, вернувшиеся из C (поле-указатель структуры, `calloc`, ...).
@@ -573,9 +565,9 @@ impl Scope
     Ok(PyBytes::new(py, &bytes).into_any().unbind())
   }
 
-  // todo не уточнено какой клон. + ссылка на rust зачем?
+  // todo ссылка на rust зачем?
   /// `chillffi` `Scope::writeMemory` (статический в Rust) — пишет байты по
-  /// произвольному адресу `клона`.
+  /// произвольному адресу `Zygote clone`.
   /// 
   /// Для блоков `scope.alloc` есть `Memory.write()`.
   fn writeMemory(&self, py: Python<'_>, pointer: &Bound<'_, PyAny>, data: Vec<u8>) -> PyResult<()>
@@ -615,7 +607,7 @@ impl Scope
   // todo Уточнить какую zygote, main?
   /// `chillffi` `Scope::callback` + `callback!` — питоновская функция как C function `pointer`.
   /// 
-  /// Тело уезжает в клон байтами (`marshal`/`pickle`) и исполняется тем же интерпретатором,
+  /// Тело уезжает в `Zygote clone` байтами (`marshal`/`pickle`) и исполняется тем же интерпретатором,
   /// что поднял `зиготу`, — там же, где живут данные.
   /// 
   /// Сигнатура: `i32(pointer,pointer)`, токены как у `.result()`:
@@ -639,14 +631,13 @@ impl Scope
     Ok(PyCallback { slot: self.slot.clone(), handle, signature })
   }
 
-  // todo не уточнено какой клон.
   /// Старт цепочки вызова по адресу — `chillffi` `Scope::callPointer`, без
   /// `dlopen`/`dlsym`.
   /// 
-  /// Адрес живёт в пространстве клона: то, что вернул предыдущий вызов C (`signal()`
+  /// Адрес живёт в пространстве `Zygote clone`: то, что вернул предыдущий вызов C (`signal()`
   /// возвращает прежний handler, `calloc` — адрес блока), или `Memory`/`chillffi.Pointer`.
   /// 
-  /// Адреса хоста в `клоне` невалидны (изоляция процессов) — позвать из питона напрямую нельзя.
+  /// Адреса хоста в `Zygote clone` невалидны (изоляция процессов) — позвать из питона напрямую нельзя.
   ///
   /// Возвращает тот же `CallBuilder`, что и `lib.имя`:
   ///
@@ -664,11 +655,10 @@ impl Scope
     Ok(PyCall::pointer(self.slot.clone(), addressValue(address)?))
   }
 
-  // todo не уточнено какой клон.
   /// Проброс `Scope::load`: резолвит путь (локальный resolver `скоупа` → глобальный → как дано)
   /// и возвращает хэндл библиотеки, привязанный к этому `scope`.
   /// 
-  /// Сам `dlopen` не происходит ни здесь, ни вообще на стороне хоста: `клон`
+  /// Сам `dlopen` не происходит ни здесь, ни вообще на стороне хоста: `Zygote clone`
   /// загружает библиотеку лениво при первом вызове и кэширует по пути.
   fn load(&self, py: Python<'_>, libraryPath: String) -> PyResult<PyLib>
   {
@@ -703,7 +693,7 @@ impl Scope
   }
 }
 
-/// Адрес в пространстве клона для `scope.pointer(addr)`:
+/// Адрес в пространстве `Zygote clone` для `scope.pointer(addr)`:
 /// `int` (то, что вернул C — `signal()`/`calloc`, или `Memory.address()`),
 /// либо сам `Memory`/`chillffi.Pointer`.
 /// 

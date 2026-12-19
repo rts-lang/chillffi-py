@@ -1,11 +1,10 @@
 //!
 //! Здесь механизм питоновская функция как C function `pointer`.
 //!
-//! Тело уезжает в клон маршаленным кодом + `pickled`-окружением и исполняется там
-//! же, где живут данные. Хост-сторона — `buildCallbackSendable`, клон-сторона —
+//! Тело уезжает в `Zygote clone` маршаленным кодом + `pickled`-окружением и исполняется там
+//! же, где живут данные. Хост-сторона — `buildCallbackSendable`, сторона `Zygote clone` —
 //! `pyCallbackDecode` + `runCallbackPython`.
 //!
-// todo Клон требует уточнения что `Zygote clone`?
 // =================================================================================================
 use crate::scope::ScopeSlot;
 use chillffi::ffi::callback::addressing::{relativeOffsetOf, tagOf, typesTagOf};
@@ -20,7 +19,7 @@ use std::sync::Arc;
 // =================================================================================================
 
 // todo `сайта` плохое слово на русском здесь. Следует заменить на англи или что-то лучше.
-/// Тег сайта колбэка: декодер `pyCallbackDecode` применяется в клоне
+/// Тег сайта колбэка: декодер `pyCallbackDecode` применяется в `Zygote clone`
 /// только к `payload` с этим тегом.
 const CallbackSiteTag: &str = "chillffi-py:pyCallback";
 // todo desc
@@ -210,14 +209,14 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
   // -----------------------------------------------------------------------------------------------
 }
 
-// todo Клоне опять же стоит уточнить? `Zygote clone`? `Main zygote` тоже тут.
+// todo `Main zygote` тоже тут.
 //  Определения `worker` не существует.
 /// Хост-сторона: собирает `Sendable` из питоновской функции.
 ///
 /// Бит-копией тело переправить нельзя (`PyObject` — куча хоста), поэтому
 /// оно уезжает маршаленным кодом + `pickled`-окружением и исполняется в
-/// клоне тем же интерпретатором, что поднял `зиготу`. Указатели, которые C
-/// кладёт в аргументы, валидны в пространстве клона — тело разыменовывает
+/// `Zygote clone` тем же интерпретатором, что поднял `зиготу`. Указатели, которые C
+/// кладёт в аргументы, валидны в пространстве `Zygote clone` — тело разыменовывает
 /// их `ctypes`-ом.
 ///
 /// Ограничения (аналог `captures строго Copy` в `chillffi`):
@@ -226,10 +225,10 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
 ///   уезжает `pickle`-ом);
 /// 
 /// - Тело не должно звать `chillffi` (оно выполняется внутри C-вызова,
-///   `worker` клона занят); todo <--
+///   `worker` `Zygote clone` занят); todo <--
 ///
 /// todo traceback не пишется на самом деле? обещание-оправдывание?
-/// - Исключение Python → `traceback` в `stderr` клона → вызов возвращает
+/// - Исключение Python → `traceback` в `stderr` `Zygote clone` → вызов возвращает
 ///   `FFIError` (`a registered callback panicked`) — как паника `closure`
 ///   в `chillffi`.
 pub fn buildCallbackSendable(
@@ -257,7 +256,7 @@ pub fn buildCallbackSendable(
 
   // -----------------------------------------------------------------------------------------------
   // todo А без него оно игрушечное и нереально да?
-  // Тело: `marshal(code)` — то, что реально исполнится в клоне.
+  // Тело: `marshal(code)` — то, что реально исполнится в `Zygote clone`.
   let marshalMod: Bound<'_, PyModule> = py.import("marshal")?;
   let codeBytes: Vec<u8> = marshalMod.call_method1("dumps", (codeObj.clone(),))?.extract()?;
   if codeBytes.len() > CallbackCodeMax
@@ -344,7 +343,7 @@ pub fn buildCallbackSendable(
   // -----------------------------------------------------------------------------------------------
   // todo Тот же? какой тот же? выглядит как оправдание.
   // Тот же механизм, что у `callback!` внутри: fn-указатель декодера этого
-  // `.so` → смещение относительно `moduleBase`; клон разрешает его по своей базе
+  // `.so` → смещение относительно `moduleBase`; `Zygote clone` разрешает его по своей базе
   // того же `.so` и вызывает наш `decodeImpl`.
   type DecodeFnSignature = fn(u64, u64, &[u8]) -> Result<ErasedCallable, CallError>;
   let decodeFn: DecodeFnSignature = pyCallbackDecode;
@@ -365,7 +364,7 @@ pub fn buildCallbackSendable(
   // -----------------------------------------------------------------------------------------------
 }
 
-/// Клон-сторона: вызывается из `chillffi::ffi::callback::decode`
+/// Сторона `Zygote clone`: вызывается из `chillffi::ffi::callback::decode`
 /// (`worker.rs`, при `RegisterCallback`) через разрешённый по `moduleBase` `fn`-указатель.
 /// 
 /// Проверяет оба тега — как `decodeImpl` из `callback!` — и собирает
@@ -562,9 +561,9 @@ impl PyCallbackResult for FfiPointer
   }
 }
 
-/// Один C-аргумент → питоновский объект (под `GIL` клона).
+/// Один C-аргумент → питоновский объект (под `GIL` `Zygote clone`).
 /// 
-/// Указатель остаётся адресом клона — тело разыменовывает его `ctypes`-ом.
+/// Указатель остаётся адресом `Zygote clone` — тело разыменовывает его `ctypes`-ом.
 fn callbackArgToPython(
   py: Python<'_>,
   args: &DynamicList,
@@ -621,7 +620,7 @@ fn callbackArgToPython(
   })
 }
 
-/// Исполнение питоновского тела в клоне:
+/// Исполнение питоновского тела в `Zygote clone`:
 /// 
 /// - Распаковка `marshal`/`pickle`;
 /// 
@@ -732,7 +731,7 @@ fn runCallbackPython(
         Err(err) =>
         {
           // todo Тут написано `traceback`, но пишется только `{err}` (тип и сообщение), traceback нет?
-          // Исключение питоновского тела: `traceback` в `stderr` клона (виден
+          // Исключение питоновского тела: `traceback` в `stderr` `Zygote clone` (виден
           // на терминале), затем ошибка уходит как `CallbackPanicked` →
           // `FFIError` на хосте — зеркально панике `closure` в Rust.
           let stderr: Result<Bound<'_, PyAny>, _> =
@@ -778,7 +777,7 @@ fn callPyCallback<T: chillffi::ffi::types::primitive::FfiPrimitive + PyCallbackR
 }
 
 /// Хэндл зарегистрированного `колбэка` — проброс `chillffi::Callback`:
-/// кладётся в `.arg(...)` / прямой вызов, клон резолвит его в `code pointer`.
+/// кладётся в `.arg(...)` / прямой вызов, `Zygote clone` резолвит его в `code pointer`.
 #[pyclass(name = "Callback")]
 pub struct PyCallback
 {

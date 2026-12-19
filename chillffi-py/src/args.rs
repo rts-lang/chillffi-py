@@ -75,7 +75,7 @@ pub enum FfiArgValue
   
   // -----------------------------------------------------------------------------------------------
 
-  /// Сырой адрес в пространстве клона (`Value::Pointer`) — `scope.alloc()`.
+  /// Сырой адрес в пространстве `Zygote clone` (`Value::Pointer`) — `scope.alloc()`.
   Pointer(usize),
 
   // -----------------------------------------------------------------------------------------------
@@ -86,12 +86,12 @@ pub enum FfiArgValue
   // todo desc
   RawString(Vec<u8>),
 
-  /// `Value::String` — `utf8`-байты; клон передаст C как (`ptr`, `len`).
+  /// `Value::String` — `utf8`-байты; `Zygote clone` передаст C как (`ptr`, `len`).
   String(String),
 
   // -----------------------------------------------------------------------------------------------
 
-  /// Зарегистрированный в клоне колбэк (`Value::Function(id)`).
+  /// Зарегистрированный в `Zygote clone` колбэк (`Value::Function(id)`).
   /// 
   /// todo Он назывался `Function` в chillffi?
   Callback(FfiCallback),
@@ -100,7 +100,7 @@ pub enum FfiArgValue
 
   /// Структура по значению (`Value::Struct`) — `chillffi.StructValue([...])`.
   /// Поля — те же `FfiArgValue`; `worker` сериализует в транзитный буфер
-  /// (`structLayout` + `writeStructAt` на клоне). Полем строки могут быть только
+  /// (`structLayout` + `writeStructAt` на `Zygote clone`). Полем строки могут быть только
   /// `CString`/`RawString` (один указатель); голый `str` (`ptr`+`len`) полем быть
   /// не может — как в Rust.
   Struct(Vec<FfiArgValue>)
@@ -134,7 +134,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
     return Ok(FfiArgValue::Callback(callbackRef.borrow().handle));
   }
   
-  // Блок памяти клона (`scope.alloc`) → `Value::Pointer(address)`.
+  // Блок памяти `Zygote clone` (`scope.alloc`) → `Value::Pointer(address)`.
   if let Ok(memoryRef) = object.cast::<PyMemory>() {
     return Ok(FfiArgValue::Pointer(memoryRef.borrow().address));
   }
@@ -166,7 +166,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
     return Ok(FfiArgValue::RawString(b));
   }
   
-  // `str` → `String` (`ptr`+`len`): один питоновский аргумент, клон развернёт в два
+  // `str` → `String` (`ptr`+`len`): один питоновский аргумент, `Zygote clone` развернёт в два
   // C-аргумента (`const char*`, `size_t`) — как `&str` в Rust (`Value::String`).
   //
   // `NUL` внутри легален: длина идёт рядом, `NUL`-терминация не требуется.

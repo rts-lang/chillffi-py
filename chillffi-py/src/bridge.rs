@@ -125,8 +125,7 @@ pub fn callPointerWithScope(
 /// Загружает библиотеку в удерживаемом `scope` и зовёт её метод.
 /// 
 /// Один и тот же `scope` на всём протяжении `with`-блока (Scope Retention) —
-/// вызовы внутри блока живут в одном клоне.
-// todo Я бы уточнил, что не клоне а `Zygote clone`?
+/// вызовы внутри блока живут в одном `Zygote clone`.
 pub fn callExternalWithScope(
   slot: &ScopeSlot,
   libraryPath: &str,
@@ -172,8 +171,7 @@ pub fn callExternalStructWithScope(
 /// применяется здесь же, внутри заимствования (замыкание получает готовый билдер).
 /// 
 /// Всё исполняется на потоке скоупа (`ScopeSlot::withScope`):
-/// с другого потока вызов — ошибка, а не вызов в чужой клон.
-// todo Я бы уточнил, что не клоне а `Zygote clone`?
+/// с другого потока вызов — ошибка, а не вызов в чужой `Zygote clone`.
 fn withBuilder<R>(
   slot: &ScopeSlot,
   libraryPath: &str,
@@ -213,7 +211,7 @@ where
   slot.withScope(move |ffiScope: &FFIScope|
   {
     let scope: ChillScope<'_> = ffiScope.scope();
-    // Библиотека грузится на каждый вызов: `dlopen` клон кэширует по пути,
+    // Библиотека грузится на каждый вызов: `dlopen` `Zygote clone` кэширует по пути,
     // на стороне хоста — только реестр.
     let lib: Library<'_> = scope.load(&libraryPath)?;
     let mut builder: CallBuilder<'_, '_> = lib.call(&methodName);

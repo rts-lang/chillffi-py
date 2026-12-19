@@ -1,11 +1,9 @@
 //!
-//! Здесь механизм блока памяти в куче клона.
-// todo Уточнить какого клона. `Zygote clone`?
+//! Здесь механизм блока памяти в куче `Zygote clone`.
 //!
 //! `Memory` — проброс `AllocatedMemory` + `Scope::readMemory`/`writeMemory`:
-//! данные живут в `клоне`, хост читает/пишет их через `IPC`. Освобождение — RAII.
+//! данные живут в `Zygote clone`, хост читает/пишет их через `IPC`. Освобождение — RAII.
 //! 
-// todo Уточнить какого клона. `Zygote clone`?
 // =================================================================================================
 use crate::error::toPyErr;
 use crate::scope::ScopeSlot;
@@ -16,10 +14,9 @@ use pyo3::types::{PyAny, PyBytes, PyType};
 use std::sync::Arc;
 // =================================================================================================
 
-// todo Уточнить какого клона. `Zygote clone`?
-/// Блок памяти в куче клона — проброс `AllocatedMemory` + `Scope::readMemory` / `Scope::writeMemory`.
+/// Блок памяти в куче `Zygote clone` — проброс `AllocatedMemory` + `Scope::readMemory` / `Scope::writeMemory`.
 /// 
-/// Данные живут в `клоне`: C видит их по адресу `asPointer()`, хост читает/пишет через IPC.
+/// Данные живут в `Zygote clone`: C видит их по адресу `asPointer()`, хост читает/пишет через IPC.
 /// 
 /// Освобождение — `Scope::free` при сборке объекта или закрытии скоупа.
 ///
@@ -51,7 +48,7 @@ impl PyMemory
     self.length
   }
 
-  /// Адрес блока в пространстве клона (не хоста!).
+  /// Адрес блока в пространстве `Zygote clone` (не хоста!).
   // todo `не хоста!` выглядит как оправдание?
   fn address(&self) -> usize
   {
@@ -64,7 +61,7 @@ impl PyMemory
     self.address
   }
 
-  /// `AllocatedMemory::write`: пишет байты в клон (`Scope::writeMemory`).
+  /// `AllocatedMemory::write`: пишет байты в `Zygote clone` (`Scope::writeMemory`).
   fn write(&self, py: Python<'_>, data: Vec<u8>) -> PyResult<()>
   {
     self.checkOpen()?;
@@ -79,7 +76,7 @@ impl PyMemory
     }).map_err(toPyErr)?.map_err(toPyErr)
   }
 
-  /// `AllocatedMemory::read`: читает весь блок из клона (`Scope::readMemory`).
+  /// `AllocatedMemory::read`: читает весь блок из `Zygote clone` (`Scope::readMemory`).
   fn read(&self, py: Python<'_>) -> PyResult<Py<PyAny>>
   {
     self.checkOpen()?;
@@ -257,7 +254,7 @@ impl Drop for PyMemory
     {
       let address: usize = self.address;
       
-      // Ждём ответа клона с отпущенным `GIL` (`Drop` вызывается под `GIL`).
+      // Ждём ответа `Zygote clone` с отпущенным `GIL` (`Drop` вызывается под `GIL`).
       let slot: Arc<ScopeSlot> = self.slot.clone();
       Python::attach(|py| py.detach(move ||
       {

@@ -7,7 +7,7 @@
 //!   и вложенная `chillffi.Structure([...])`;
 //! 
 //! - Динамические — `scope.allocStruct` / `readDynamicStruct` /
-//!   `writeDynamicStruct` (`scope.rs`): раскладку считает `клон` — та же // todo Уточнить что за клон, `Zygote clone`?
+//!   `writeDynamicStruct` (`scope.rs`): раскладку считает `Zygote clone` — та же
 //!   ABI-математика `libffi`, что и у вызовов;
 //! 
 //! - По значению — `chillffi.StructValue([...])` в `.arg()` и
@@ -136,7 +136,7 @@ pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
 /// lib.pointSum.arg(point).result("i32")
 /// ```
 ///
-/// Поле-указатель — `chillffi.Pointer(...)` с адресом клона (`Memory.address()`
+/// Поле-указатель — `chillffi.Pointer(...)` с адресом `Zygote clone` (`Memory.address()`
 /// или адрес, вернувшийся от C). Строка-поле — `chillffi.CString(...)`/
 /// `bytes` (один указатель); голый `str` (ptr+len, два C-аргумента) полем
 /// быть не может — как в Rust (`Value::String cannot be a field`).
@@ -273,7 +273,7 @@ fn boundError(index: isize, len: usize) -> PyErr
 // Ядро → Python
 
 /// `StructValue`/`DynamicList` ядра → `PyStructValue` по форме, под которой
-/// клон читал поля.
+/// `Zygote clone` читал поля.
 /// 
 /// Каждое поле извлекается тем типом, каким его прочитали:
 /// `get::<i64>`, `get::<bool>`, `get::<Pointer>`, вложенное — `getStruct`.
@@ -389,7 +389,7 @@ fn toTypeErr(error: chillffi::ffi::errors::FFIError) -> PyErr
 }
 
 /// FFI-поля прочитанной структуры, восстановленные по форме (ширины — те,
-/// под которыми клон читал): `.arg()` примет её обратно без искажений.
+/// под которыми `Zygote clone` читал): `.arg()` примет её обратно без искажений.
 fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec<FfiArgValue>>
 {
   let mut fields: Vec<FfiArgValue> = Vec::with_capacity(shape.len());
