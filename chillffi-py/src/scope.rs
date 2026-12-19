@@ -47,13 +47,13 @@ use chillffi::ffi::allocatedMemory::AllocatedMemory;
 /// `Zygote clone`, который `FFIScope::enter` положил в `ZygoteStack` (`thread-local`) этого `потока`.
 struct BoundScope
 {
-  // todo desc
+  /// Идентификатор `скоупа`, общий со `ScopeSlot`.
   id: u64,
 
-  // todo desc
+  /// `FFIScope` ядра, введённый на этом `потоке`.
   ffiScope: FFIScope,
   
-  // todo desc
+  /// Флаг закрытия, общий со `ScopeSlot`: по нему запись снимается со стека.
   closed: Arc<AtomicBool>
 }
 
@@ -81,7 +81,7 @@ thread_local!
   static BoundScopes: RefCell<ThreadScopes> = const { RefCell::new(ThreadScopes(Vec::new())) };
 }
 
-// todo desc
+/// Сквозной счётчик `id` `скоупов`.
 static NextScopeId: AtomicU64 = AtomicU64::new(1);
 
 /// Снимает с вершины закрытые `скоупы`: `Zygote clone` умирает на потоке, где лежит его стек.
@@ -125,7 +125,7 @@ pub struct ScopeSlot
 
 impl ScopeSlot
 {
-  // todo desc
+  /// Пустой слот: владелец и `errno`-политика не заданы, `id` — из `NextScopeId`.
   fn new() -> Self
   {
     Self
@@ -278,7 +278,7 @@ impl ScopeSlot
   }
 }
 
-// todo desc
+/// Сообщение паники из `payload`: `&str`/`String`, иначе общий текст.
 fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 {
   if let Some(message) = payload.downcast_ref::<&str>() {
@@ -310,7 +310,7 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 #[pyclass(name = "Scope")]
 pub struct Scope
 {
-  // todo desc
+  /// Общий слот: с ним живут все хэндлы, выданные этим `Scope`.
   slot: Arc<ScopeSlot>
 }
 
@@ -328,7 +328,7 @@ impl Scope
     }
   }
 
-  // todo desc
+  /// Вход в `with`-блок: возвращает сам `Scope`.
   const fn __enter__(slf: Py<Self>) -> Py<Self>
   {
     slf
@@ -680,7 +680,7 @@ impl Scope
 
 impl Scope
 {
-  // todo desc
+  /// Ошибка, если `скоуп` закрыт.
   fn checkOpen(&self) -> PyResult<()>
   {
     if self.slot.isOpen() {

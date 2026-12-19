@@ -29,13 +29,13 @@ use std::sync::Arc;
 #[pyclass(name = "Memory")]
 pub struct PyMemory
 {
-  // todo desc
+  /// `scope`, в котором выделен блок.
   pub slot: Arc<ScopeSlot>,
 
-  // todo desc
+  /// Адрес блока в пространстве `Zygote clone`.
   pub address: usize,
 
-  // todo desc
+  /// Размер блока в байтах.
   pub length: usize
 }
 
@@ -225,7 +225,7 @@ impl PyMemory
     // ---------------------------------------------------------------------------------------------
   }
 
-  // todo desc
+  /// Отладка: адрес и длина.
   fn __repr__(&self) -> String
   {
     format!("<Memory address={:#x} length={}>", self.address, self.length)
@@ -234,7 +234,7 @@ impl PyMemory
 
 impl PyMemory
 {
-  // todo desc
+  /// Ошибка, если `скоуп` закрыт.
   fn checkOpen(&self) -> PyResult<()>
   {
     if self.slot.isOpen() {

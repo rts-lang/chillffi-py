@@ -22,11 +22,11 @@ use std::sync::Arc;
 /// Тег сайта колбэка: декодер `pyCallbackDecode` применяется в `Zygote clone`
 /// только к `payload` с этим тегом.
 const CallbackSiteTag: &str = "chillffi-py:pyCallback";
-// todo desc
+/// Лимит `marshal`-байткода тела колбэка.
 const CallbackCodeMax: usize = 4096;
-// todo desc
+/// Лимит `pickle`-байтов `__defaults__`.
 const CallbackDefaultsMax: usize = 512;
-// todo desc
+/// Лимит `pickle`-байтов снимка `__globals__`.
 const CallbackGlobalsMax: usize = 1024;
 
 // Коды типов в `payload` (своя кодировка — байты едят бит-копией).
@@ -56,37 +56,37 @@ const TagPointer: u8 = 14;
 #[derive(Clone, Copy)]
 struct PyCallbackState
 {
-  // todo desc
+  /// Число аргументов C-сигнатуры (до `8`).
   argCount: u8,
 
-  // todo desc
+  /// Коды типов аргументов (`Tag*`), длина — `argCount`.
   argTypes: [u8; 8],
 
-  // todo desc
+  /// Код типа результата (`TagNone` для `void`).
   returnType: u8,
 
-  // todo desc
+  /// Полезная длина `code`.
   codeLen: u32,
 
-  // todo desc
+  /// Полезная длина `defaults`.
   defaultsLen: u32,
 
-  // todo desc
+  /// Полезная длина `globals`.
   globalsLen: u32,
 
-  // todo desc
+  /// `marshal`-байткод тела функции.
   code: [u8; CallbackCodeMax],
 
-  // todo desc
+  /// `pickle` `__defaults__` — захваты через default-args.
   defaults: [u8; CallbackDefaultsMax],
 
-  // todo desc
+  /// `pickle` снимка `co_names ∩ __globals__` — захваты через глобальные имена.
   globals: [u8; CallbackGlobalsMax]
 }
 
 impl PyCallbackState
 {
-  // todo desc
+  /// Нулевое состояние: заполнение — в `buildCallbackSendable`.
   const fn empty() -> Self
   {
     Self
@@ -127,7 +127,7 @@ impl PyCallbackState
     }
   }
 
-  // todo desc
+  /// Код типа из `payload` → `Type` ядра (обратно `typeToken`).
   fn stateTagToType(tag: u8) -> Result<FfiType, CallError>
   {
     let token: &str = match tag
@@ -455,7 +455,7 @@ trait PyCallbackResult: Sized
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>;
 }
 
-// todo desc
+/// `void`-результат: значение питоновского вызова выбрасывается.
 impl PyCallbackResult for ()
 {
   fn fromRepr(_value: CallbackRepr) -> Result<Self, String>
@@ -471,7 +471,7 @@ macro_rules! implCallbackResultInt
   {
     impl PyCallbackResult for $ty
     {
-      // todo desc
+      /// `Int` — в диапазоне типа, `Bool` → `0/1`, `Float` — усечение, `None` — ошибка.
       fn fromRepr(value: CallbackRepr) -> Result<Self, String>
       {
         match value
@@ -501,7 +501,7 @@ implCallbackResultInt!(usize);
 
 impl PyCallbackResult for f32
 {
-  // todo desc
+  /// `Int`/`Float` — как число, `Bool` → `1.0/0.0`, `None` — ошибка.
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>
   {
     Ok(match value
@@ -516,7 +516,7 @@ impl PyCallbackResult for f32
 
 impl PyCallbackResult for f64
 {
-  // todo desc
+  /// `Int`/`Float` — как число, `Bool` → `1.0/0.0`, `None` — ошибка.
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>
   {
     Ok(match value
@@ -531,7 +531,7 @@ impl PyCallbackResult for f64
 
 impl PyCallbackResult for bool
 {
-  // todo desc
+  /// `Bool` — как есть, `Int` → `!= 0`, `Float` → `!= 0.0`, `None` — ошибка.
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>
   {
     Ok(match value
@@ -546,7 +546,7 @@ impl PyCallbackResult for bool
 
 impl PyCallbackResult for FfiPointer
 {
-  // todo desc
+  /// `Int` — адрес (отрицательный — ошибка), `None` → `NULL`, остальное — ошибка.
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>
   {
     match value
@@ -780,13 +780,13 @@ fn callPyCallback<T: chillffi::ffi::types::primitive::FfiPrimitive + PyCallbackR
 #[pyclass(name = "Callback")]
 pub struct PyCallback
 {
-  // todo desc
+  /// `scope`, в котором колбэк зарегистрирован.
   pub slot: Arc<ScopeSlot>,
 
-  // todo desc
+  /// Хэндл ядра (`id` регистрации) — кладётся в `.arg(...)`.
   pub handle: FfiCallback,
 
-  // todo desc
+  /// Сигнатура, под которой колбэк зарегистрирован.
   pub signature: String
 }
 
@@ -806,7 +806,7 @@ impl PyCallback
     self.slot.isOpen()
   }
 
-  // todo desc
+  /// Отладка: сигнатура и `id` хэндла.
   fn __repr__(&self) -> String
   {
     format!("<Callback '{}' id={:#x}>", self.signature, { self.handle.id() })

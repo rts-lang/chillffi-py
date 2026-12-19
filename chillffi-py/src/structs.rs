@@ -39,7 +39,7 @@ use pyo3::types::{PyAny, PyBool, PyBytes};
 #[pyclass(name = "Structure")]
 pub struct PyStructure
 {
-  // todo desc
+  /// Форма в представлении ядра (`Type::Struct`).
   pub(crate) t: FfiType
 }
 
@@ -55,7 +55,7 @@ impl PyStructure
     Ok(Self { t: FfiType::Struct(shape.into_boxed_slice()) })
   }
 
-  // todo desc
+  /// Отладка: `chillffi.Structure([...])`.
   fn __repr__(&self) -> String
   {
     typeRepr(&self.t)
@@ -217,7 +217,7 @@ impl PyStructValue
     }
   }
 
-  // todo desc
+  /// Отладка: прочитанная — значения, построенная — FFI-поля.
   fn __repr__(&self, py: Python<'_>) -> String
   {
     match &self.values
@@ -263,7 +263,7 @@ fn indexMax(index: isize, len: usize) -> PyResult<usize>
   Ok(index as usize)
 }
 
-// todo desc
+/// Ошибка выхода за границы списка полей.
 fn boundError(index: isize, len: usize) -> PyErr
 {
   PyRuntimeError::new_err(format!("field index {index} out of bounds (len {len})"))

@@ -60,7 +60,7 @@ macro_rules! typedInt
         self.value as i128
       }
 
-      // todo desc
+      /// Отладка: `chillffi.<имя>(<значение>)`.
       fn __repr__(&self) -> String
       {
         format!("chillffi.{}({})", $pyName, self.value as i128)
@@ -112,13 +112,13 @@ macro_rules! typedFloat
         self.value as f64
       }
 
-      // todo desc
+      /// Интероп с кодом, ждущим обычный `float`.
       const fn __float__(&self) -> f64
       {
         self.value as f64
       }
 
-      // todo desc
+      /// Отладка: `chillffi.<имя>(<значение>)`.
       fn __repr__(&self) -> String
       {
         format!("chillffi.{}({})", $pyName, self.value as f64)
@@ -134,7 +134,7 @@ typedFloat!(TypedF64, "F64", f64);
 #[pyclass(name = "Bool")]
 pub struct TypedBool
 {
-  // todo desc
+  /// Значение `bool`.
   value: bool
 }
 
@@ -148,20 +148,20 @@ impl TypedBool
     Self { value }
   }
 
-  // todo desc
+  /// Значение как Python `bool`.
   #[getter]
   const fn value(&self) -> bool
   {
     self.value
   }
 
-  // todo desc
+  /// Интероп с кодом, ждущим обычный `bool`.
   const fn __bool__(&self) -> bool
   {
     self.value
   }
 
-  // todo desc
+  /// Отладка: `chillffi.Bool(<значение>)`.
   fn __repr__(&self) -> String
   {
     format!("chillffi.Bool({})", self.value)
@@ -221,13 +221,13 @@ impl TypedPointer
     self.address
   }
 
-  // todo desc
+  /// Интероп с кодом, ждущим обычный `int` (адрес).
   const fn __int__(&self) -> usize
   {
     self.address
   }
 
-  // todo desc
+  /// Отладка: адрес в `0x`-форме.
   fn __repr__(&self) -> String
   {
     format!("chillffi.Pointer(0x{:x})", self.address)
@@ -248,7 +248,7 @@ impl TypedPointer
 #[pyclass(name = "CString")]
 pub struct TypedCString
 {
-  // todo desc
+  /// `NUL`-терминированные байты.
   text: std::ffi::CString
 }
 
@@ -279,7 +279,7 @@ impl TypedCString
     self.text.to_bytes().to_vec()
   }
 
-  // todo desc
+  /// Отладка: `chillffi.CString("...")`.
   fn __repr__(&self) -> String
   {
     format!("chillffi.CString({:?})", self.text.to_string_lossy())
@@ -293,7 +293,7 @@ impl TypedCString
 #[pyclass(name = "RawString")]
 pub struct TypedRawString
 {
-  // todo desc
+  /// Байты без `NUL`.
   bytes: Vec<u8>
 }
 
@@ -307,14 +307,14 @@ impl TypedRawString
     Self { bytes }
   }
 
-  // todo desc
+  /// Байты как Python `bytes`.
   #[getter]
   fn value(&self) -> Vec<u8>
   {
     self.bytes.clone()
   }
 
-  // todo desc
+  /// Отладка: `chillffi.RawString(b"...")`.
   fn __repr__(&self) -> String
   {
     format!("chillffi.RawString({:?})", self.bytes)
@@ -332,7 +332,7 @@ impl TypedRawString
 #[pyclass(name = "String")]
 pub struct TypedString
 {
-  // todo desc
+  /// `utf8`-строка.
   text: String
 }
 
@@ -346,14 +346,14 @@ impl TypedString
     Self { text }
   }
 
-  // todo desc
+  /// Строка как Python `str`.
   #[getter]
   fn value(&self) -> String
   {
     self.text.clone()
   }
 
-  // todo desc
+  /// Отладка: `chillffi.String("...")`.
   fn __repr__(&self) -> String
   {
     format!("chillffi.String({:?})", self.text)

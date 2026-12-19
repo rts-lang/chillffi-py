@@ -32,7 +32,7 @@ pub enum RetVal
   None
 }
 
-// todo desc
+/// `RetVal` → Python: `int`/`float`/`bool`/`None`.
 pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyResult<Py<PyAny>>
 {
   match outcome
@@ -185,14 +185,14 @@ where
   R: Send + 'static
 {
   // -----------------------------------------------------------------------------------------------
-  // todo desc стадии
+  // Проверка открытого `скоупа`.
   
   if !slot.isOpen() {
     return Err(FFIError::Other("scope is closed".to_string()));
   }
 
   // -----------------------------------------------------------------------------------------------
-  // todo desc стадии
+  // Граница фиксированной части вариативного вызова.
   
   let split: usize = fixedArgs.unwrap_or(args.len());
   if fixedArgs.is_some() && split >= args.len()
@@ -203,7 +203,7 @@ where
   }
 
   // -----------------------------------------------------------------------------------------------
-  // todo desc стадии
+  // Владельческие копии для `move`-замыкания.
 
   let libraryPath: String = libraryPath.to_string();
   let methodName: String = methodName.to_string();
@@ -246,16 +246,16 @@ where
 /// одинаковые финализаторы `.result::<T>()` / `.void()`.
 enum Expect<'a, 'g>
 {
-  // todo desc
+  /// Обычный вызов по символу.
   Normal(CallBuilder<'a, 'g>),
   
-  // todo desc
+  /// Вариативный вызов (после `.variadic()`).
   Variadic(VariadicCallBuilder<'a, 'g>)
 }
 
 impl<'a, 'g> Expect<'a, 'g>
 {
-  // todo desc
+  /// Читает результат заявленным `T`.
   fn result<T: chillffi::ffi::types::primitive::FfiPrimitive>(self) -> Result<T, FFIError>
   {
     match self
@@ -265,7 +265,7 @@ impl<'a, 'g> Expect<'a, 'g>
     }
   }
 
-  // todo desc
+  /// Запускает вызов и выбрасывает результат (`void`).
   fn void(self) -> Result<(), FFIError>
   {
     match self

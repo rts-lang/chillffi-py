@@ -80,10 +80,10 @@ pub enum FfiArgValue
 
   // -----------------------------------------------------------------------------------------------
 
-  // todo desc
+  /// Явный `chillffi.CString(...)` — один C-аргумент, `NUL`-терминированный буфер.
   CString(std::ffi::CString),
 
-  // todo desc
+  /// Явный `chillffi.RawString(...)` — один C-аргумент, байты без `NUL`.
   RawString(Vec<u8>),
 
   /// `Value::String` — `utf8`-байты; `Zygote clone` передаст C как (`ptr`, `len`).

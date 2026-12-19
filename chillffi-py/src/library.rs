@@ -29,10 +29,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[pyclass(name = "Library")]
 pub struct PyLib
 {
-  // todo desc
+  /// `scope`, в котором загружена библиотека.
   pub slot: Arc<ScopeSlot>,
 
-  // todo desc
+  /// Резолвнутый путь (`scope.load`).
   pub path: String,
 
   /// `Library::unload` забирает `self` — после него хэндл использовать нельзя.
@@ -117,7 +117,7 @@ impl PyLib
 
 impl PyLib
 {
-  // todo desc
+  /// Ошибка, если библиотека выгружена (`unload()`).
   fn checkLoaded(&self) -> PyResult<()>
   {
     if self.unloaded.load(Ordering::SeqCst) {
@@ -413,11 +413,11 @@ impl PyCall
     py.detach(move || match target
     {
       Target::Named { path, name } =>
-      { // todo desc
+      { // Вызов по символу библиотеки.
         callExternalWithScope(&slot, &path, &name, args, fixedArgs, &expect, errno)
       }
       Target::Pointer { address } =>
-      { // todo desc
+      { // Вызов по адресу.
         callPointerWithScope(&slot, address, args, &expect, errno)
       }
     })
@@ -444,7 +444,7 @@ impl PyCall
     py.detach(move || match target
     {
       Target::Named { path, name } =>
-      { // todo desc
+      { // Вызов по символу, результат — структура по значению.
         callExternalStructWithScope(&slot, &path, &name, args, fixedArgs, errno, fields)
       }
       Target::Pointer { .. } =>
