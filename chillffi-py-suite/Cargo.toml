@@ -1,4 +1,19 @@
-# Это крейт примеров и питон-тестов для `chillffi-py`.
+#
+# Это крейт примеров и тестов на Python для `chillffi-py`.
+#
+# Эти две темы обьединены здесь, потому что они используют очень похожие механизмы работы.
+#
+#
+# У примеров и тестов могут быть C код для запуска, они могут лежать рядом и будут собраны при запуске.
+#
+# При запуске `venv` и сборка происходит автоматически.
+#
+#
+# - Примеры — `examples/<имя>/main.py`. Их запускает `examples/run.rs`;
+#
+# - Тесты — `tests/<имя>/main.py`. Их запускает `tests/suite.rs`.
+#
+# ======================================================================================================================
 
 [package]
 name = "chillffi-py-suite"
@@ -15,40 +30,9 @@ publish = false
 autobins = false
 autotests = false
 autobenches = false
-autoexamples = false # Примеров-таргетов у `cargo` нет: примеры — питон-скрипты `examples/<имя>/main.py`.
+autoexamples = false
 
 # ======================================================================================================================
-# Всё питон-стороннее живёт здесь: примеры, питон-тесты и общий механизм их
-# запуска.
-#
-# - Примеры — `examples/<имя>/main.py` (рядом могут лежать C-помощники), их
-#   гоняет таргет `examples/run.rs` (`cargo ex` / `cargo exs` / `cargo exv`);
-#
-# - Питон-тесты — `tests/<имя>/main.py`, их гоняет таргет `tests/suite.rs`
-#   со своим harness (`harness = false`) — это обычная программа со своим
-#   `main` и кодом возврата, упавший питон-тест валит `cargo test`;
-#
-# - Сам механизм — подготовка окружения (C-помощники, `venv`, сборка и
-#   установка модуля), запуск питон-скриптов и слова в выводе прогона — лежит
-#   в `src/lib.rs` этого же крейта. Таргеты отличаются только контрактом
-#   аргументов (`cargo ex/exs/exv` у примеров, `cargo test/testv` у тестов) и
-#   словами в выводе (`example` / `test`), поэтому общий код и не дублируется.
-#
-# Почему не build.rs: `cargo build` и `cargo run`/`cargo test` надо вести
-# по-разному (сборка — быстро и чисто, запуск примера или теста — с полным
-# окружением), а разделить их внутри build.rs штатно нельзя:
-#
-#   * `#[cfg(test)]` в build.rs не работает — Cargo собирает build-скрипт
-#     обычным бинарником и никогда — с `--test`;
-#   * `PROFILE` = "debug" и при `cargo build`, и при `cargo test`;
-#   * `CARGO_CFG_TEST` не существует.
-#
-# Каталог `tests/` Cargo компилирует только при `cargo test`, а примеры — только
-# при `cargo run --example`: это и есть разделение `cargo build` / `cargo test`.
-# Никакого build.rs не требуется.
-#
-# Крейт включён в `default-members` воркспейса, поэтому `cargo test` в корне
-# репозитория собирает и запускает таргет `suite`.
 
 [lib]
 path = "src/lib.rs"
@@ -70,12 +54,12 @@ path = "examples/run.rs"
 
 serde_json = "1"
 # Parses `--message-format=json` output of the nested `cargo build --lib` to
-# locate the built cdylib artifact (the same channel maturin/neon use).
+# locate the built `cdylib` artifact (the same channel maturin/neon use).
 
 [target.'cfg(windows)'.dependencies]
 
 cc = "1.2"
-# Locates cl.exe/link.exe on Windows (the harness compiles the C helper libraries
+# Locates `cl.exe`/`link.exe` on Windows (the harness compiles the C helper libraries
 # for the examples and python tests); unused elsewhere.
 
 # ======================================================================================================================
