@@ -1,13 +1,11 @@
 """
 `callPointer` — зеркало `chillffi/examples/callPointer/main.rs`.
 
-todo Уточнить клонов
-
 `scope.pointer(адрес)` — старт цепочки по известному адресу, без `dlopen`:
 адрес вернулся из предыдущего вызова C (signal() отдаёт прежний handler)
 или прочитан из памяти (таблица диспетчеризации). Адрес живёт в пространстве
-клона — из питона напрямую его не позвать (ctypes даёт адреса хоста, они
-в клоне невалидны), только через FFI в клоне.
+`Zygote clone` — из питона напрямую его не позвать (ctypes даёт адреса хоста, они
+в `Zygote clone` невалидны), только через FFI в `Zygote clone`.
 
 Возвращает тот же `CallBuilder`, что и `lib.имя`; тип результата объявляет
 финализатор. Rust-соответствия (дальше — обычная цепочка; в Rust у
@@ -30,17 +28,17 @@ sys.path.insert(0, os.path.join(TestDir, "platform"))
 import chillffi # noqa: E402
 from platformData import LibcPath, SignalNumber # noqa: E402
 
-# Адрес буфера клона для roundtrip-теста — глобал, чтобы тело колбэка todo Уточнить клон
+# Адрес буфера `Zygote clone` для roundtrip-теста — глобал, чтобы тело колбэка
 # захватило его снимком при регистрации (как Rust-замыкание захватывает `addr`).
 HandlerAddress: int = 0
 
 # ======================================================================================================================
 # Вызов по адресу, который вернул `signal()`.
 
-# Rust: `println!` внутри замыкания — печать из клона доходит до хоста (stderr). todo Уточнить клон
+# Rust: `println!` внутри замыкания — печать из `Zygote clone` доходит до хоста (stderr).
 def signalHandlerBody(signum: int) -> None:
   import sys
-  # На Windows stderr клона может быть недоступен: исключение из `write` стало бы todo Уточнить клон
+  # На Windows stderr `Zygote clone` может быть недоступен: исключение из `write` стало бы
   # паникой колбэка (`a registered callback panicked`). Печать — только пример.
   try:
     sys.stderr.write("[handler] called directly via scope.pointer(...), signum = %d\n" % signum)
@@ -63,7 +61,7 @@ def callPointerOnSignalReturnedHandler() -> None:
 
     # Снимаем обработчик (`SIG_DFL`) и забираем то, что `signal()` отдаёт как
     # `прежний` — ровно адрес, который установили строкой выше. Адрес —
-    # в пространстве клона, наружу его не достать, только позвать через FFI. todo Уточнить клон
+    # в пространстве `Zygote clone`, наружу его не достать, только позвать через FFI.
     old: int = libc.signal.arg(chillffi.I32(SignalNumber)) \
       .arg(chillffi.Pointer(0)).result(chillffi.Pointer)
 
@@ -73,16 +71,16 @@ def callPointerOnSignalReturnedHandler() -> None:
   print("ok: the pointer signal() returned was a real, callable callback")
 
 # ======================================================================================================================
-# Тот же адрес + запись в память клона — зеркало unit-теста todo Уточнить клон
+# Тот же адрес + запись в память `Zygote clone` — зеркало unit-теста
 # `chillffi/src/ffi/scope.rs::callPointerAndCallvPointerRoundtrip`.
 
-# Rust: `unsafe{ *(addr as *mut i32) = signum; }` — deref в клоне. todo Уточнить клон
+# Rust: `unsafe{ *(addr as *mut i32) = signum; }` — deref в `Zygote clone`.
 def roundtripHandler(signum: int) -> None:
   import ctypes
   ctypes.c_int.from_address(HandlerAddress).value = signum
 
 # Адрес, который вернул `signal()`, — настоящий code `pointer` колбэка: запись
-# через него видна в буфере клона; захват errno (`.errno().result()`) todo Уточнить клон
+# через него видна в буфере `Zygote clone`; захват errno (`.errno().result()`)
 # не ломает обычный вызов.
 def callPointerAndCallvPointerRoundtrip() -> None:
   global HandlerAddress

@@ -3,7 +3,7 @@
 
 `FFIScope::enter` — то же самое, что `ffi!`, но жизненным циклом скоупа
 управляешь сам. В Python аналог — блок `with chillffi.Scope() as scope:`:
-внутри блока живёт один клон (Scope Retention), снаружи — следующий. todo Уточнить клон
+внутри блока живёт один `Zygote clone` (Scope Retention), снаружи — следующий.
 """
 # ======================================================================================================================
 
@@ -28,9 +28,9 @@ from platformData import ( # noqa: E402
 
 # Один `scope` — несколько операций.
 #
-# `stat("/etc/hostname")` через libc: out-параметр в буфере клона, размер todo Уточнить клон
+# `stat("/etc/hostname")` через libc: out-параметр в буфере `Zygote clone`, размер
 # файла читается из него по смещению `st_size`. И `load`, и `alloc`, и вызов
-# stat идут в одном клоне — pid клона не меняется от вызова к вызову todo Уточнить клон
+# stat идут в одном `Zygote clone` — pid `Zygote clone` не меняется от вызова к вызову
 # (в Rust это и есть `FFIScope::enter`).
 def retainedScopeAcrossMultipleOperations() -> None:
   with chillffi.Scope() as scope:
@@ -46,7 +46,7 @@ def retainedScopeAcrossMultipleOperations() -> None:
 
     bytesOut: bytes = statMem.read()
 
-    # Тот же клон: `pid` не изменился. todo Уточнить клон
+    # Тот же `Zygote clone`: `pid` не изменился.
     clonePidAgain: int = getattr(libc, GetPidSymbolName).result("i32")
     assert clonePidAgain == clonePid, f"scope retention broken: {clonePid} != {clonePidAgain}"
 

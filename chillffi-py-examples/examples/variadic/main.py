@@ -49,7 +49,7 @@ def sprintfVariadic() -> None:
 #
 # Rust: `FFIError::BadArgument` (`nfixedargs` >= 1). В Python проверка сделана
 # на стороне обвязки (`PyCall::variadic` и `prepared()` на финализаторе),
-# поэтому это `RuntimeError`, а не `FFIError` из клона. todo Уточнить клон
+# поэтому это `RuntimeError`, а не `FFIError` из `Zygote clone`.
 def variadicWithoutFixedArgsFails() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(SprintfLibPath)

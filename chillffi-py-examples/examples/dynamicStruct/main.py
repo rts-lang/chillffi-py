@@ -5,13 +5,13 @@
 (`chillffi.I32`, `chillffi.Pointer`, ...) и `chillffi.Structure([...])`,
 Rust-типа (и питоновского класса раскладки) не требуется.
 
-Размер, смещения и выравнивание считает клон той же ABI-математикой `libffi`, todo Уточнить клон
+Размер, смещения и выравнивание считает `Zygote clone` той же ABI-математикой `libffi`,
 что и вызовы:
 - `scope.allocStruct([...])`;
 - `scope.readDynamicStruct(addr, [...])`;
 - `scope.writeDynamicStruct(...)`.
 
-Поля-указатели — `chillffi.Pointer(...)` с адресом клона; todo Уточнить клон
+Поля-указатели — `chillffi.Pointer(...)` с адресом `Zygote clone`;
 чтение массива по указателю — `scope.readMemory`.
 """
 # ======================================================================================================================
@@ -40,7 +40,7 @@ DynamicDir: str = os.path.join(TestDir, "dynamicStruct")
 # Rust: `Scope::readDynamicStruct(mem.address(), &[Type::I64, Type::I64])`.
 #
 # Форма — список классов (`chillffi.I32`, ...); поля возвращаются тем типом, под которым
-# их прочитал клон (`fields.get(0)` -> int). Без `struct.Struct`: раскладку todo Уточнить клон
+# их прочитал `Zygote clone` (`fields.get(0)` -> int). Без `struct.Struct`: раскладку
 # и смещения считает движок ядра.
 def readDynamicStruct() -> None:
   with chillffi.Scope() as scope:
@@ -76,9 +76,9 @@ def readDynamicStruct() -> None:
 #
 # Rust: `Scope::allocStruct(&dataShape)` + `Scope::writeDynamicStruct(...)`.
 #
-# Размер структуры не считается на вызывающем: его отдаёт клон (ABI-математика, todo Уточнить клон
+# Размер структуры не считается на вызывающем: его отдаёт `Zygote clone` (ABI-математика,
 # `4` байта `int` + `4` байта выравнивания + `8` байт указателя = `16` на x86_64).
-# Поле-указатель — `chillffi.Pointer(valuesMem)` с адресом клона. todo Уточнить клон
+# Поле-указатель — `chillffi.Pointer(valuesMem)` с адресом `Zygote clone`.
 def structAsCallParameter() -> None:
   dataShape: list = [chillffi.I32, chillffi.Pointer]
   values: tuple[int, ...] = (10, 20, 30)

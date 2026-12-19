@@ -117,9 +117,9 @@ def typedStrings() -> None:
 
 # ======================================================================================================================
 
-# `Pointer`: адреса действуют в пространстве клона; `NULL` — легальный указатель. todo Уточнить клон
+# `Pointer`: адреса действуют в пространстве `Zygote clone`; `NULL` — легальный указатель.
 #
-# `fill`: запись в память клона по адресу (`Memory` или адрес от C); `isNull`: `NULL`. todo Уточнить клон
+# `fill`: запись в память `Zygote clone` по адресу (`Memory` или адрес от C); `isNull`: `NULL`.
 #
 def typedPointers() -> None:
   with chillffi.Scope() as scope:
@@ -128,7 +128,7 @@ def typedPointers() -> None:
 
     mem: chillffi.Memory = scope.alloc(8)
 
-    # Pointer(mem) и Pointer(mem.address()) — одно и то же: адрес клона.
+    # Pointer(mem) и Pointer(mem.address()) — одно и то же: адрес `Zygote clone`.
     libtyped.fill.arg(chillffi.Pointer(mem)).arg(chillffi.Usize(8)).arg(chillffi.I8(ord("A"))).result()
     filled: bytes = mem.read()
     libtyped.fill.arg(chillffi.Pointer(mem.address())).arg(chillffi.Usize(4)).arg(chillffi.I8(ord("B"))).result()

@@ -3,9 +3,9 @@
 
 Четыре границы владения при переносе данных через изоляцию FFI.
 
-1. **Данные питона** — живут на стороне хоста, копируются в клон на время одного todo Уточнить клон
+1. **Данные питона** — живут на стороне хоста, копируются в `Zygote clone` на время одного
    вызова. C не должен хранить указатель после возврата вызова.
-2. **Аллокация chillffi** (`scope.alloc` -> `Memory`) — память в куче клона, todo Уточнить клон
+2. **Аллокация chillffi** (`scope.alloc` -> `Memory`) — память в куче `Zygote clone`,
    принадлежит нам, освобождается сама (Drop объекта / закрытие скоупа).
 3. **Аллокация C, освобождаем мы** (`strdup` + `scope.readMemory`/`scope.free`) —
    C аллоцировал, мы отпускаем тем же аллокатором (`Scope::free` под ним).
@@ -58,7 +58,7 @@ def rustOwnedInput() -> None:
 
 # 2. Аллокация chillffi (`scope.alloc`).
 #
-# `scope.alloc` просит клон сделать `malloc` у себя на куче и отдаёт адрес. todo Уточнить клон
+# `scope.alloc` просит `Zygote clone` сделать `malloc` у себя на куче и отдаёт адрес.
 # Нужен, когда нужен буфер, в который C пишет (out-параметры, структуры),
 # или который мы передаём в несколько вызовов внутри одного скоупа.
 #
@@ -133,9 +133,9 @@ def chillffiAlignedAllocation() -> None:
 # Rust: `Scope::readMemory` / `Scope::writeMemory` / `Scope::free`;
 #
 # Python: `scope.readMemory(addr, n)` / `scope.writeMemory(addr, bytes)` /
-# `scope.free(addr)` — тот же набор по произвольному адресу клона todo Уточнить клон
+# `scope.free(addr)` — тот же набор по произвольному адресу `Zygote clone`
 # (`Memory.read`/`write` работает только по своему блоку). Адрес —
-# из пространства клона (то, что вернул `strdup`), передаётся как `int`. todo Уточнить клон
+# из пространства `Zygote clone` (то, что вернул `strdup`), передаётся как `int`.
 def cAllocationWeFree() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)

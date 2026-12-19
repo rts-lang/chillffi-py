@@ -1,5 +1,5 @@
 """
-`gilRelease` — пока клон занят долгим вызовом, `GIL` отпущен: другие потоки Python не встают. todo Уточнить клон
+`gilRelease` — пока `Zygote clone` занят долгим вызовом, `GIL` отпущен: другие потоки Python не встают.
 
 `scope` привязан к потоку, поэтому долгий вызов делает сам хозяин скоупа, а фоновый
 поток `тикает` каждую миллисекунду и записывает самую долгую паузу между тиками.
@@ -20,7 +20,7 @@ from platformData import platformExt # noqa: E402
 
 # ======================================================================================================================
 
-# Сколько клон занят долгим вызовом. todo Уточнить клон
+# Сколько `Zygote clone` занят долгим вызовом.
 BusyMillis: int = 400
 
 # Допустимая пауза других потоков. Заметно меньше `BusyMillis`:
@@ -29,7 +29,7 @@ MaxPauseSeconds: float = 0.15
 
 # ======================================================================================================================
 
-# Долгий вызов в клоне на потоке скоупа; возвращает самую долгую паузу `тикающего` потока. todo Уточнить клон
+# Долгий вызов в `Zygote clone` на потоке скоупа; возвращает самую долгую паузу `тикающего` потока.
 def measurePause() -> float:
   state: dict = {"stop": False, "maxGap": 0.0}
 
@@ -44,7 +44,7 @@ def measurePause() -> float:
   with chillffi.Scope() as scope:
     scope.addSearchPath(GilReleaseDir)
     lib: chillffi.Library = scope.load(platformExt("libgilRelease"))
-    lib.sleepMillis.arg(chillffi.U32(1)).result() # Клон создан до замера.
+    lib.sleepMillis.arg(chillffi.U32(1)).result() # `Zygote clone` создан до замера.
 
     tickThread: threading.Thread = threading.Thread(target=ticker)
     tickThread.start()

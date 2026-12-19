@@ -52,7 +52,7 @@ ChillffiExport int8_t firstByte(const char *s, size_t len)
   return len > 0 ? (int8_t)s[0] : 0;
 }
 
-// Pointers: write into the clone's memory by address;
+// Pointers: write into the `Zygote clone`'s memory by address;
 // NULL is distinguished honestly.
 ChillffiExport void fill(char *p, size_t n, char c)
 {

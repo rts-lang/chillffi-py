@@ -8,7 +8,7 @@
   #define ChillffiExport
 #endif
 
-// Долгий C-вызов: блокирует клон на `millis` миллисекунд (клон занят, пока он не вернётся).
+// Долгий C-вызов: блокирует `Zygote clone` на `millis` миллисекунд (`Zygote clone` занят, пока он не вернётся).
 ChillffiExport void sleepMillis(uint32_t millis)
 {
 #ifdef _WIN32
