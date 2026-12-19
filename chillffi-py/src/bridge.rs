@@ -98,7 +98,7 @@ pub fn callPointerWithScope(
       "void" => typedCall!(()).map(|_| RetVal::None),
       "f64" | "double" => typedCall!(f64).map(RetVal::Float),
       "f32" | "float" => typedCall!(f32).map(|v| RetVal::Float(f64::from(v))),
-      // todo `long` — это `i64` только на Unix; в MSVC `long` 32 бита. Так задумано?
+      // todo `long` — это `i64` только на Unix; в `MSVC` `long` 32 бита. Так задумано?
       "i64" | "long" => typedCall!(i64).map(RetVal::Int),
       "i32" | "int" => typedCall!(i32).map(|v| RetVal::Int(i64::from(v))),
       "i16" => typedCall!(i16).map(|v| RetVal::Int(i64::from(v))),

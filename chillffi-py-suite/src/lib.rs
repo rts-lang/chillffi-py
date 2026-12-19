@@ -40,10 +40,9 @@ use std::process::{Command, ExitCode, ExitStatus};
 //
 // - `#[cfg(test)]` в `build.rs` не работает: Cargo компилирует build-скрипт
 //   обычным бинарником и никогда — с `--test`, поэтому `cfg(test)` там всегда false;
-// - `PROFILE` = "debug" и при `cargo build`, и при `cargo run` (Cargo Book:
-//   "PROFILE — release for release builds, debug for other builds");
-// - `CARGO_CFG_TEST` не существует (Cargo Book: "Some cfg values like test are not
-//   available").
+// - `PROFILE` = `debug` и при `cargo build`, и при `cargo run` (Cargo Book:
+//   `PROFILE — release for release builds, debug for other builds`);
+// - `CARGO_CFG_TEST` не существует (Cargo Book: `Some cfg values like test are not available`).
 //
 // Поэтому всё окружение готовится в рантайме: обычная сборка остаётся чистой.
 //
@@ -119,9 +118,11 @@ impl Harness
 {
   /// Обвязка по каталогу скриптов: `Harness::at(&examplesDir())` у крейта
   /// примеров, `Harness::at(&testsDir())` у крейта тестов.
-  pub fn at(scripts: &Path) -> Harness
+  pub fn at(scripts: &Path) -> Self
   {
-    Harness { scripts: scripts.to_path_buf() }
+    Self {
+      scripts: scripts.to_path_buf()
+    }
   }
 
   /// Путь к скрипту: `<каталог скриптов>/<имя>/main.py`.
@@ -574,8 +575,8 @@ impl Harness
       return Ok(());
     }
 
-    // Каталог для `.obj`/`.lib` на Windows: у таргета нет `OUT_DIR` (это привилегия
-    // build-скриптов), поэтому свой — рядом с остальными тестовыми артефактами.
+    // Каталог для `.obj`/`.lib` на Windows: у таргета нет `OUT_DIR`
+    // (это привилегия build-скриптов), поэтому свой — рядом с остальными тестовыми артефактами.
     #[cfg(windows)]
     let _ = fs::create_dir_all(self.objDir());
 

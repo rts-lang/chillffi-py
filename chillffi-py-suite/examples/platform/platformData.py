@@ -113,8 +113,8 @@ class Windows:
   IsMacos = False
   IsWindows = True
 
-  # `ucrtbase.dll` — тот же CRT, с которым собран сам тулчейн Rust, поэтому
-  # `errno`, который видит chillffi, и `errno` этих функций — один и тот же.
+  # `ucrtbase.dll` — тот же `CRT`, с которым собран сам тулчейн Rust, поэтому
+  # `errno`, который видит `chillffi`, и `errno` этих функций — один и тот же.
   LibcPath = "ucrtbase.dll"
   LibmPath = "ucrtbase.dll"
 
@@ -125,7 +125,7 @@ class Windows:
   EtcHostnameCString = "C:\\Windows\\System32\\drivers\\etc\\hosts"
   StatSymbolName = "_stat64"
 
-  # UCRT экспортирует POSIX-подобные вызовы с подчёркиванием.
+  # `UCRT` экспортирует `POSIX`-подобные вызовы с подчёркиванием.
   OpenSymbolName = "_open"
   CloseSymbolName = "_close"
   ReadSymbolName = "_read"
@@ -134,13 +134,13 @@ class Windows:
   StrdupSymbolName = "_strdup"
   GetPidSymbolName = "_getpid"
 
-  # В UCRT нет `clock_gettime` — `GetSystemTimeAsFileTime` пишет `FILETIME`
+  # В `UCRT` нет `clock_gettime` — `GetSystemTimeAsFileTime` пишет `FILETIME`
   # (`u64` тиков по 100нс от `1601-01-01`) вместо timespec из двух полей.
   TimeLibPath = "kernel32.dll"
   TimeSymbolName = "GetSystemTimeAsFileTime"
   FileTimeUnixEpoch = 116444736000000000
 
-  # SIGUSR1 тут нет; UCRT принимает SIGTERM.
+  # `SIGUSR1` тут нет; `UCRT` принимает `SIGTERM`.
   SignalNumber = 15 # SIGTERM
 
   SprintfLibPath = "ntdll.dll"

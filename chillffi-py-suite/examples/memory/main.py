@@ -72,7 +72,7 @@ def chillffiAllocation() -> None:
     pipe = getattr(libc, PipeSymbolName)
     fdsMem: chillffi.Memory = scope.alloc(8)
     # Rust: `#[cfg(windows)]` — `_pipe(int *pfds, unsigned psize, int textmode)`:
-    # размер буфера и режим (`_O_BINARY`) обязательны, иначе CRT падает (fast fail).
+    # размер буфера и режим (`_O_BINARY`) обязательны, иначе `CRT` падает (fast fail).
     if IsWindows:
       result: int = pipe.arg(fdsMem).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result("i32")
     else:

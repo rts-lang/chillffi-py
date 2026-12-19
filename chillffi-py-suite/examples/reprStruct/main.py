@@ -44,7 +44,7 @@ else:
       sinceEpoch: int = max(0, self.ticks - FileTimeUnixEpoch)
       return (sinceEpoch // 10_000_000, (sinceEpoch % 10_000_000) * 100)
 
-# Обычный 16-байтный POD, не привязанный к раскладке ОС (Sample в Rust).
+# Обычный 16-байтный `POD`, не привязанный к раскладке ОС.
 class Sample(ctypes.Structure):
   _fields_ = [("a", ctypes.c_int64), ("b", ctypes.c_int64)]
 
@@ -73,7 +73,7 @@ def manualByteParsing() -> None:
 
 # То же самое через `readStruct` — без ручного разбора байт.
 #
-# Rust: `mem.readStruct::<Clock>()` — раскладку берёт из `#[repr(C)]` POD.
+# Rust: `mem.readStruct::<Clock>()` — раскладку берёт из `#[repr(C)]` `POD`.
 # Здесь `mem.readStruct(Clock)`: читаются только байты, которые нужны типу
 # (`ctypes.sizeof(Clock)`, как `size_of::<T>()` в Rust), размер блока
 # проверяется с тем же текстом ошибки.

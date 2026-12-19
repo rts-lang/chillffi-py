@@ -5,7 +5,7 @@
 (`chillffi.I32`, `chillffi.Pointer`, ...) и `chillffi.Structure([...])`,
 Rust-типа (и питоновского класса раскладки) не требуется.
 
-Размер, смещения и выравнивание считает `Zygote clone` той же ABI-математикой `libffi`,
+Размер, смещения и выравнивание считает `Zygote clone` той же `ABI`-математикой `libffi`,
 что и вызовы:
 - `scope.allocStruct([...])`;
 - `scope.readDynamicStruct(addr, [...])`;
@@ -76,8 +76,9 @@ def readDynamicStruct() -> None:
 #
 # Rust: `Scope::allocStruct(&dataShape)` + `Scope::writeDynamicStruct(...)`.
 #
-# Размер структуры не считается на вызывающем: его отдаёт `Zygote clone` (ABI-математика,
-# `4` байта `int` + `4` байта выравнивания + `8` байт указателя = `16` на x86_64).
+# Размер структуры не считается на вызывающем: его отдаёт `Zygote clone`
+# (`ABI`-математика, `4` байта `int` + `4` байта выравнивания + `8` байт указателя = `16` на x86_64).
+#
 # Поле-указатель — `chillffi.Pointer(valuesMem)` с адресом `Zygote clone`.
 def structAsCallParameter() -> None:
   dataShape: list = [chillffi.I32, chillffi.Pointer]

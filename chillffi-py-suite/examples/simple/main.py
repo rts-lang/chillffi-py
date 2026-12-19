@@ -38,7 +38,7 @@ def sqrt() -> None:
 # не экспортирует, поэтому здесь грузим `libc`. Тип результата объявляет
 # финализатор (`.result("i32")`), как в Rust-примере `result::<i32>()`:
 # без явного `i32` отрицательный `-5` читался бы как `4294967291` — старшие биты
-# rax вне ABI-контракта.
+# rax вне `ABI`-контракта.
 def multipleCallsSameScope() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)

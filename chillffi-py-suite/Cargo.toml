@@ -25,7 +25,7 @@ autoexamples = false # Примеров-таргетов у `cargo` нет: пр
 #   гоняет таргет `examples/run.rs` (`cargo ex` / `cargo exs` / `cargo exv`);
 #
 # - Питон-тесты — `tests/<имя>/main.py`, их гоняет таргет `tests/suite.rs`
-#   со СВОИМ harness (`harness = false`) — это обычная программа со своим
+#   со своим harness (`harness = false`) — это обычная программа со своим
 #   `main` и кодом возврата, упавший питон-тест валит `cargo test`;
 #
 # - Сам механизм — подготовка окружения (C-помощники, `venv`, сборка и
@@ -36,14 +36,14 @@ autoexamples = false # Примеров-таргетов у `cargo` нет: пр
 #
 # Почему не build.rs: `cargo build` и `cargo run`/`cargo test` надо вести
 # по-разному (сборка — быстро и чисто, запуск примера или теста — с полным
-# окружением), а разделить их внутри build.rs штатно НЕЛЬЗЯ:
+# окружением), а разделить их внутри build.rs штатно нельзя:
 #
 #   * `#[cfg(test)]` в build.rs не работает — Cargo собирает build-скрипт
 #     обычным бинарником и никогда — с `--test`;
 #   * `PROFILE` = "debug" и при `cargo build`, и при `cargo test`;
 #   * `CARGO_CFG_TEST` не существует.
 #
-# Каталог `tests/` Cargo компилирует ТОЛЬКО при `cargo test`, а примеры — только
+# Каталог `tests/` Cargo компилирует только при `cargo test`, а примеры — только
 # при `cargo run --example`: это и есть разделение `cargo build` / `cargo test`.
 # Никакого build.rs не требуется.
 #

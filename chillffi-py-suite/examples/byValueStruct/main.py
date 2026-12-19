@@ -74,7 +74,7 @@ def pointTranslate() -> None:
 # Структура больше `16` байт.
 #
 # Rust: `struct Big { double a, b, c; int32_t tag; }` — уходит через
-# память/стек, классификацию ABI делает `libffi`.
+# память/стек, классификацию `ABI` делает `libffi`.
 def bigStruct() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ByValueDir)

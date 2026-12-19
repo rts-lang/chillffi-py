@@ -713,7 +713,7 @@ fn addressValue(object: &Bound<'_, PyAny>) -> PyResult<usize>
 
 impl Drop for Scope
 {
-  /// Блок, убранный GC без __exit__, закрывается так же.
+  /// Блок, убранный `GC` без `__exit__`, закрывается так же.
   fn drop(&mut self) -> ()
   {
     let _ = self.slot.exitBlock(false);
