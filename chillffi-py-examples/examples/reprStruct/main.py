@@ -36,7 +36,7 @@ if FileTimeUnixEpoch is None:
     def split(self) -> tuple[int, int]:
       return (self.secs, self.nanos)
 else:
-  # Windows: `FILETIME` — один u64 тиков по 100нс от `1601-01-01`.
+  # Windows: `FILETIME` — один `u64` тиков по 100нс от `1601-01-01`.
   class Clock(ctypes.Structure):
     _fields_ = [("ticks", ctypes.c_uint64)]
 

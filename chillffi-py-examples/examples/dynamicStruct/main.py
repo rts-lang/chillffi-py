@@ -1,12 +1,18 @@
 """
 `dynamicStruct` — зеркало` chillffi/examples/dynamicStruct/main.rs`.
 
-Динамические структуры: раскладка задаётся в рантайме списком классов (`chillffi.I32`, `chillffi.Pointer`, ...) и `chillffi.Structure([...])`,
-Rust-типа (и питоновского класса раскладки) не требуется. Размер, смещения и
-выравнивание считает клон той же ABI-математикой libffi, что и вызовы:
-`scope.allocStruct([...])`, `scope.readDynamicStruct(addr, [...])`,
-`scope.writeDynamicStruct(...)`. Поля-указатели — `chillffi.Pointer(...)`
-с адресом клона; чтение массива по указателю — `scope.readMemory`.
+Динамические структуры: раскладка задаётся в рантайме списком классов
+(`chillffi.I32`, `chillffi.Pointer`, ...) и `chillffi.Structure([...])`,
+Rust-типа (и питоновского класса раскладки) не требуется.
+
+Размер, смещения и выравнивание считает клон той же ABI-математикой `libffi`, todo Уточнить клон
+что и вызовы:
+- `scope.allocStruct([...])`;
+- `scope.readDynamicStruct(addr, [...])`;
+- `scope.writeDynamicStruct(...)`.
+
+Поля-указатели — `chillffi.Pointer(...)` с адресом клона; todo Уточнить клон
+чтение массива по указателю — `scope.readMemory`.
 """
 # ======================================================================================================================
 
@@ -34,7 +40,7 @@ DynamicDir: str = os.path.join(TestDir, "dynamicStruct")
 # Rust: `Scope::readDynamicStruct(mem.address(), &[Type::I64, Type::I64])`.
 #
 # Форма — список классов (`chillffi.I32`, ...); поля возвращаются тем типом, под которым
-# их прочитал клон (`fields.get(0)` -> int). Без `struct.Struct`: раскладку
+# их прочитал клон (`fields.get(0)` -> int). Без `struct.Struct`: раскладку todo Уточнить клон
 # и смещения считает движок ядра.
 def readDynamicStruct() -> None:
   with chillffi.Scope() as scope:
@@ -70,9 +76,9 @@ def readDynamicStruct() -> None:
 #
 # Rust: `Scope::allocStruct(&dataShape)` + `Scope::writeDynamicStruct(...)`.
 #
-# Размер структуры не считается на вызывающем: его отдаёт клон (ABI-математика,
+# Размер структуры не считается на вызывающем: его отдаёт клон (ABI-математика, todo Уточнить клон
 # `4` байта `int` + `4` байта выравнивания + `8` байт указателя = `16` на x86_64).
-# Поле-указатель — `chillffi.Pointer(valuesMem)` с адресом клона.
+# Поле-указатель — `chillffi.Pointer(valuesMem)` с адресом клона. todo Уточнить клон
 def structAsCallParameter() -> None:
   dataShape: list = [chillffi.I32, chillffi.Pointer]
   values: tuple[int, ...] = (10, 20, 30)

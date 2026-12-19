@@ -1,7 +1,7 @@
 """
 typed — явные типы аргументов и результата: зеркало `Type` из `chillffi` + `ctypes`.
 
-Голые `int`/`float` в `.arg()` конвертируются по значению (i64/u64/f64) — как в RTS
+Голые `int`/`float` в `.arg()` конвертируются по значению (`i64`/`u64`/`f64`) — как в RTS
 `tokenToFfiArg` у чисел без явного типа. Явная ширина приходит из своих pyclass-типов
 (`chillffi.I32(-7)` — это `arg::<i32>()` в Rust) и из ctypes-инстансов
 (`ctypes.c_int32(-7)` — то же самое, тип берётся из `_type_`). Классы работают
@@ -73,7 +73,7 @@ def typedFloatBool() -> None:
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
     half: float = libtyped.halff.arg(chillffi.F32(3.0)).result(chillffi.F32)
-    # f64-возврат объявлен финализатором: float-аргумент сам тип не выбирает.
+    # `f64`-возврат объявлен финализатором: float-аргумент сам тип не выбирает.
     twiced: float = libtyped.twiced.arg(chillffi.F64(2.5)).result("f64")
     truth: int = libtyped.truthy.arg(chillffi.Bool(True)).result(chillffi.I32)
 
@@ -117,9 +117,9 @@ def typedStrings() -> None:
 
 # ======================================================================================================================
 
-# `Pointer`: адреса действуют в пространстве клона; `NULL` — легальный указатель.
+# `Pointer`: адреса действуют в пространстве клона; `NULL` — легальный указатель. todo Уточнить клон
 #
-# `fill`: запись в память клона по адресу (`Memory` или адрес от C); `isNull`: `NULL`.
+# `fill`: запись в память клона по адресу (`Memory` или адрес от C); `isNull`: `NULL`. todo Уточнить клон
 #
 def typedPointers() -> None:
   with chillffi.Scope() as scope:
@@ -164,13 +164,13 @@ def ctypesInterop() -> None:
     scope.addSearchPath(TypedDir)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
-    # ctypes-инстанс = явный тип: c_int32(7) уходит как i32, а не i64.
+    # `ctypes`-инстанс = явный тип: `c_int32(7)` уходит как `i32`, а не `i64`.
     fromCtypes: int = libtyped.neg32.arg(ctypes.c_int32(7)).result(ctypes.c_int32)
     rolled: int = libtyped.roll8.arg(ctypes.c_uint8(255)).result(ctypes.c_uint8)
     half: float = libtyped.halff.arg(ctypes.c_float(3.0)).result(ctypes.c_float)
     truth: int = libtyped.truthy.arg(ctypes.c_bool(True)).result(ctypes.c_int32)
 
-    # Класс-токены в .result(): c_int32 == I32 == "i32".
+    # Класс-токены в `.result()`: `c_int32` == `I32` == `"i32"`.
     viaToken: int = libtyped.neg32.arg(chillffi.I32(7)).result("i32")
     viaClass: int = libtyped.neg32.arg(chillffi.I32(7)).result(chillffi.I32)
     assert viaToken == viaClass == -7, f"result tokens diverged: {viaToken} / {viaClass}"
@@ -191,7 +191,7 @@ def ctypesInterop() -> None:
 
 # ======================================================================================================================
 
-# Границы: свои типы проверяют диапазон; ctypes-адреса хоста отклоняются.
+# Границы: свои типы проверяют диапазон; ctypes-адреса хоста отклоняются. todo Уточнить клон
 #
 # `I8(300)` — ошибка диапазона; `c_void_p`(адрес хоста) — ошибка изоляции.
 def boundaries() -> None:
@@ -224,7 +224,7 @@ def boundaries() -> None:
       unknownRet = str(error)
 
   assert rangeError and "out of range" in rangeError, f"I8(300) did not raise a range error: {rangeError}"
-  assert hostPointerError and "невалиден в клоне" in hostPointerError, f"c_void_p(host) not rejected: {hostPointerError!a}"
+  assert hostPointerError and "невалиден в клоне" in hostPointerError, f"c_void_p(host) not rejected: {hostPointerError!a}" # todo Уточнить клон
   assert byrefError and "byref" in byrefError, f"byref not rejected: {byrefError!a}"
   assert unknownRet and "не читаются как результат" in unknownRet, f".result(CString) not rejected: {unknownRet!a}"
   print("ok: I8(300) ->", rangeError)

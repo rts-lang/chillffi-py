@@ -1,14 +1,15 @@
 """
 `callback` — зеркало `chillffi/examples/callback/main.rs`.
 
-`callback!` в Rust переправляет closure в клон бит-копией состояния. Питоновское
-тело бит-копией переправить нельзя (`PyObject` живёт в куче хоста), поэтому оно
-едет маршаленным кодом + pickled-окружением и исполняется тем же
-интерпретатором, что поднял зиготу: клон — это `python -I -c
-"...ctypes.CDLL(этот .so).chillffiRunZygote(...)"`, ctypes отпустил GIL на
-время `chillffiRunZygote`, и трэмполин возвращает его `PyGILState_Ensure`-ом.
+todo Куча клонов в тексте - уточнить.
 
-Всё остальное — механика `chillffi`: `scope.callback(...)` строит Sendable
+`callback!` в Rust переправляет `closure` в клон бит-копией состояния. Питоновское
+тело бит-копией переправить нельзя (`PyObject` живёт в куче хоста), поэтому оно
+едет маршаленным кодом + `pickled`-окружением и исполняется тем же
+интерпретатором, что поднял зиготу: `клон` — это `python -I -c "...ctypes.CDLL(этот .so).chillffiRunZygote(...)"`,
+`ctypes` отпустил `GIL` на время `chillffiRunZygote`, и трэмполин возвращает его `PyGILState_Ensure`-ом.
+
+Всё остальное — механика `chillffi`: `scope.callback(...)` строит `Sendable`
 со статическим декодером этого `.so` (у хоста и клона один файл —
 `moduleBase() + offset` из callback/addressing.rs), клон декодирует его при
 `RegisterCallback` и оборачивает в `libffi-closure`. C-код (qsort) зовёт
@@ -16,14 +17,19 @@ code `pointer`, тело исполняется в клоне — там же, �
 указатели в аргументах валидны и разыменовываются честно (`ctypes`).
 
 Семантика захватов — питоновский аналог `captures строго Copy`:
-  * default-args (pickle) и picklable глобальные имена уровня модуля
-    (снимок `co_names` ∩ `__globals__` при регистрации);
-  * free-переменные (замыкания с ячейками) — не поддержаны;
-  * снимок фиксируется при регистрации: изменение глобала на хосте после
-    регистрации тело не видит (Copy-семантика, как у бит-копии в Rust);
-  * тело не должно звать `chillffi` — оно выполняется внутри C-вызова;
-  * исключение Python → `traceback` в `stderr` клона → `RuntimeError` на хосте
-    (зеркально панике `closure`, `CallbackPanicked`).
+
+- Default-args (`pickle`) и picklable глобальные имена уровня модуля
+  (снимок `co_names` ∩ `__globals__` при регистрации);
+  
+- `Free`-переменные (замыкания с ячейками) — не поддержаны;
+
+- Снимок фиксируется при регистрации: изменение глобала на хосте после
+  регистрации тело не видит (Copy-семантика, как у бит-копии в Rust);
+  
+- Тело не должно звать `chillffi` — оно выполняется внутри C-вызова;
+
+- Исключение Python → `traceback` в `stderr` клона → `RuntimeError` на хосте
+  (зеркально панике `closure`, `CallbackPanicked`).
 """
 # ======================================================================================================================
 
@@ -45,7 +51,7 @@ Data: bytes = struct.pack("5i", 3, 1, 4, 1, 5)
 def noCaptures() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    buf: chillffi.Memory = scope.alloc(20) # `AllocatedMemory`: данные в клоне.
+    buf: chillffi.Memory = scope.alloc(20) # `AllocatedMemory`: данные в клоне. todo Уточнить клон
 
     buf.write(Data)
 
@@ -122,7 +128,7 @@ def multipleCapturedVariables() -> None:
 
 # ======================================================================================================================
 
-# Исключение в теле не роняет клон: traceback в stderr клона, `RuntimeError`
+# Исключение в теле не роняет клон: traceback в stderr клона, `RuntimeError` todo уточнить клон
 # на хосте, следующий вызов работает (как после паники `closure` в Rust).
 def errors() -> None:
   with chillffi.Scope() as scope:

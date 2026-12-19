@@ -568,7 +568,7 @@ fn compileUnix(source: &Path, output: &Path) -> bool
   matches!(status, Ok(status) if status.success())
 }
 
-/// Компиляция общей библиотеки MSVC.
+/// Компиляция общей библиотеки `MSVC`.
 #[cfg(windows)]
 fn compileWindows(source: &Path, output: &Path, stem: &str) -> bool
 {

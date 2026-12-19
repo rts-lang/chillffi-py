@@ -139,7 +139,7 @@ fn main() -> ExitCode
 /// Вывод: по умолчанию (`cargo exs`) — только статусы, как `cargo test`:
 /// вывод примера перехватывается и печатается, только если пример упал.
 /// С `--verbose` (`cargo exv`) — вывод идёт в консоль как есть: это режим для
-/// CI, где по логу видно, на каком примере всё встало.
+/// `CI`, где по логу видно, на каком примере всё встало.
 fn runAll(verbose: bool) -> ExitCode
 {
   // -----------------------------------------------------------------------------------------------
@@ -636,7 +636,7 @@ fn compileUnix(source: &Path, output: &Path) -> bool
   matches!(status, Ok(status) if status.success())
 }
 
-/// Компиляция общей библиотеки MSVC.
+/// Компиляция общей библиотеки `MSVC`.
 #[cfg(windows)]
 fn compileWindows(source: &Path, output: &Path, stem: &str) -> bool
 {
@@ -703,7 +703,7 @@ fn isFresh(source: &Path, output: &Path) -> bool
 /// Запускает питон-скрипт примера интерпретатором из `venv`.
 ///
 /// `Output::Stream` — вывод идёт в консоль как есть: видно всё, включая
-/// зависание примера (режим для CI). `Output::Capture` — вывод перехватывается
+/// зависание примера (режим для `CI`). `Output::Capture` — вывод перехватывается
 /// и показывается, только если пример упал (краткий режим, как `cargo test`).
 fn runScript(script: &Path, output: Output) -> Result<(), String>
 {

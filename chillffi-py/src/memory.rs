@@ -257,7 +257,7 @@ impl Drop for PyMemory
     {
       let address: usize = self.address;
       
-      // Ждём ответа клона с отпущенным GIL (`Drop` вызывается под `GIL`).
+      // Ждём ответа клона с отпущенным `GIL` (`Drop` вызывается под `GIL`).
       let slot: Arc<ScopeSlot> = self.slot.clone();
       Python::attach(|py| py.detach(move ||
       {

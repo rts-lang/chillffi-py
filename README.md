@@ -76,7 +76,7 @@ The tests are needed to verify the internal operation.
 
 ### 📦 Installation
 
-Wheels are built in CI and published to [PyPI](https://pypi.org/project/chillffi/).
+Wheels are built in `CI` and published to [PyPI](https://pypi.org/project/chillffi/).
 
 ```bash
 pip install --pre chillffi

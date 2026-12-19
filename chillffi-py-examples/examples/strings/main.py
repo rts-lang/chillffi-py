@@ -25,7 +25,7 @@ from platformData import LibcPath # noqa: E402
 # на два C-аргумента (`ptr`+`len`), что и есть сигнатура `strnlen(s, len)`.
 #
 # В Python голый `str` маппится в `String` — тот же `ptr`+`len`: один питоновский
-# аргумент, клон разворачивает его в два C-аргумента; обёрток не нужно.
+# аргумент, клон разворачивает его в два C-аргумента; обёрток не нужно. todo Уточнить клон
 def string() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)

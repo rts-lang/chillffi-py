@@ -54,7 +54,7 @@ def callErrnoDirectCall() -> None:
     scope.addSearchPath(ErrnoDir)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
-    # Короткая запись отклоняется — подсказка ведёт в цепочку.
+    # Короткая запись отклоняется — подсказка ведёт в цепочку. todo Уточнить клон
     shortError: str | None = None
     try:
       liberrno.failWithErrno(9) # EBADF

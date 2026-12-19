@@ -79,7 +79,7 @@ def automaticDropOnScopeExit() -> None:
 
 # ======================================================================================================================
 
-# Плохой путь: `load` проходит (`dlopen` в клоне ленивый), ошибка приходит на первом вызове.
+# Плохой путь: `load` проходит (`dlopen` в клоне ленивый), ошибка приходит на первом вызове. todo Уточнить клон
 def libraryLoadFailed() -> None:
   with chillffi.Scope() as scope:
     bogus: chillffi.Library = scope.load("libTotallyDoesNotExist9000")
