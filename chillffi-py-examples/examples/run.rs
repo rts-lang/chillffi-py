@@ -4,11 +4,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, ExitStatus};
 // =================================================================================================
-// `examples/run.rs` — единственный `.rs`-файл для всех примеров.
+// Здесь ранер для всех примеров.
 //
 // Примеров-таргетов у `cargo` не будет: ни одного `examples/<имя>.rs` и ни одного
 // `examples/<имя>/main.rs`. Все примеры — это питон-скрипты `examples/<имя>/main.py`,
-// и запускаются они отсюда.
+// и запускаются они отсюда. todo <-- Переформулировать и убрать точно.
 //
 // Запуск:
 //
@@ -27,28 +27,32 @@ use std::process::{Command, ExitCode, ExitStatus};
 //   main() -> prepare()   // Один раз: C-помощники, venv, модуль
 //          -> runScript() // Пример на питоне из venv
 //
-// Почему не `build.rs`.
 //
-//   `cargo build` и `cargo run` должны вести себя по-разному: сборка — быстро и
-//   чисто, запуск примера — с полным окружением. Штатного способа отличить их
-//   внутри `build.rs` нет:
+// Почему не `build.rs`:
 //
-//     * `#[cfg(test)]` в `build.rs` не работает: Cargo компилирует build-скрипт
-//       обычным бинарником и никогда — с `--test`, поэтому `cfg(test)` там всегда false;
-//     * `PROFILE` = "debug" и при `cargo build`, и при `cargo run` (Cargo Book:
-//       "PROFILE — release for release builds, debug for other builds");
-//     * `CARGO_CFG_TEST` не существует (Cargo Book: "Some cfg values like test are not
-//       available").
+// `cargo build` и `cargo run` должны вести себя по-разному: сборка — быстро и
+// чисто, запуск примера — с полным окружением. Штатного способа отличить их
+// внутри `build.rs` нет:
 //
-//   Поэтому всё окружение готовится в рантайме: обычная сборка остаётся чистой.
+// - `#[cfg(test)]` в `build.rs` не работает: Cargo компилирует build-скрипт
+//   обычным бинарником и никогда — с `--test`, поэтому `cfg(test)` там всегда false;
+// - `PROFILE` = "debug" и при `cargo build`, и при `cargo run` (Cargo Book:
+//   "PROFILE — release for release builds, debug for other builds");
+// - `CARGO_CFG_TEST` не существует (Cargo Book: "Some cfg values like test are not
+//   available").
 //
-// Где лежит `venv` и как собирается модуль.
+// Поэтому всё окружение готовится в рантайме: обычная сборка остаётся чистой.
 //
-//   * `venv` — `<корень воркспейса>/.venv` (то есть рядом с `Cargo.toml` воркспейса);
-//   * примеры с C-исходниками компилируются в общие библиотеки;
-//   * `cdylib` (`cargo run` его не собирает — `crate-type = ["cdylib"]`) берётся
-//     отдельным вложенным `cargo build --lib --package chillffi-py` в общий
-//     `target-dir` воркспейса: так переиспользуются уже собранные зависимости.
+//
+// Где лежит `venv` и как собирается модуль:
+//
+// - `venv` — `<корень воркспейса>/.venv` (то есть рядом с `Cargo.toml` воркспейса);
+//
+// - примеры с C-исходниками компилируются в общие библиотеки;
+//
+// - `cdylib` (`cargo run` его не собирает — `crate-type = ["cdylib"]`) берётся
+//    отдельным вложенным `cargo build --lib --package chillffi-py` в общий
+//   `target-dir` воркспейса: так переиспользуются уже собранные зависимости.
 // =================================================================================================
 // Harness.
 
@@ -66,13 +70,16 @@ enum Output
 {
   /// Поток в консоль как есть.
   Stream,
+  
   /// Перехват: в консоль только статус, вывод примера при ошибке.
-  Capture,
+  Capture
 }
 
 fn main() -> ExitCode
 {
-  // 1. Режим запуска: `--all` — все примеры, иначе — один пример по имени.
+  // -----------------------------------------------------------------------------------------------
+  // Режим запуска: `--all` — все примеры, иначе — один пример по имени.
+  
   let args: Vec<String> = env::args().skip(1).collect();
 
   let all: bool = args.iter().any(|arg| arg == AllFlag);
@@ -90,14 +97,18 @@ fn main() -> ExitCode
 
   println!("example: {name}");
 
-  // 2. Подготовка окружения. Ошибка подготовки — пример не запустится.
+  // -----------------------------------------------------------------------------------------------
+  // Подготовка окружения. Ошибка подготовки — пример не запустится.
+  
   if let Err(error) = prepare()
   {
     eprintln!("Setup failed: {error}");
     return ExitCode::FAILURE;
   }
 
-  // 3. Сам пример.
+  // -----------------------------------------------------------------------------------------------
+  // Сам пример.
+  
   let script: PathBuf = examplesDir().join(name).join("main.py");
 
   if !script.exists()
@@ -115,6 +126,8 @@ fn main() -> ExitCode
       ExitCode::FAILURE
     }
   }
+  
+  // -----------------------------------------------------------------------------------------------
 }
 
 /// Запускает все примеры подряд: `cargo exs` (кратко) или `cargo exv` (с выводом).
@@ -129,14 +142,21 @@ fn main() -> ExitCode
 /// CI, где по логу видно, на каком примере всё встало.
 fn runAll(verbose: bool) -> ExitCode
 {
-  // 1. Подготовка окружения. Ошибка подготовки — примеры не запустятся.
+  // -----------------------------------------------------------------------------------------------
+  
+  // Подготовка окружения.
+  // 
+  // Ошибка подготовки — примеры не запустятся.
   if let Err(error) = prepare()
   {
     eprintln!("Setup failed: {error}");
     return ExitCode::FAILURE;
   }
 
-  // 2. Все примеры: `examples/<имя>/main.py`, по алфавиту.
+  // -----------------------------------------------------------------------------------------------
+  // Все примеры: `examples/<имя>/main.py`, по алфавиту.
+  // todo Переписать описание стадии?
+  
   let names: Vec<String> = exampleNames();
 
   if names.is_empty()
@@ -148,6 +168,9 @@ fn runAll(verbose: bool) -> ExitCode
   println!("\nrunning {} examples:", names.len());
   // Пустая строка после заголовка — в обоих режимах одинаково.
   println!();
+
+  // -----------------------------------------------------------------------------------------------
+  // todo Описание стадии.
 
   let mut failed: Vec<String> = Vec::new();
 
@@ -195,6 +218,8 @@ fn runAll(verbose: bool) -> ExitCode
 
   println!("example result: FAILED. {passed} passed; {} failed\n", failed.len());
   ExitCode::FAILURE
+
+  // -----------------------------------------------------------------------------------------------
 }
 
 /// Имена примеров: подкаталоги `examples/`, в которых лежит `main.py`.
@@ -228,18 +253,19 @@ fn exampleNames() -> Vec<String>
 /// Глобальная подготовка: всё, что нужно примеру, но не нужно обычной сборке.
 fn prepare() -> Result<(), String>
 {
-  // 1. C-помощники для примеров (как в `chillffi/build.rs`).
+  // C-помощники для примеров (как в `chillffi/build.rs`).
   compileExamples(&examplesDir())?;
 
-  // 2. `virtualenv` в корне воркспейса.
+  // `virtualenv` в корне воркспейса.
   let venvPython: PathBuf = ensureVenv()?;
 
-  // 3. Модуль: собрать `cdylib` и поставить его в `venv`.
-  //    Вложенная сборка ничего не запускает — рекурсии нет.
+  // Модуль: собрать `cdylib` и поставить его в `venv`.
+  //
+  // Вложенная сборка ничего не запускает — рекурсии нет.
   let module: PathBuf = buildModule()?;
   installModule(&venvPython, &module)?;
 
-  // 4. Маркер подготовки: видно, что окружение живое.
+  // Маркер подготовки: видно, что окружение живое.
   writeMarker()?;
 
   Ok(())
@@ -355,12 +381,10 @@ fn buildModule() -> Result<PathBuf, String>
   command
     .current_dir(&workspace)
     // Тот же `target-dir`, что и у внешнего `cargo run`: отдельный `--target-dir`
-    // заставил бы cargo собрать всё дерево зависимостей заново.
+    // заставил бы `cargo` собрать всё дерево зависимостей заново.
     .args(["build", "--lib", "--package", MainPackage, "--message-format=json"])
-    // Cargo.lock не трогаем — иначе два cargo будут драться за один файл.
+    // `Cargo.lock` не трогаем — иначе два cargo будут драться за один файл.
     .arg("--locked");
-  // Рекурсии нет: `build.rs` у примеров удалён, вложенная сборка ничего
-  // не запускает.
 
   if release {
     command.arg("--release");
@@ -368,7 +392,7 @@ fn buildModule() -> Result<PathBuf, String>
     command.args(["--profile", "test"]);
   }
 
-  // Jobserver родительского cargo к этому моменту уже закрыт — вложенная сборка
+  // Jobserver родительского `cargo` к этому моменту уже закрыт — вложенная сборка
   // должна работать сама, иначе она встанет в ожидании свободного потока.
   command.env_remove("CARGO_MAKEFLAGS");
   command.env_remove("MAKEFLAGS");
@@ -386,7 +410,7 @@ fn buildModule() -> Result<PathBuf, String>
     return Err(format!("failed to build module ({cargo} build --lib): {stderr}"));
   }
 
-  // Путь к артефакту cargo сообщает сам — гадать про раскладку `target-dir` не надо.
+  // Путь к артефакту `cargo` сообщает сам — гадать про раскладку `target-dir` не надо.
   let module: PathBuf = artifactFromCargoJson(&stdout)
     .ok_or_else(|| "cdylib not found in nested build output".to_string())?;
 
@@ -397,12 +421,12 @@ fn buildModule() -> Result<PathBuf, String>
   Ok(module)
 }
 
-/// Достаёт путь к `cdylib` из JSON-вывода cargo (`--message-format=json`).
+/// Достаёт путь к `cdylib` из JSON-вывода `cargo` (`--message-format=json`).
 ///
-/// Cargo печатает по одному JSON-объекту на артефакт; нам нужен тот, где
+/// `Cargo` печатает по одному JSON-объекту на артефакт; нам нужен тот, где
 /// пакет — `chillffi-py`, а `crate_types` содержит `cdylib`. Разбираем JSON как JSON
 /// (`serde_json`), а не строковым поиском: без пробелов/разделителей он ломался
-/// на Windows и на новом cargo (`crate_types` с пробелами, `manifest_path` с `\`).
+/// на Windows и на новом `cargo` (`crate_types` с пробелами, `manifest_path` с `\`).
 ///
 /// Пакет опознаём по `manifest_path` (тот же признак, что и раньше, но честным
 /// сравнением путей — разделители и пробелы больше не важны). Имя артефакта —
@@ -674,7 +698,7 @@ fn isFresh(source: &Path, output: &Path) -> bool
 }
 
 // =================================================================================================
-// Запуск примера
+// Запуск примера.
 
 /// Запускает питон-скрипт примера интерпретатором из `venv`.
 ///

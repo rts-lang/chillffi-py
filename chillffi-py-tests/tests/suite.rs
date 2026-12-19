@@ -4,16 +4,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, ExitStatus};
 // =================================================================================================
-// `tests/suite.rs` — запуск питон-тестов по `cargo test`.
+// Здесь ранер для всех тестов.
 //
 // Тесты — это `tests/<имя>/main.py` (рядом могут лежать C-помощники). Таргет объявлен с
 // `harness = false`: это обычная программа со своим `main`, а код возврата
 // (упавший тест -> `ExitCode::FAILURE`) становится результатом `cargo test`.
 //
+//
 // Логика:
 //
 //   main() -> prepare()   // Один раз: C-помощники, venv, модуль
 //          -> runScript() // Каждый `tests/<имя>/main.py` на питоне из venv
+//
 //
 // Запуск:
 //
@@ -26,12 +28,14 @@ use std::process::{Command, ExitCode, ExitStatus};
 // Аргументы после `--` cargo отдаёт самому сьюту (`harness = false` — это
 // обычная программа со своим `main`), поэтому режим вывода выбирается здесь.
 //
-// Почему не `build.rs`.
 //
-//   `cargo build` должен оставаться быстрым и чистым, а тесты — идти с полным окружением.
-//   Каталог `tests/` Cargo компилирует только при `cargo test`, поэтому окружение
-//   готовится здесь, в рантайме таргета, а не в build-скрипте (в нём `cfg(test)` всегда
-//   false, `PROFILE` = "debug" и при build, и при test, `CARGO_CFG_TEST` не существует).
+// Почему не `build.rs`:
+//
+// `cargo build` должен оставаться быстрым и чистым, а тесты — идти с полным окружением.
+// Каталог `tests/` Cargo компилирует только при `cargo test`, поэтому окружение
+// готовится здесь, в рантайме таргета, а не в build-скрипте (в нём `cfg(test)` всегда
+// false, `PROFILE` = "debug" и при build, и при test, `CARGO_CFG_TEST` не существует).
+//
 //
 // Где лежит `venv` и как собирается модуль — так же, как у раннера примеров
 // (`chillffi-py-examples/examples/run.rs`): `venv` — `<корень воркспейса>/.venv`, `cdylib`
@@ -55,9 +59,12 @@ enum Output
   Capture,
 }
 
+// todo В `run.rs` эта часть разбита на 2 метода кстати. А тут нет - что неудобно?
 fn main() -> ExitCode
 {
-  // 1. Аргументы: `--verbose` (полный вывод) и, опционально, имя одного теста.
+  // -----------------------------------------------------------------------------------------------
+  // Аргументы: `--verbose` (полный вывод) и, опционально, имя одного теста.
+  
   let args: Vec<String> = env::args().skip(1).collect();
 
   let selected: Vec<&String> = args.iter().filter(|arg| !arg.starts_with("--")).collect();
@@ -70,6 +77,8 @@ fn main() -> ExitCode
   }
 
   let one: Option<String> = selected.first().map(|name| name.to_string());
+
+  // -----------------------------------------------------------------------------------------------
 
   // Имя теста — только для `cargo test <test>`. У `cargo testv` (это
   // `--verbose`) имён нет: `testv` — это все тесты.
@@ -88,14 +97,21 @@ fn main() -> ExitCode
     else { Output::Capture }
   };
 
-  // 2. Подготовка окружения. Ошибка подготовки — тесты не запустятся.
+  // -----------------------------------------------------------------------------------------------
+
+  // Подготовка окружения.
+  // 
+  // Ошибка подготовки — примеры не запустятся.
   if let Err(error) = prepare()
   {
     eprintln!("Setup failed: {error}");
     return ExitCode::FAILURE;
   }
 
-  // 3. Тесты: либо один по имени, либо все.
+  // -----------------------------------------------------------------------------------------------
+  // Тесты: либо один по имени, либо все.
+  // todo Переписать описание стадии.
+  
   let names: Vec<String> = match &one
   {
     Some(name) =>
@@ -121,6 +137,9 @@ fn main() -> ExitCode
   // Пустая строка после заголовка — в обоих режимах одинаково.
   println!();
 
+  // -----------------------------------------------------------------------------------------------
+  // todo Описание стадии.
+  
   let mut failed: Vec<String> = Vec::new();
 
   for name in &names
@@ -165,22 +184,27 @@ fn main() -> ExitCode
 
   println!("test result: FAILED. {passed} passed; {} failed\n", failed.len());
   ExitCode::FAILURE
+
+  // -----------------------------------------------------------------------------------------------
 }
 
 /// Глобальная подготовка: всё, что нужно тестам, но не нужно обычной сборке.
 fn prepare() -> Result<(), String>
 {
-  // 1. C-помощники для тестов.
+  // C-помощники для тестов.
   compileTests(&testsDir())?;
 
-  // 2. `virtualenv` в корне воркспейса.
+  // `virtualenv` в корне воркспейса.
   let venvPython: PathBuf = ensureVenv()?;
 
-  // 3. Модуль: собрать `cdylib` и поставить его в `venv`.
-  //    Вложенная сборка ничего тестового не запускает — рекурсии нет.
+  // Модуль: собрать `cdylib` и поставить его в `venv`.
+  // Вложенная сборка ничего тестового не запускает — рекурсии нет.
   let module: PathBuf = buildModule()?;
   installModule(&venvPython, &module)?;
+  
+  // todo В `run.rs` есть `writeMarker()?;` он тут нужен?
 
+  //
   Ok(())
 }
 
@@ -284,7 +308,7 @@ fn ensureVenv() -> Result<PathBuf, String>
 }
 
 // =================================================================================================
-// Окружение: модуль (`cdylib`)
+// Окружение: модуль (`cdylib`).
 
 /// Собирает `cdylib` крейта `chillffi-py` вложенным `cargo build --lib` и возвращает путь к `.so`/`.dll`.
 ///
@@ -311,7 +335,7 @@ fn buildModule() -> Result<PathBuf, String>
   command
     .current_dir(&workspace)
     .args(["build", "--lib", "--package", MainPackage, "--message-format=json"])
-    // `Cargo.lock` не трогаем — иначе два cargo будут драться за один файл.
+    // `Cargo.lock` не трогаем — иначе два `cargo` будут драться за один файл.
     .arg("--locked");
 
   if release {
@@ -320,7 +344,7 @@ fn buildModule() -> Result<PathBuf, String>
     command.args(["--profile", "test"]);
   }
 
-  // Jobserver родительского cargo к этому моменту уже закрыт — вложенная сборка
+  // Jobserver родительского `cargo` к этому моменту уже закрыт — вложенная сборка
   // должна работать сама, иначе она встанет в ожидании свободного потока.
   command.env_remove("CARGO_MAKEFLAGS");
   command.env_remove("MAKEFLAGS");
@@ -338,7 +362,7 @@ fn buildModule() -> Result<PathBuf, String>
     return Err(format!("failed to build module ({cargo} build --lib): {stderr}"));
   }
 
-  // Путь к артефакту cargo сообщает сам — гадать про раскладку `target-dir` не надо.
+  // Путь к артефакту `cargo` сообщает сам — гадать про раскладку `target-dir` не надо.
   let module: PathBuf = artifactFromCargoJson(&stdout)
     .ok_or_else(|| "cdylib not found in nested build output".to_string())?;
 
@@ -349,12 +373,12 @@ fn buildModule() -> Result<PathBuf, String>
   Ok(module)
 }
 
-/// Достаёт путь к `cdylib` из JSON-вывода cargo (`--message-format=json`).
+/// Достаёт путь к `cdylib` из JSON-вывода `cargo` (`--message-format=json`).
 ///
-/// Cargo печатает по одному JSON-объекту на артефакт; нам нужен тот, где
+/// `Cargo` печатает по одному JSON-объекту на артефакт; нам нужен тот, где
 /// пакет — `chillffi-py`, а `crate_types` содержит `cdylib`. Разбираем JSON как JSON
 /// (`serde_json`), а не строковым поиском: без пробелов/разделителей он ломался
-/// на Windows и на новом cargo (`crate_types` с пробелами, `manifest_path` с `\`).
+/// на Windows и на новом `cargo` (`crate_types` с пробелами, `manifest_path` с `\`).
 ///
 /// Пакет опознаём по `manifest_path` (тот же признак, что и раньше, но честным
 /// сравнением путей — разделители и пробелы больше не важны). Имя артефакта —
@@ -608,7 +632,7 @@ fn isFresh(source: &Path, output: &Path) -> bool
 /// Запускает питон-скрипт теста интерпретатором из `venv`.
 ///
 /// `Output::Stream` — вывод идёт в консоль как есть: видно всё, включая
-/// зависание теста (режим для CI). `Output::Capture` — вывод перехватывается
+/// зависание теста (режим для `CI`). `Output::Capture` — вывод перехватывается
 /// и показывается, только если тест упал (обычный режим `cargo test`).
 fn runScript(script: &Path, output: Output) -> Result<(), String>
 {
