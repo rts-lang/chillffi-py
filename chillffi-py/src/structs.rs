@@ -22,7 +22,6 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyBytes};
 // =================================================================================================
-// Structure (python): вложенная форма раскладки — аналог `Type::structure([...])`
 
 /// Форма раскладки вложенной структуры — аналог `Type::structure([...])` в Rust.
 ///
@@ -123,7 +122,6 @@ pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
 }
 
 // =================================================================================================
-// `StructValue` (python): `DynamicList`/`StructValue` ядра — один класс.
 
 /// Структура: по значению в `.arg()` и результат `.resultStruct([...])` /
 /// `scope.readDynamicStruct(...)` — один класс, как в ядре (`DynamicList` и
@@ -239,6 +237,7 @@ impl PyStructValue
 
   // ===============================================================================================
 
+  // todo Это внутри `#[pymethods]` — станет публичным методом Python? Вынести в обычный `impl`, как `checkOpen`?
   /// Полученная структура (для `get`/`getStruct`).
   fn received(&self) -> PyResult<&Vec<Py<PyAny>>>
   {
@@ -372,6 +371,8 @@ pub(crate) fn structValueToPython(
         (v as u64).into_pyobject(py)?.into_any().unbind()
       }
 
+      //
+      // todo Здесь `None` → пустой `bytes`, а в `structFields` то же поле — ошибка. Должно быть одинаково?
       FfiType::None => PyBytes::new(py, &[]).into_any().unbind()
     });
   }
@@ -381,6 +382,7 @@ pub(crate) fn structValueToPython(
 }
 
 // todo desc
+// todo Дубль `toPyErr` (error.rs)?
 fn toTypeErr(error: chillffi::ffi::errors::FFIError) -> PyErr
 {
   PyRuntimeError::new_err(format!("chillffi: {error:?}"))

@@ -15,7 +15,6 @@
 //   `errnoPolicy.rs` — глобальный уровень errno-политики (`setGlobalReadErrno`);
 //   `pytypes.rs`  — питоновские типы FFI (зеркало `Type` из `chillffi`) + интероп ctypes;
 //   `pathResolver.rs` — глобальный резолвер путей (`addGlobalSearchPath`);
-//   `zygote.rs`   — entry зиготы.
 
 // =================================================================================================
 mod args;
@@ -46,6 +45,7 @@ use pyo3::types::PyModule;
 // =================================================================================================
 
 // todo Если это setup - тогда почему оно не называется setup?
+// todo «Единственная» неверно: функция ещё добавляет `__version__`, функции и все классы?
 /// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать `Main Zygote`
 /// (`host` — интерпретатор, у `chillffi` нет своего `main()`/`ctor` здесь).
 /// 
@@ -83,6 +83,8 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     .and_then(|sys| sys.getattr("executable").ok())
     .and_then(|v| v.extract().ok());
 
+  // todo Ветки `else` нет: если нет `__file__` или `sys.executable`,
+  //  `chillffi::init` не вызывается и ошибки тоже нет? Это нужно?
   if let (Some(soPath), Some(exe)) = (soFile, exe)
   {
     // `Main zygote` = тот же интерпретатор: грузит этот же `.so` как модуль,

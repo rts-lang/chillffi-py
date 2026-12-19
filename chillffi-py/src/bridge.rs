@@ -2,7 +2,7 @@
 //! Здесь описан механизм вызова символа и диспетчер типа результата.
 //!
 //! Библиотека грузится в удерживаемый `scope` на каждый вызов,
-//! аргументы идут через typed `.arg::<T>()`;
+//! аргументы идут через typed `.arg::<T>()`.
 //! 
 //! Токен результата приходит из финализатора `.result(...)` и всегда явный.
 //! 
@@ -44,6 +44,7 @@ pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyRe
     // (синглтон `Py_True`/`Py_False`) — нужен `to_owned()` перед `unbind()`.
     Ok(RetVal::Bool(v)) => Ok(pyo3::types::PyBool::new(py, v).to_owned().into_any().unbind()),
     Ok(RetVal::None) => Ok(py.None()),
+    // todo Дубль `toPyErr` (error.rs)?
     Err(error) => Err(PyRuntimeError::new_err(format!("chillffi: {error:?}")))
   }
 }
@@ -53,6 +54,7 @@ pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyRe
 /// Наши `FfiArgValue` → публичный `chillffi::Arg` для `Scope::callPointer`
 /// (делегирует `valueToArg`, `args.rs`).
 // todo Вторая строка какое-то оправдание?
+// todo Функция только вызывает `valueToArg` — убрать, звать `valueToArg` напрямую?
 fn argToFfi(value: &FfiArgValue) -> FfiArg
 {
   valueToArg(value)
@@ -96,6 +98,7 @@ pub fn callPointerWithScope(
       "void" => typedCall!(()).map(|_| RetVal::None),
       "f64" | "double" => typedCall!(f64).map(RetVal::Float),
       "f32" | "float" => typedCall!(f32).map(|v| RetVal::Float(f64::from(v))),
+      // todo `long` — это `i64` только на Unix; в MSVC `long` 32 бита. Так задумано?
       "i64" | "long" => typedCall!(i64).map(RetVal::Int),
       "i32" | "int" => typedCall!(i32).map(|v| RetVal::Int(i64::from(v))),
       "i16" => typedCall!(i16).map(|v| RetVal::Int(i64::from(v))),

@@ -28,7 +28,7 @@ const CallbackCodeMax: usize = 4096;
 // todo desc
 const CallbackDefaultsMax: usize = 512;
 // todo desc
-const CallbackGlobalsMAx: usize = 1024;
+const CallbackGlobalsMax: usize = 1024;
 
 // Коды типов в `payload` (своя кодировка — байты едят бит-копией).
 // todo Может тут `enum` лучше?
@@ -82,7 +82,7 @@ struct PyCallbackState
   defaults: [u8; CallbackDefaultsMax],
 
   // todo desc
-  globals: [u8; CallbackGlobalsMAx]
+  globals: [u8; CallbackGlobalsMax]
 }
 
 impl PyCallbackState
@@ -100,7 +100,7 @@ impl PyCallbackState
       globalsLen: 0,
       code: [0; CallbackCodeMax],
       defaults: [0; CallbackDefaultsMax],
-      globals: [0; CallbackGlobalsMAx]
+      globals: [0; CallbackGlobalsMax]
     }
   }
 
@@ -227,7 +227,8 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
 /// 
 /// - Тело не должно звать `chillffi` (оно выполняется внутри C-вызова,
 ///   `worker` клона занят); todo <--
-/// 
+///
+/// todo traceback не пишется на самом деле? обещание-оправдывание?
 /// - Исключение Python → `traceback` в `stderr` клона → вызов возвращает
 ///   `FFIError` (`a registered callback panicked`) — как паника `closure`
 ///   в `chillffi`.
@@ -314,10 +315,10 @@ pub fn buildCallbackSendable(
     } else
     {
       let bytes: Vec<u8> = pickleMod.call_method1("dumps", (snapshot,))?.extract()?;
-      if bytes.len() > CallbackGlobalsMAx
+      if bytes.len() > CallbackGlobalsMax
       {
         return Err(PyRuntimeError::new_err(format!(
-          "callback globals snapshot is {} bytes, limit is {} (pickle)", bytes.len(), CallbackGlobalsMAx
+          "callback globals snapshot is {} bytes, limit is {} (pickle)", bytes.len(), CallbackGlobalsMax
         )));
       }
       bytes
@@ -394,6 +395,7 @@ fn pyCallbackDecode(
       bytes.len()
     )));
   }
+  // todo `unsafe` без объяснения? Почему безопасно? (длина проверена выше, но это нигде не написано).
   let state: PyCallbackState = unsafe{ std::ptr::read_unaligned(bytes.as_ptr().cast::<PyCallbackState>()) };
 
   // -----------------------------------------------------------------------------------------------
@@ -729,6 +731,7 @@ fn runCallbackPython(
         }
         Err(err) =>
         {
+          // todo Тут написано `traceback`, но пишется только `{err}` (тип и сообщение), traceback нет?
           // Исключение питоновского тела: `traceback` в `stderr` клона (виден
           // на терминале), затем ошибка уходит как `CallbackPanicked` →
           // `FFIError` на хосте — зеркально панике `closure` в Rust.

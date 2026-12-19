@@ -39,7 +39,7 @@ use pyo3::types::PyAny;
 ///   питоновский `bytes` — как `b"..."` в Rust (`From<&[u8]>` → `Value::RawString`).
 ///
 /// Полный набор ширин (`U8..U64`, `I8..I64`, `Isize`/`Usize`, `F32`) приходит из наших
-/// pyclass-типов (`chillffi.I32(-7)` и т.д., `pytypes.rs` — зеркало `Type` из
+/// `pyclass`-типов (`chillffi.I32(-7)` и т.д., `pytypes.rs` — зеркало `Type` из
 /// `chillffi`) и из `ctypes`-инстансов (`ctypes.c_int32(5)` → `I32`, по `_type_`).
 /// 
 /// Голый `int`/`float` — конвертация по значению (`i64`/`u64`/`f64`).
@@ -175,6 +175,9 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   if let Ok(s) = object.extract::<String>() {
     return Ok(FfiArgValue::String(s));
   }
+  
+  // todo В списке не все принимаемые типы: ещё `bytes`, `Memory`, `Callback`, `StructValue`,
+  //  типы `chillffi`, `ctypes`? Это нужно тут?
   Err(PyRuntimeError::new_err(format!(
     "unsupported argument type: {} (float/int/bool/str expected)",
     object.get_type().name()?

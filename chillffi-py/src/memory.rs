@@ -122,6 +122,7 @@ impl PyMemory
     let structure: Bound<'py, PyType> = ctypes.getattr("Structure")?.cast_into()?;
     if !cls.is_subclass(&structure)?
     {
+      // todo Пользователь Python видит в ошибке `#[repr(C)]` и `Pod` — Rust ему не нужен.
       return Err(PyRuntimeError::new_err(format!(
         "readStruct: {} is not a ctypes.Structure subclass — the static layout \
          comes from `_fields_`, as `#[repr(C)]` + Pod in Rust",
