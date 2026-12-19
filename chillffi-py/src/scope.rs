@@ -604,11 +604,10 @@ impl Scope
     }).map_err(toPyErr)?.map_err(toPyErr)
   }
 
-  // todo Уточнить какую zygote, main?
   /// `chillffi` `Scope::callback` + `callback!` — питоновская функция как C function `pointer`.
   /// 
   /// Тело уезжает в `Zygote clone` байтами (`marshal`/`pickle`) и исполняется тем же интерпретатором,
-  /// что поднял `зиготу`, — там же, где живут данные.
+  /// что поднял `Main zygote`, — там же, где живут данные.
   /// 
   /// Сигнатура: `i32(pointer,pointer)`, токены как у `.result()`:
   /// `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void`. // todo Выделить каждые? почему | а не /

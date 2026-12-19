@@ -46,17 +46,18 @@ use pyo3::types::PyModule;
 
 // todo Если это setup - тогда почему оно не называется setup?
 // todo «Единственная» неверно: функция ещё добавляет `__version__`, функции и все классы?
-/// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать `Main Zygote`
+// todo А ещё эти 2 абзаца дубликаты друг друга?
+/// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать `Main zygote`
 /// (`host` — интерпретатор, у `chillffi` нет своего `main()`/`ctor` здесь).
 /// 
-/// Зигота поднимается здесь же, при первом `import` (`chillffi::init`);
+/// `Main zygote` поднимается здесь же, при первом `import` (`chillffi::init`);
 /// одна на процесс; из Python её не видно и не достать.
 #[pymodule(name = "chillffi")]
 fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
 {
   // Замороженные сборки (`PyInstaller`/`cx_Freeze`/`Nuitka`) пока не поддерживаются:
   // в них `sys.executable` — это `exe` приложения, а не интерпретатор, так что
-  // команда зиготы (`exe -I -c bootstrap`) не имеет смысла: загрузчик `PyInstaller`
+  // команда `Main zygote` (`exe -I -c bootstrap`) не имеет смысла: загрузчик `PyInstaller`
   // игнорирует флаги и просто перезапускает всё приложение.
   // 
   // Падаем сразу с понятной ошибкой.
@@ -74,10 +75,9 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     ));
   }
 
-  // todo Не уточнена какая зигота. main или cloned.
-  // Зигота = этот же интерпретатор в изолированном режиме: он dlopen-ит
-  // этот же `.so` и входит в цикл зиготы. Один и тот же `.so` у хоста и
-  // у зиготы — обязателен для колбэков (`moduleBase()` + `offset`).
+  // `Main zygote` = этот же интерпретатор в изолированном режиме: он dlopen-ит
+  // этот же `.so` и входит в цикл `Main zygote`. Один и тот же `.so` у хоста и
+  // у `Main zygote` — обязателен для колбэков (`moduleBase()` + `offset`).
   let soFile: Option<String> = module.getattr("__file__").ok().and_then(|v| v.extract().ok());
   let exe: Option<String> = py.import("sys").ok()
     .and_then(|sys| sys.getattr("executable").ok())
