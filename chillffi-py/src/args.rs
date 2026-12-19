@@ -46,7 +46,8 @@ use pyo3::types::PyAny;
 #[derive(Debug, Clone)]
 pub enum FfiArgValue
 {
-  // todo Тут ниже я бы взял все описания из chillffi, а также последовательность.
+  // todo Здесь вопрос `None` должжен быть или нет.
+  //  Just an empty value.
   
   // -----------------------------------------------------------------------------------------------
   
@@ -118,10 +119,15 @@ pub enum FfiArgValue
 /// до голых `int`/`float` — явный тип перебивает конвертацию по значению.
 pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 {
+  // -----------------------------------------------------------------------------------------------
+  
+  // todo Описание стадии.
   if object.is_instance_of::<pyo3::types::PyBool>() {
     return Ok(FfiArgValue::Bool(object.extract::<bool>()?));
   }
 
+  // -----------------------------------------------------------------------------------------------
+  
   // Структура по значению (`chillffi.StructValue([...])`) → `Value::Struct`.
   //
   // Вложенные структуры — рекурсивно (поля уже сконвертированы в `#[new]`).
@@ -129,21 +135,29 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
     return Ok(FfiArgValue::Struct(structRef.borrow().fields.clone()));
   }
 
+  // -----------------------------------------------------------------------------------------------
+  
   // Зарегистрированный `callback` → `Value::Function(id)` (`Zygote clone` резолвит в code `pointer`).
   if let Ok(callbackRef) = object.cast::<PyCallback>() {
     return Ok(FfiArgValue::Callback(callbackRef.borrow().handle));
   }
+
+  // -----------------------------------------------------------------------------------------------
   
   // Блок памяти `Zygote clone` (`scope.alloc`) → `Value::Pointer(address)`.
   if let Ok(memoryRef) = object.cast::<PyMemory>() {
     return Ok(FfiArgValue::Pointer(memoryRef.borrow().address));
   }
 
+  // -----------------------------------------------------------------------------------------------
+  
   // Наши типы-зеркала `Type` (`chillffi.I32(-7)`, `chillffi.String("...")`, ...).
   if let Some(arg) = typedArg(&object)? {
     return Ok(arg);
   }
 
+  // -----------------------------------------------------------------------------------------------
+  
   // `ctypes`-инстансы: тип берётся из `_type_` (`c_int32` → `i32`, `c_char_p` → `CString`,
   // `NULL`-указатели → `Pointer(0)`; хост-адреса отклоняются — изоляция).
   if let Some(arg) = ctypesArg(&object)? {
@@ -160,11 +174,15 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   if object.is_instance_of::<pyo3::types::PyFloat>() {
     return Ok(FfiArgValue::F64(object.extract::<f64>()?));
   }
+
+  // -----------------------------------------------------------------------------------------------
   
   // `bytes` → `RawString`: один указатель на байты, без `NUL` (бинарные буферы).
   if let Ok(b) = object.extract::<Vec<u8>>() {
     return Ok(FfiArgValue::RawString(b));
   }
+
+  // -----------------------------------------------------------------------------------------------
   
   // `str` → `String` (`ptr`+`len`): один питоновский аргумент, `Zygote clone` развернёт в два
   // C-аргумента (`const char*`, `size_t`) — как `&str` в Rust (`Value::String`).
@@ -175,6 +193,8 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   if let Ok(s) = object.extract::<String>() {
     return Ok(FfiArgValue::String(s));
   }
+
+  // -----------------------------------------------------------------------------------------------
   
   // todo В списке не все принимаемые типы: ещё `bytes`, `Memory`, `Callback`, `StructValue`,
   //  типы `chillffi`, `ctypes`? Это нужно тут?
@@ -182,6 +202,8 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
     "unsupported argument type: {} (float/int/bool/str expected)",
     object.get_type().name()?
   )))
+
+  // -----------------------------------------------------------------------------------------------
 }
 
 /// Один `FfiArgValue` → typed `builder.arg::<T>`.
