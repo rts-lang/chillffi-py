@@ -68,7 +68,7 @@ The examples demonstrate specific `features` by analogy with the Rust version.
 
 The tests are needed to verify the internal operation.
 
-- `cargo test <test>`: Run a specific example with its output;
+- `cargo test <test>`: Run a specific test with its output;
 - `cargo test`: Run all tests, briefly;
 - `cargo testv`: Run all tests, but with the full output of each.
 

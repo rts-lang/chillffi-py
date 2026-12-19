@@ -50,21 +50,20 @@ const MainPackage: &str = "chillffi-py";
 const VerboseFlag: &str = "--verbose";
 
 /// Как показывать вывод теста.
-#[derive(Clone, Copy)]
 enum Output
 {
   /// Поток в консоль как есть.
   Stream,
+
   /// Перехват: в консоль только статус, вывод теста при ошибке.
-  Capture,
+  Capture
 }
 
-// todo В `run.rs` эта часть разбита на 2 метода кстати. А тут нет - что неудобно?
 fn main() -> ExitCode
 {
   // -----------------------------------------------------------------------------------------------
   // Аргументы: `--verbose` (полный вывод) и, опционально, имя одного теста.
-  
+
   let args: Vec<String> = env::args().skip(1).collect();
 
   let selected: Vec<&String> = args.iter().filter(|arg| !arg.starts_with("--")).collect();
@@ -78,8 +77,6 @@ fn main() -> ExitCode
 
   let one: Option<String> = selected.first().map(|name| name.to_string());
 
-  // -----------------------------------------------------------------------------------------------
-
   // Имя теста — только для `cargo test <test>`. У `cargo testv` (это
   // `--verbose`) имён нет: `testv` — это все тесты.
   if verbose && one.is_some()
@@ -88,22 +85,17 @@ fn main() -> ExitCode
     return ExitCode::from(2);
   }
 
-  // Вывод: одиночный тест — всегда полный; все тесты по умолчанию тихо,
-  // `--verbose` — полный вывод.
-  let output: Output =
-  {
-    if verbose || one.is_some() {
-      Output::Stream
-    } else {
-      Output::Capture
-    }
+  // Все тесты — прогон списком (`runAll`); имя теста — одиночный запуск
+  // с полным выводом, как одиночный пример у раннера примеров.
+  let Some(name) = one.as_ref() else {
+    return runAll(verbose);
   };
 
-  // -----------------------------------------------------------------------------------------------
+  println!("test: {name}");
 
-  // Подготовка окружения.
-  // 
-  // Ошибка подготовки — примеры не запустятся.
+  // -----------------------------------------------------------------------------------------------
+  // Подготовка окружения. Ошибка подготовки — тест не запустится.
+
   if let Err(error) = prepare()
   {
     eprintln!("Setup failed: {error}");
@@ -111,42 +103,79 @@ fn main() -> ExitCode
   }
 
   // -----------------------------------------------------------------------------------------------
-  // Тесты: либо один по имени, либо все.
-  // todo Переписать описание стадии.
-  
-  let names: Vec<String> = match &one
+  // Сам тест.
+
+  let script: PathBuf = testsDir().join(name).join("main.py");
+
+  if !script.exists()
   {
-    Some(name) =>
-    {
-      let script: PathBuf = testsDir().join(name).join("main.py");
-
-      if !script.exists()
-      {
-        eprintln!("No test '{name}': {}", script.display());
-        return ExitCode::FAILURE;
-      }
-
-      vec![name.clone()]
-    }
-    None => testNames(),
-  };
-
-  match &one
-  {
-    Some(name) => println!("\nrunning python test: {name}"),
-    None => println!("\nrunning {} python tests:", names.len()),
+    eprintln!("No test '{name}': {}", script.display());
+    return ExitCode::FAILURE;
   }
+
+  match runScript(&script, Output::Stream)
+  {
+    Ok(()) => ExitCode::SUCCESS,
+    Err(error) =>
+    {
+      eprintln!("{error}");
+      ExitCode::FAILURE
+    }
+  }
+
+  // -----------------------------------------------------------------------------------------------
+}
+
+/// Запускает все тесты подряд: `cargo test` (кратко) или `cargo testv` (с выводом).
+///
+/// Подготовка окружения — один раз на все тесты, дальше каждый скрипт
+/// запускается отдельно. Упавшие тесты не прерывают прогон: итог по всем
+/// тестам — в конце.
+///
+/// Вывод: по умолчанию — только статусы: вывод теста перехватывается и
+/// печатается, только если тест упал. С `--verbose` (`cargo testv`) — вывод
+/// идёт в консоль как есть: это режим для `CI`, где по логу видно, на каком
+/// тесте всё встало.
+fn runAll(verbose: bool) -> ExitCode
+{
+  // -----------------------------------------------------------------------------------------------
+
+  // Подготовка окружения.
+  //
+  // Ошибка подготовки — тесты не запустятся.
+  if let Err(error) = prepare()
+  {
+    eprintln!("Setup failed: {error}");
+    return ExitCode::FAILURE;
+  }
+
+  // -----------------------------------------------------------------------------------------------
+  // Все тесты: их собирает `testNames()` — подкаталоги `tests/` с `main.py`
+  // внутри, по алфавиту.
+
+  let names: Vec<String> = testNames();
+
+  if names.is_empty()
+  {
+    eprintln!("No tests found in {}", testsDir().display());
+    return ExitCode::FAILURE;
+  }
+
+  println!("\nrunning {} python tests:", names.len());
   // Пустая строка после заголовка — в обоих режимах одинаково.
   println!();
 
   // -----------------------------------------------------------------------------------------------
-  // todo Описание стадии.
-  
+  // Прогон по списку: статус каждого теста — строка `... ok` / `... FAILED`,
+  // упавшие собираются в `failed` и перечисляются в итогах внизу.
+
   let mut failed: Vec<String> = Vec::new();
 
   for name in &names
   {
     let script: PathBuf = testsDir().join(name).join("main.py");
+
+    let output: Output = if verbose { Output::Stream } else { Output::Capture };
 
     match runScript(&script, output)
     {
@@ -193,20 +222,21 @@ fn main() -> ExitCode
 /// Глобальная подготовка: всё, что нужно тестам, но не нужно обычной сборке.
 fn prepare() -> Result<(), String>
 {
-  // C-помощники для тестов.
+  // C-помощники для тестов (как в `chillffi/build.rs`).
   compileTests(&testsDir())?;
 
   // `virtualenv` в корне воркспейса.
   let venvPython: PathBuf = ensureVenv()?;
 
   // Модуль: собрать `cdylib` и поставить его в `venv`.
-  // Вложенная сборка ничего тестового не запускает — рекурсии нет.
+  //
+  // Вложенная сборка ничего не запускает — рекурсии нет.
   let module: PathBuf = buildModule()?;
   installModule(&venvPython, &module)?;
-  
-  // todo В `run.rs` есть `writeMarker()?;` он тут нужен?
 
-  //
+  // Маркер подготовки: видно, что окружение живое.
+  writeMarker()?;
+
   Ok(())
 }
 
@@ -260,6 +290,12 @@ fn testsDir() -> PathBuf
 fn venvDir() -> PathBuf
 {
   workspaceDir().join(".venv")
+}
+
+/// Служебный каталог сборки примеров и тестов: `<корень воркспейса>/target/py-suite`.
+fn suiteDir() -> PathBuf
+{
+  workspaceDir().join("target").join("py-suite")
 }
 
 /// Интерпретатор внутри `virtualenv` (Unix / Windows).
@@ -477,6 +513,25 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
   Ok(())
 }
 
+/// Маркер `тестовое окружение подготовлено` — `<корень воркспейса>/target/py-suite/prepared.txt`.
+fn writeMarker() -> Result<(), String>
+{
+  let dir: PathBuf = suiteDir();
+
+  if fs::create_dir_all(&dir).is_err() {
+    return Err(format!("failed to create {}", dir.display()));
+  }
+
+  let marker: PathBuf = dir.join("prepared.txt");
+  let content: String = format!("profile={}\n", if cfg!(debug_assertions) { "debug" } else { "release" });
+
+  if fs::write(&marker, content).is_err() {
+    return Err(format!("failed to write {}", marker.display()));
+  }
+
+  Ok(())
+}
+
 // =================================================================================================
 // Окружение: C-помощники.
 
@@ -615,7 +670,7 @@ const fn targetTriple() -> &'static str
 #[cfg(windows)]
 fn objDir() -> PathBuf
 {
-  workspaceDir().join("target").join("py-suite").join("obj")
+  suiteDir().join("obj")
 }
 
 /// Свежее ли время сборки: `.so` не старше исходника.
