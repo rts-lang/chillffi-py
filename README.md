@@ -33,31 +33,31 @@ which is inconvenient for integration and maintenance.
 All features are taken from the [original](https://github.com/rts-lang/chillffi#-features) features in `chillffi`,
 however their statuses may differ due to the peculiarities of Python.
 
-| Feature                                                                     | Status                                                                                                    |
-|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------|
-| Native FFI execution                                                        | ✅ Not a VM, not large in size, and does not require large dependencies.                                  |
-| IPC                                                                         | ✅ `ipc-channel` provides serialization and is implemented for different platforms.                       |
-| Startup speed                                                               | ✅ The Zygote model does not retain garbage and uses a fast `fork` for each FFI.                          |
-| Multithreading and async                                                    | ✅ Does not break with multithreading and async.                                                          |
-| [Crash isolation](chillffi-py-suite/examples/isolation/main.py              | ✅ A separate process for FFI that does not break your Runtime.                                           |
-| [Scope](chillffi-py-suite/examples/simple/main.py                           | ✅ Scope for FFI execution areas (`with chillffi.Scope()`);<br/>so that they are short and do not escape. |
-| [Retained Scope](chillffi-py-suite/examples/retainedScope/main.py           | ✅ Temporary retention of the FFI scope for dynamic systems.                                              |
-| [Dynamic loading](chillffi-py-suite/examples/library/main.py                | ✅ `libffi` is simple, stable, cross-platform, and small in size.                                         |
-| [Path resolver](chillffi-py-suite/examples/paths/main.py                    | ✅ Global, scope-level, and direct path resolver for libraries.                                           |
-| Static FFI                                                                  | ❌ Not available from Python (Rust only).                                                                 |
-| [Dynamic FFI](chillffi-py-suite/examples/library/main.py                    | ✅ On-the-fly function calls without the need to compile static C bindings.                               |
-| [Static structures](chillffi-py-suite/examples/reprStruct/main.py           | ✅ `ctypes.Structure` subclasses (`mem.readStruct()` / `mem.writeStruct()`).                              |
-| [Dynamic structures](chillffi-py-suite/examples/dynamicStruct/main.py       | ✅ Reading and writing structures with arbitrary layouts.                                                 |
-| [Pointer-based structures](chillffi-py-suite/examples/dynamicStruct/main.py | ✅ Support for passing structures through pointers.                                                       |
-| [By-value structures](chillffi-py-suite/examples/byValueStruct/main.py      | ✅ Support for passing structures by value.                                                               |
-| [Allocation handling](chillffi-py-suite/examples/memory/main.py             | ✅ Allocation of a memory region for FFI.                                                                 |
-| [Callbacks](chillffi-py-suite/examples/callback/main.py                     | ✅ Passing Python closures as C functions.                                                                |
-| [Signals](chillffi-py-suite/examples/callPointer/main.py                    | ✅ Working with signals and calling pointers (`scope.pointer()`).                                         |
-| [Errno Policy](chillffi-py-suite/examples/errno/main.py                     | ✅ Configuring `errno` reading at the call, scope, or global level.                                       |
-| [String data types](chillffi-py-suite/examples/strings/main.py              | ✅ String (`str`), CString (`chillffi.CString`), RawString (`bytes`).                                     |
-| [Variadic arguments](chillffi-py-suite/examples/variadic/main.py            | ✅ Support for variable arguments in function calls.                                                      |
-| Sandbox (FS protection)                                                     | ⏳ [#45](https://github.com/rts-lang/chillffi/issues/45).                                                 |
-| Libraries from bytes                                                        | ⏳ [#42](https://github.com/rts-lang/chillffi/issues/42).                                                 |
+| Feature                                                                      | Status                                                                                                    |
+|------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------|
+| Native FFI execution                                                         | ✅ Not a VM, not large in size, and does not require large dependencies.                                  |
+| IPC                                                                          | ✅ `ipc-channel` provides serialization and is implemented for different platforms.                       |
+| Startup speed                                                                | ✅ The Zygote model does not retain garbage and uses a fast `fork` for each FFI.                          |
+| Multithreading and async                                                     | ✅ Does not break with multithreading and async.                                                          |
+| [Crash isolation](chillffi-py-suite/examples/isolation/main.py)              | ✅ A separate process for FFI that does not break your Runtime.                                           |
+| [Scope](chillffi-py-suite/examples/simple/main.py)                           | ✅ Scope for FFI execution areas (`with chillffi.Scope()`);<br/>so that they are short and do not escape. |
+| [Retained Scope](chillffi-py-suite/examples/retainedScope/main.py)           | ✅ Temporary retention of the FFI scope for dynamic systems.                                              |
+| [Dynamic loading](chillffi-py-suite/examples/library/main.py)                | ✅ `libffi` is simple, stable, cross-platform, and small in size.                                         |
+| [Path resolver](chillffi-py-suite/examples/paths/main.py)                    | ✅ Global, scope-level, and direct path resolver for libraries.                                           |
+| Static FFI                                                                   | ❌ Not available from Python (Rust only).                                                                 |
+| [Dynamic FFI](chillffi-py-suite/examples/library/main.py)                    | ✅ On-the-fly function calls without the need to compile static C bindings.                               |
+| [Static structures](chillffi-py-suite/examples/reprStruct/main.py)           | ✅ `ctypes.Structure` subclasses (`mem.readStruct()` / `mem.writeStruct()`).                              |
+| [Dynamic structures](chillffi-py-suite/examples/dynamicStruct/main.py)       | ✅ Reading and writing structures with arbitrary layouts.                                                 |
+| [Pointer-based structures](chillffi-py-suite/examples/dynamicStruct/main.py) | ✅ Support for passing structures through pointers.                                                       |
+| [By-value structures](chillffi-py-suite/examples/byValueStruct/main.py)      | ✅ Support for passing structures by value.                                                               |
+| [Allocation handling](chillffi-py-suite/examples/memory/main.py)             | ✅ Allocation of a memory region for FFI.                                                                 |
+| [Callbacks](chillffi-py-suite/examples/callback/main.py)                     | ✅ Passing Python closures as C functions.                                                                |
+| [Signals](chillffi-py-suite/examples/callPointer/main.py)                    | ✅ Working with signals and calling pointers (`scope.pointer()`).                                         |
+| [Errno Policy](chillffi-py-suite/examples/errno/main.py)                     | ✅ Configuring `errno` reading at the call, scope, or global level.                                       |
+| [String data types](chillffi-py-suite/examples/strings/main.py)              | ✅ String (`str`), CString (`chillffi.CString`), RawString (`bytes`).                                     |
+| [Variadic arguments](chillffi-py-suite/examples/variadic/main.py)            | ✅ Support for variable arguments in function calls.                                                      |
+| Sandbox (FS protection)                                                      | ⏳ [#45](https://github.com/rts-lang/chillffi/issues/45).                                                 |
+| Libraries from bytes                                                         | ⏳ [#42](https://github.com/rts-lang/chillffi/issues/42).                                                 |
 
 The repository provides a `workspace` to separate the Python examples and tests from `cdynlib` in Rust.
 
