@@ -506,8 +506,8 @@ impl PyCallbackResult for f32
   {
     Ok(match value
     {
-      CallbackRepr::Int(v) => v as f32,
-      CallbackRepr::Float(v) => v as f32,
+      CallbackRepr::Int(v) => v as Self,
+      CallbackRepr::Float(v) => v as Self,
       CallbackRepr::Bool(v) => { if v { 1.0 } else { 0.0 } },
       CallbackRepr::None => return Err("callback returned None, expected f32".to_string())
     })
@@ -521,7 +521,7 @@ impl PyCallbackResult for f64
   {
     Ok(match value
     {
-      CallbackRepr::Int(v) => v as f64,
+      CallbackRepr::Int(v) => v as Self,
       CallbackRepr::Float(v) => v,
       CallbackRepr::Bool(v) => { if v { 1.0 } else { 0.0 } },
       CallbackRepr::None => return Err("callback returned None, expected f64".to_string())
@@ -554,7 +554,7 @@ impl PyCallbackResult for FfiPointer
       CallbackRepr::Int(v) => usize::try_from(v)
         .map(FfiPointer)
         .map_err(|_| format!("callback returned {v}: negative pointer")),
-      CallbackRepr::None => Ok(FfiPointer(0)),
+      CallbackRepr::None => Ok(Self(0)),
       _ => Err("callback returned non-integer, expected pointer".to_string())
     }
   }

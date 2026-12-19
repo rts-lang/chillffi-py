@@ -92,9 +92,11 @@ fn main() -> ExitCode
   // `--verbose` — полный вывод.
   let output: Output =
   {
-    if verbose { Output::Stream }
-    else if one.is_some() { Output::Stream }
-    else { Output::Capture }
+    if verbose || one.is_some() {
+      Output::Stream
+    } else {
+      Output::Capture
+    }
   };
 
   // -----------------------------------------------------------------------------------------------

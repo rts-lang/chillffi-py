@@ -128,7 +128,7 @@ impl ScopeSlot
   // todo desc
   fn new() -> Self
   {
-    ScopeSlot
+    Self
     {
       id: NextScopeId.fetch_add(1, Ordering::Relaxed),
       owner: Mutex::new(None),
@@ -154,6 +154,7 @@ impl ScopeSlot
         let ffiScope: FFIScope = FFIScope::enter()?;
         stack.push(BoundScope { id: self.id, ffiScope, closed: self.closed.clone() });
         *owner = Some(thread::current().id());
+        drop(owner);
         Ok(())
       }
       Some(thread) if thread == thread::current().id() => Ok(()),
@@ -322,11 +323,13 @@ impl Scope
   #[new]
   fn new() -> Self
   {
-    Scope { slot: Arc::new(ScopeSlot::new()) }
+    Self {
+      slot: Arc::new(ScopeSlot::new())
+    }
   }
 
   // todo desc
-  fn __enter__(slf: Py<Self>) -> Py<Self>
+  const fn __enter__(slf: Py<Self>) -> Py<Self>
   {
     slf
   }

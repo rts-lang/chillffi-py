@@ -25,7 +25,7 @@ macro_rules! typedInt
                     "` (как `arg::<", stringify!($rust), ">()` в Rust).\n\n",
                     "Значение — Python int; выход за диапазон — ошибка, не обрезка.")]
     #[pyclass(name = $pyName)]
-    pub(crate) struct $class
+    pub struct $class
     {
       value: $rust
     }
@@ -49,13 +49,13 @@ macro_rules! typedInt
 
       /// Значение как Python `int`.
       #[getter]
-      fn value(&self) -> i128
+      const fn value(&self) -> i128
       {
         self.value as i128
       }
 
       /// Интероп с кодом, ждущим обычный `int`.
-      fn __int__(&self) -> i128
+      const fn __int__(&self) -> i128
       {
         self.value as i128
       }
@@ -90,7 +90,7 @@ macro_rules! typedFloat
                     "Принимает int и float; значение, не влезающее в ", $pyName,
                     ", становится inf (как у ctypes).")]
     #[pyclass(name = $pyName)]
-    pub(crate) struct $class
+    pub struct $class
     {
       value: $rust
     }
@@ -100,20 +100,20 @@ macro_rules! typedFloat
     {
       /// Python `int`|`float`.
       #[new]
-      fn new(value: f64) -> Self
+      const fn new(value: f64) -> Self
       {
         Self { value: value as $rust }
       }
 
       /// Значение как Python `float` (`f64`).
       #[getter]
-      fn value(&self) -> f64
+      const fn value(&self) -> f64
       {
         self.value as f64
       }
 
       // todo desc
-      fn __float__(&self) -> f64
+      const fn __float__(&self) -> f64
       {
         self.value as f64
       }
@@ -132,7 +132,7 @@ typedFloat!(TypedF64, "F64", f64);
 
 /// `Bool` — явный `arg::<bool>()`.
 #[pyclass(name = "Bool")]
-pub(crate) struct TypedBool
+pub struct TypedBool
 {
   // todo desc
   value: bool
@@ -143,20 +143,20 @@ impl TypedBool
 {
   /// Python `bool`.
   #[new]
-  fn new(value: bool) -> Self
+  const fn new(value: bool) -> Self
   {
     Self { value }
   }
 
   // todo desc
   #[getter]
-  fn value(&self) -> bool
+  const fn value(&self) -> bool
   {
     self.value
   }
 
   // todo desc
-  fn __bool__(&self) -> bool
+  const fn __bool__(&self) -> bool
   {
     self.value
   }
@@ -185,7 +185,7 @@ impl TypedBool
 /// libc.free.arg(Pointer(addr)).result()             # Освободить там же.
 /// ```
 #[pyclass(name = "Pointer")]
-pub(crate) struct TypedPointer
+pub struct TypedPointer
 {
   /// Адрес в пространстве `Zygote clone`; `pub(crate)` — читается в `scope.pointer(addr)`.
   pub(crate) address: usize
@@ -216,13 +216,13 @@ impl TypedPointer
 
   /// Адрес как Python `int`.
   #[getter]
-  fn value(&self) -> usize
+  const fn value(&self) -> usize
   {
     self.address
   }
 
   // todo desc
-  fn __int__(&self) -> usize
+  const fn __int__(&self) -> usize
   {
     self.address
   }
@@ -246,7 +246,7 @@ impl TypedPointer
 /// 
 /// Принимает и `bytes` для не-UTF8 C-строк.
 #[pyclass(name = "CString")]
-pub(crate) struct TypedCString
+pub struct TypedCString
 {
   // todo desc
   text: std::ffi::CString
@@ -291,7 +291,7 @@ impl TypedCString
 /// Голый `bytes` в `arg()` маппится сюда же. Длину C-сторона знает сама —
 /// если нужен `(ptr, len)`, это `chillffi.String`.
 #[pyclass(name = "RawString")]
-pub(crate) struct TypedRawString
+pub struct TypedRawString
 {
   // todo desc
   bytes: Vec<u8>
@@ -302,7 +302,7 @@ impl TypedRawString
 {
   /// `bytes`.
   #[new]
-  fn new(bytes: Vec<u8>) -> Self
+  const fn new(bytes: Vec<u8>) -> Self
   {
     Self { bytes }
   }
@@ -330,7 +330,7 @@ impl TypedRawString
 ///
 /// Только `str` (`utf8`): произвольные байты — это `RawString`/`Memory`.
 #[pyclass(name = "String")]
-pub(crate) struct TypedString
+pub struct TypedString
 {
   // todo desc
   text: String
@@ -341,7 +341,7 @@ impl TypedString
 {
   /// `str` (`utf8`).
   #[new]
-  fn new(text: String) -> Self
+  const fn new(text: String) -> Self
   {
     Self { text }
   }
@@ -364,9 +364,8 @@ impl TypedString
 
 /// Наши `pyclass`-значения → `FfiArgValue`. Явный тип перебивает конвертацию
 /// по значению: `chillffi.I32(-7)` уходит как `arg::<i32>()`, а не как `i64`.
-pub(crate) fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
+pub fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
-  return
   if let Ok(v) = object.cast::<TypedI8>()             { Ok(Some(FfiArgValue::I8(v.borrow().value))) }
   else if let Ok(v) = object.cast::<TypedI16>()       { Ok(Some(FfiArgValue::I16(v.borrow().value))) }
   else if let Ok(v) = object.cast::<TypedI32>()       { Ok(Some(FfiArgValue::I32(v.borrow().value))) }
@@ -393,27 +392,27 @@ pub(crate) fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue
 /// Класс нашего типа в списке формы (`[chillffi.I32, chillffi.Pointer]`) →
 /// скаляр `FfiType`. Класс сам и есть форма: инстанс сюда не проходит —
 /// он значение вызова, а не тип раскладки.
-pub(crate) fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiType>
+pub fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiType>
 {
   if !object.is_instance_of::<PyType>() {
     return None;
   }
 
   let t =
-       if object.is(&py.get_type::<TypedI8>())      { FfiType::I8 }
-  else if object.is(&py.get_type::<TypedI16>())     { FfiType::I16 }
-  else if object.is(&py.get_type::<TypedI32>())     { FfiType::I32 }
-  else if object.is(&py.get_type::<TypedI64>())     { FfiType::I64 }
-  else if object.is(&py.get_type::<TypedIsize>())   { FfiType::Isize }
-  else if object.is(&py.get_type::<TypedU8>())      { FfiType::U8 }
-  else if object.is(&py.get_type::<TypedU16>())     { FfiType::U16 }
-  else if object.is(&py.get_type::<TypedU32>())     { FfiType::U32 }
-  else if object.is(&py.get_type::<TypedU64>())     { FfiType::U64 }
-  else if object.is(&py.get_type::<TypedUsize>())   { FfiType::Usize }
-  else if object.is(&py.get_type::<TypedF32>())     { FfiType::F32 }
-  else if object.is(&py.get_type::<TypedF64>())     { FfiType::F64 }
-  else if object.is(&py.get_type::<TypedBool>())    { FfiType::Bool }
-  else if object.is(&py.get_type::<TypedPointer>()) { FfiType::Pointer }
+       if object.is(py.get_type::<TypedI8>())      { FfiType::I8 }
+  else if object.is(py.get_type::<TypedI16>())     { FfiType::I16 }
+  else if object.is(py.get_type::<TypedI32>())     { FfiType::I32 }
+  else if object.is(py.get_type::<TypedI64>())     { FfiType::I64 }
+  else if object.is(py.get_type::<TypedIsize>())   { FfiType::Isize }
+  else if object.is(py.get_type::<TypedU8>())      { FfiType::U8 }
+  else if object.is(py.get_type::<TypedU16>())     { FfiType::U16 }
+  else if object.is(py.get_type::<TypedU32>())     { FfiType::U32 }
+  else if object.is(py.get_type::<TypedU64>())     { FfiType::U64 }
+  else if object.is(py.get_type::<TypedUsize>())   { FfiType::Usize }
+  else if object.is(py.get_type::<TypedF32>())     { FfiType::F32 }
+  else if object.is(py.get_type::<TypedF64>())     { FfiType::F64 }
+  else if object.is(py.get_type::<TypedBool>())    { FfiType::Bool }
+  else if object.is(py.get_type::<TypedPointer>()) { FfiType::Pointer }
   else { return None };
 
   Some(t)
@@ -434,7 +433,7 @@ pub(crate) fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option
 /// wide-string и одиночного `c_char`), ненулевые 'P' и `_Pointer` (адрес хоста
 /// в `Zygote clone` невалиден — изоляция), `byref()` (туда же), `Array`/`Structure`
 /// (упаковка — через `Memory`; структуры по значению — `chillffi.StructValue([...])`).
-pub(crate) fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
+pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
   // -----------------------------------------------------------------------------------------------
   // `_type_` есть у инстансов `ctypes._SimpleCData` (унаследован от класса).
@@ -719,7 +718,7 @@ const ExpectTokens: [&str; 20] =
 /// Строковые типы результатом не читаются: адрес — `.result(Pointer)`,
 /// байты — из `Memory`. Инстансы наших типов в `.result()` не проходят —
 /// там нужен тип, не значение.
-pub(crate) fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
+pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
 {
   // -----------------------------------------------------------------------------------------------
   // Строковый токен — как раньше: `.result("i32")`.

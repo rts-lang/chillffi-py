@@ -103,7 +103,7 @@ pub enum FfiArgValue
   /// (`structLayout` + `writeStructAt` на `Zygote clone`). Полем строки могут быть только
   /// `CString`/`RawString` (один указатель); голый `str` (`ptr`+`len`) полем быть
   /// не может — как в Rust.
-  Struct(Vec<FfiArgValue>)
+  Struct(Vec<Self>)
 
   // -----------------------------------------------------------------------------------------------
 }
@@ -239,7 +239,7 @@ pub fn pushVariadicArg<'a, 'g>(builder: VariadicCallBuilder<'a, 'g>, arg: &FfiAr
 /// - Пути через `Scope::callPointer` (`bridge.rs`).
 /// 
 /// `Struct` — рекурсивно.
-pub(crate) fn valueToArg(value: &FfiArgValue) -> Arg
+pub fn valueToArg(value: &FfiArgValue) -> Arg
 {
   match value
   {

@@ -43,20 +43,20 @@ pub struct PyMemory
 impl PyMemory
 {
   /// Размер блока в байтах.
-  fn length(&self) -> usize
+  const fn length(&self) -> usize
   {
     self.length
   }
 
   /// Адрес блока в пространстве `Zygote clone` (не хоста!).
   // todo `не хоста!` выглядит как оправдание?
-  fn address(&self) -> usize
+  const fn address(&self) -> usize
   {
     self.address
   }
 
   /// Адрес как аргумент — то же, что положить сам объект в `.arg(...)`.
-  fn asPointer(&self) -> usize
+  const fn asPointer(&self) -> usize
   {
     self.address
   }

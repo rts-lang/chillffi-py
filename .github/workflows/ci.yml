@@ -55,9 +55,8 @@ jobs:
         with:
           python-version: ${{ matrix.os == 'windows-11-arm' && '3.11' || '3.10' }}
       
-      # todo Будут ошибки сейчас.
-      # - name: Clippy
-      #   run: cargo clippy --all-targets -- -D warnings
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
       
       # Build and compatibility check.
       - name: Run tests

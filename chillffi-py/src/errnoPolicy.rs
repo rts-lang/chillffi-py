@@ -20,7 +20,7 @@ static GlobalReadErrno: AtomicBool = AtomicBool::new(false);
 
 /// Чтение глобального уровня для резолва политики (`PyCall::finish`) —
 /// аналог `globalReadErrno()` ядра.
-pub(crate) fn globalReadErrno() -> bool
+pub fn globalReadErrno() -> bool
 {
   GlobalReadErrno.load(Ordering::Relaxed)
 }

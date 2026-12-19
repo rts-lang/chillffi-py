@@ -349,9 +349,9 @@ impl PyCall
 impl PyCall
 {
   /// Старт цепочки по символу библиотеки (`lib.имя` → `__getattr__`).
-  fn named(slot: Arc<ScopeSlot>, path: String, name: String, unloaded: Arc<AtomicBool>) -> Self
+  const fn named(slot: Arc<ScopeSlot>, path: String, name: String, unloaded: Arc<AtomicBool>) -> Self
   {
-    PyCall
+    Self
     {
       slot,
       unloaded,
@@ -365,7 +365,7 @@ impl PyCall
   /// Старт цепочки по адресу в `Zygote clone` (`scope.pointer(адрес)`).
   pub(crate) fn pointer(slot: Arc<ScopeSlot>, address: usize) -> Self
   {
-    PyCall
+    Self
     {
       slot,
       unloaded: Arc::new(AtomicBool::new(false)),

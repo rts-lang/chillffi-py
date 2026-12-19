@@ -52,7 +52,7 @@ impl PyStructure
   fn new(fields: &Bound<'_, PyAny>) -> PyResult<Self>
   {
     let shape: Vec<FfiType> = shapeFromPy(fields)?;
-    Ok(PyStructure { t: FfiType::Struct(shape.into_boxed_slice()) })
+    Ok(Self { t: FfiType::Struct(shape.into_boxed_slice()) })
   }
 
   // todo desc
@@ -64,7 +64,7 @@ impl PyStructure
   /// Сравнение форм (ядро не даёт `PartialEq` для `Type` наружу — сравниваем канонический `Debug`).
   fn __eq__(&self, other: &Bound<'_, PyAny>) -> PyResult<bool>
   {
-    match other.cast::<PyStructure>()
+    match other.cast::<Self>()
     {
       Ok(o) => Ok(format!("{:?}", self.t) == format!("{:?}", o.borrow().t)),
       Err(_) => Ok(false)
@@ -92,7 +92,7 @@ fn typeRepr(t: &FfiType) -> String
 /// 
 /// Скаляр — класс нашего типа (`chillffi.I32`, `chillffi.Pointer`), вложенная
 /// структура — `chillffi.Structure([...])`.
-pub(crate) fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
+pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
 {
   let mut shape: Vec<FfiType> = Vec::new();
   for item in object.try_iter()?
@@ -172,17 +172,17 @@ impl PyStructValue
     {
       parsed.push(pyToFfiArg(item?)?);
     }
-    Ok(PyStructValue { fields: parsed, values: None })
+    Ok(Self { fields: parsed, values: None })
   }
 
   /// Число полей (протокол `len(out)`; у ядра — `len()`).
-  fn __len__(&self) -> usize
+  const fn __len__(&self) -> usize
   {
     self.fields.len()
   }
 
   /// Пуста ли структура.
-  fn isEmpty(&self) -> bool
+  const fn isEmpty(&self) -> bool
   {
     self.fields.is_empty()
   }
@@ -199,13 +199,13 @@ impl PyStructValue
   }
 
   /// Вложенное поле-структура по индексу (`getStruct` ядра).
-  fn getStruct(&self, py: Python<'_>, index: isize) -> PyResult<Py<PyStructValue>>
+  fn getStruct(&self, py: Python<'_>, index: isize) -> PyResult<Py<Self>>
   {
     let values: &Vec<Py<PyAny>> = self.received()?;
     let i: usize = indexMax(index, values.len())?;
     match values.get(i)
     {
-      Some(value) => match value.bind(py).clone().cast_into::<PyStructValue>()
+      Some(value) => match value.bind(py).clone().cast_into::<Self>()
       {
         Ok(structValue) => Ok(structValue.unbind()),
         Err(_) => Err(PyRuntimeError::new_err(format!(
@@ -278,7 +278,7 @@ fn boundError(index: isize, len: usize) -> PyErr
 /// Каждое поле извлекается тем типом, каким его прочитали:
 /// `get::<i64>`, `get::<bool>`, `get::<Pointer>`, вложенное — `getStruct`.
 /// Одновременно восстанавливаются FFI-поля (передать обратно в `.arg()`).
-pub(crate) fn structValueToPython(
+pub fn structValueToPython(
   py: Python<'_>,
   structValue: &FfiStructValue,
   shape: &[FfiType]
@@ -425,7 +425,7 @@ fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec
 
 /// Построенная в Python структура → `Vec<Arg>` ядра
 /// (для `Scope::writeDynamicStruct` — значения полей там идут списком `Arg`).
-pub(crate) fn argsFromPy(values: &Bound<'_, PyAny>) -> PyResult<Vec<chillffi::ffi::types::primitive::Arg>>
+pub fn argsFromPy(values: &Bound<'_, PyAny>) -> PyResult<Vec<chillffi::ffi::types::primitive::Arg>>
 {
   let mut args: Vec<chillffi::ffi::types::primitive::Arg> = Vec::new();
   for item in values.try_iter()?
