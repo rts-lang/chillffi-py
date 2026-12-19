@@ -39,7 +39,7 @@ use pyo3::types::{PyAny, PyBool, PyBytes};
 #[pyclass(name = "Structure")]
 pub struct PyStructure
 {
-  /// Форма в представлении ядра (`Type::Struct`).
+  /// Форма в представлении ядра `Type::Struct`.
   pub(crate) t: FfiType
 }
 

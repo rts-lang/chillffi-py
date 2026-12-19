@@ -117,7 +117,7 @@ impl PyLib
 
 impl PyLib
 {
-  /// Ошибка, если библиотека выгружена (`unload()`).
+  /// Ошибка, если библиотека выгружена `unload()`.
   fn checkLoaded(&self) -> PyResult<()>
   {
     if self.unloaded.load(Ordering::SeqCst) {

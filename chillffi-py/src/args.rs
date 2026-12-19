@@ -15,34 +15,13 @@ use pyo3::prelude::*;
 use pyo3::types::PyAny;
 // =================================================================================================
 
-// todo Здесь рекомендация - не должно быть такого. Также лишние оправдания и ссылки;
-//  Также лишние упоминания использования, rust кода - всё это мусор.
-/// Конкретный типизированный аргумент, который можно положить в `CallBuilder::arg::<T>`.
-/// 
-/// Конвертируется из Python-объекта под `GIL`, до отпускания `GIL`.
+/// Типизированный аргумент, который можно положить в `CallBuilder::arg::<T>`.
 ///
-/// Важно про семантику строк в `chillffi`:
-/// - `String`: Два C-аргумента (`ptr`, `len`).
-/// 
-///   Питоновский `str` маппится сюда как `&str` в Rust
-///   (`From<&str> for Value` → `Value::String` → `[pointer, usize]`).
-/// 
-///   `NUL` внутри — легален (длина явная), как у Rust `&str`.
-/// 
-///   `NUL`-терминированные API (`strlen`, `strcmp`, `printf`-fmt) берите явно:
-///   `chillffi.CString("...")` — как литерал `c"..."` в Rust;
-/// 
-/// - `CString` — один C-аргумент (указатель на `NUL`-терминированный буфер):
-///   только явный тип — `chillffi.CString(...)` (`pytypes.rs`) или `ctypes` `c_char_p`;
-/// 
-/// - `RawString` (`Vec<u8>`) — один C-аргумент (указатель на байты, без `NUL`):
-///   питоновский `bytes` — как `b"..."` в Rust (`From<&[u8]>` → `Value::RawString`).
+/// The internal Rust form of what Python passes to a call: `chillffi.I32(-7)`,
+/// `chillffi.CString("...")`, `bytes`, `str` (`pytypes.rs`).
 ///
-/// Полный набор ширин (`U8..U64`, `I8..I64`, `Isize`/`Usize`, `F32`) приходит из наших
-/// `pyclass`-типов (`chillffi.I32(-7)` и т.д., `pytypes.rs` — зеркало `Type` из
-/// `chillffi`) и из `ctypes`-инстансов (`ctypes.c_int32(5)` → `I32`, по `_type_`).
-/// 
-/// Голый `int`/`float` — конвертация по значению (`i64`/`u64`/`f64`).
+/// How it reaches C is defined by the variants below; how a Python object
+/// becomes one of them — `pyToFfiArg`, under the `GIL`, before it is released.
 #[derive(Debug, Clone)]
 pub enum FfiArgValue
 {
@@ -76,34 +55,41 @@ pub enum FfiArgValue
   
   // -----------------------------------------------------------------------------------------------
 
-  /// Сырой адрес в пространстве `Zygote clone` (`Value::Pointer`) — `scope.alloc()`.
+  /// Сырой адрес в пространстве `Zygote clone`.
   Pointer(usize),
 
   // -----------------------------------------------------------------------------------------------
 
-  /// Явный `chillffi.CString(...)` — один C-аргумент, `NUL`-терминированный буфер.
+  /// In C code, one would expect `const char *str, size_t len`.
+  String(String),
+
+  /// In C code, one would expect `const char *str`; `\0` terminated.
   CString(std::ffi::CString),
 
-  /// Явный `chillffi.RawString(...)` — один C-аргумент, байты без `NUL`.
+  /// In C code, one would expect `uint8_t *data`;
+  /// But without `len` these bytes are useless and `size_t len` is necessary.
   RawString(Vec<u8>),
-
-  /// `Value::String` — `utf8`-байты; `Zygote clone` передаст C как (`ptr`, `len`).
-  String(String),
 
   // -----------------------------------------------------------------------------------------------
 
-  /// Зарегистрированный в `Zygote clone` колбэк (`Value::Function(id)`).
-  /// 
-  /// todo Он назывался `Function` в chillffi?
+  /// A `callback` registered in the `Zygote clone`: C receives it as a function
+  /// pointer, and the handle is its entry in the `callback` registry of the
+  /// `Zygote clone`.
+  ///
+  /// The body of the `Python` function travels into the `Zygote clone` as
+  /// bytes (`marshal`/`pickle`) and is executed by the interpreter inherited
+  /// from the `Main zygote` — there, next to the data itself.
   Callback(FfiCallback),
 
   // -----------------------------------------------------------------------------------------------
 
-  /// Структура по значению (`Value::Struct`) — `chillffi.StructValue([...])`.
-  /// Поля — те же `FfiArgValue`; `worker` сериализует в транзитный буфер
-  /// (`structLayout` + `writeStructAt` на `Zygote clone`). Полем строки могут быть только
-  /// `CString`/`RawString` (один указатель); голый `str` (`ptr`+`len`) полем быть
-  /// не может — как в Rust.
+  /// An ordered list of fields (not named), passed by value: the call gives C
+  /// a pointer to a copy of the struct.
+  ///
+  /// A field width follows the type of its value: `i32` is 4 bytes, `i64` is 8.
+  ///
+  /// A string field can only be a single pointer (`CString`/`RawString`);
+  /// a `ptr`+`len` string is two words and cannot be a field.
   Struct(Vec<Self>)
 
   // -----------------------------------------------------------------------------------------------
@@ -158,12 +144,30 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 
   // -----------------------------------------------------------------------------------------------
   
-  // `ctypes`-инстансы: тип берётся из `_type_` (`c_int32` → `i32`, `c_char_p` → `CString`,
-  // `NULL`-указатели → `Pointer(0)`; хост-адреса отклоняются — изоляция).
+  // `ctypes`-инстансы: тип берётся из `_type_`:
+  //
+  // - `c_int32` →
+  //
+  // - `i32`, `c_char_p` →
+  //
+  // - `CString`, `NULL`-указатели →
+  //
+  // - `Pointer(0)`;
+  //
+  // Хост-адреса отклоняются — изоляция.
+  //
   if let Some(arg) = ctypesArg(&object)? {
     return Ok(arg);
   }
 
+  // -----------------------------------------------------------------------------------------------
+  // Голый `int` уходит в C как `i64`, и только если значение не влезает в `i64` —
+  // как `u64`; голый `float` — как `f64`.
+  //
+  // Ширина от значения не зависит: маленький `int` — тоже 64 бита.
+  //
+  // Своя ширина — только через явный тип: `chillffi.I32(...)`, `chillffi.F32(...)`.
+  
   if object.is_instance_of::<pyo3::types::PyInt>() {
     return match object.extract::<i64>()
     {

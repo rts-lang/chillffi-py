@@ -265,7 +265,7 @@ impl<'a, 'g> Expect<'a, 'g>
     }
   }
 
-  /// Запускает вызов и выбрасывает результат (`void`).
+  /// Запускает вызов и выбрасывает результат `void`.
   fn void(self) -> Result<(), FFIError>
   {
     match self
