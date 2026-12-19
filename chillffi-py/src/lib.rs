@@ -71,7 +71,7 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     return Err(pyo3::exceptions::PyRuntimeError::new_err(
       "chillffi: frozen builds (PyInstaller/cx_Freeze/Nuitka) are not supported yet: \
        `sys.executable` is the bundled executable, not a Python interpreter, \
-       so the zygote cannot be started. See README (`Frozen builds`) for details."
+       so the `Main zygote` cannot be started. See README (`Frozen builds`) for details."
     ));
   }
 

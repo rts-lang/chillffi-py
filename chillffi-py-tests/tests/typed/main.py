@@ -191,7 +191,7 @@ def ctypesInterop() -> None:
 
 # ======================================================================================================================
 
-# Границы: свои типы проверяют диапазон; ctypes-адреса хоста отклоняются. todo Уточнить клон
+# Границы: свои типы проверяют диапазон; `ctypes`-адреса хоста отклоняются.
 #
 # `I8(300)` — ошибка диапазона; `c_void_p`(адрес хоста) — ошибка изоляции.
 def boundaries() -> None:
@@ -224,7 +224,7 @@ def boundaries() -> None:
       unknownRet = str(error)
 
   assert rangeError and "out of range" in rangeError, f"I8(300) did not raise a range error: {rangeError}"
-  assert hostPointerError and "невалиден в клоне" in hostPointerError, f"c_void_p(host) not rejected: {hostPointerError!a}" # todo Уточнить клон
+  assert hostPointerError and "невалиден в Zygote clone" in hostPointerError, f"c_void_p(host) not rejected: {hostPointerError!a}"
   assert byrefError and "byref" in byrefError, f"byref not rejected: {byrefError!a}"
   assert unknownRet and "не читаются как результат" in unknownRet, f".result(CString) not rejected: {unknownRet!a}"
   print("ok: I8(300) ->", rangeError)

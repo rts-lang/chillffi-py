@@ -108,10 +108,10 @@ You can read more about this [here](https://github.com/rts-lang/chillffi#-instal
 
 Frozen builds (`PyInstaller`, `cx_Freeze`, `Nuitka`) are not supported yet.
 
-`chillffi-py` starts its `zygote` by re-executing the interpreter (`sys.executable -I -c ...`),
+`chillffi-py` starts its `Main zygote` by re-executing the interpreter (`sys.executable -I -c ...`),
 but in a frozen application `sys.executable` is the bundled executable, not a Python
 interpreter: the bootloader ignores `-I`/`-c` and simply restarts the whole application,
-so the `zygote` cannot start.
+so the `Main zygote` cannot start.
 
 `import chillffi` in a frozen bundle fails fast with a clear error instead of silently
 misbehaving.

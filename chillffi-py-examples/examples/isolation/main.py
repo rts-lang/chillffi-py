@@ -25,7 +25,7 @@ def segfaultIsContained() -> None:
     lib: chillffi.Library = scope.load(platformExt("libcrash"))
     try:
       lib.triggerSegfault.result()
-      raise SystemExit("crashed clone did NOT report an error - bad")
+      raise SystemExit("crashed Zygote clone did not report an error - bad")
     except RuntimeError as e:
       assert "ZygoteCommunicationFailed" in str(e), f"unexpected error: {e}"
       print("ok: segfault contained —", str(e)[:100])
@@ -39,14 +39,14 @@ def abortIsContained() -> None:
     lib: chillffi.Library = scope.load(platformExt("libcrash"))
     try:
       lib.triggerAbort.result()
-      raise SystemExit("crashed clone did NOT report an error - bad")
+      raise SystemExit("crashed Zygote clone did not report an error - bad")
     except RuntimeError as e:
       assert "ZygoteCommunicationFailed" in str(e), f"unexpected error: {e}"
       print("ok: abort() contained —", str(e)[:100])
 
 # ======================================================================================================================
 
-# После двух упавших клонов обычный блок `with` всё ещё работает: todo Уточнить клон
+# После двух упавших `Zygote clone` обычный блок `with` всё ещё работает:
 # новый `with`-блок = новый `Zygote clone`, упавший `Zygote clone` из прошлого блока не тянет
 # за собой остальное (в Rust это отдельный `ffi!`-блок).
 def runtimeSurvivesAfterCrash() -> None:

@@ -150,13 +150,13 @@ pub fn unloadedError(path: &str) -> PyErr
 ///
 // todo Я бы тут взял и название и код и так на строки разделил если это разны примеры, а не кашу.
 /// ```python
-/// lib.abs.arg(-5).result("i32")            # токен: как .result::<i32>() в Rust
-/// lib.abs.arg(-5).result(chillffi.I32)     # класс нашего типа — то же
-/// lib.abs.arg(-5).result(ctypes.c_int32)   # класс ctypes — то же
-/// lib.srand.arg(42).result()               # пусто = void: запустить и выбросить
-/// lib.failWithErrno.arg(2).errno().result("i32")   # errno → scope.lastErrno()
+/// lib.abs.arg(-5).result("i32")            # Токен: как `.result::<i32>()` в Rust.
+/// lib.abs.arg(-5).result(chillffi.I32)     # Класс нашего типа — то же.
+/// lib.abs.arg(-5).result(ctypes.c_int32)   # Класс ctypes — то же.
+/// lib.srand.arg(42).result()               # Пусто = `void`: запустить и выбросить.
+/// lib.failWithErrno.arg(2).errno().result("i32")   # `errno` → `scope.lastErrno()`.
 /// libc.printf.arg(fmt).variadic().arg(42).result("i32")  # varargs
-/// scope.pointer(addr).arg(x).result("i32") # вызов по адресу из клона
+/// scope.pointer(addr).arg(x).result("i32") # Вызов по адресу из `Zygote clone`.
 /// scope.pointer(addr).arg(x).result()      # ~ Scope::callvPointer
 /// ```
 #[pyclass(name = "CallBuilder")]
@@ -396,9 +396,7 @@ impl PyCall
     }
   }
 
-  // todo «клонирование» — это `self.args.clone()`, не `Zygote clone`.
-  //  Переписать, чтобы не путалось с клоном?
-  /// Общая финализация: проверки → клонирование → `detach` → `bridge`.
+  /// Общая финализация: проверки → копия аргументов → `detach` → `bridge`.
   fn finish(&self, py: Python<'_>, expect: String) -> Result<RetVal, FFIError>
   {
     self.prepared()?;

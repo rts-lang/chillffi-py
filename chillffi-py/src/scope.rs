@@ -2,8 +2,8 @@
 //! Здесь механизм удержания FFI-`скоупа` и его питоновская обёртка.
 //!
 // todo Выглядит как оправдание и ссылка на другие проекты.
-//! `ScopeSlot` — ленивый слот. Как в `chillffi` и в RTS, `Zygote clone` привязан к `потоку`: стек зигот
-//! `chillffi` thread-local, каждый вызов уходит в `Zygote clone` на вершине стека текущего `потока`.
+//! `ScopeSlot` — ленивый слот. Как в `chillffi` и в RTS, `Zygote clone` привязан к `потоку`: `ZygoteStack`
+//! из `chillffi` — `thread-local`, каждый вызов уходит в `Zygote clone` на вершине стека текущего `потока`.
 //! 
 //! Поэтому `Zygote clone` создаётся на `потоке` первой операции `скоупа`, работать с ним можно только
 //! с этого `потока` и только когда `скоуп` — самый внутренний из открытых на нём.
@@ -19,8 +19,8 @@
 //! - `lastErrno`;
 //! - `alloc`;
 //! - `callback`.
-// todo Хз, это же итак логично? хотя мб и нет. Но какую зиготу? main?
-//! Зиготу поднимает сам `chillffi`.
+// todo Хз, это же итак логично? хотя мб и нет.
+//! `Zygote clone` создаёт сам `chillffi` при первой операции `скоупа`.
 //! 
 // =================================================================================================
 use crate::callback::{PyCallback, buildCallbackSendable, parseCallbackSignature};
@@ -46,8 +46,7 @@ use std::thread::{self, ThreadId};
 use chillffi::ffi::allocatedMemory::AllocatedMemory;
 // =================================================================================================
 
-// todo Каких zygote? main?
-/// `Zygote clone`, который `FFIScope::enter` положил в `thread-local` стек `зигот` этого `потока`.
+/// `Zygote clone`, который `FFIScope::enter` положил в `ZygoteStack` (`thread-local`) этого `потока`.
 struct BoundScope
 {
   // todo desc
@@ -60,10 +59,11 @@ struct BoundScope
   closed: Arc<AtomicBool>
 }
 
-// todo Каких zygote? main?
-/// Стек `скоупов` `потока`. При завершении `потока` его клоны добивает `thread-local` стек `зигот`
-/// `chillffi`, а `FFIScope::drop` лезет в тот же стек и к этому моменту может найти его
-/// уже разрушенным (тогда процесс падает), поэтому здесь `FFIScope` не дропаем.
+/// Стек `скоупов` `потока`.
+/// 
+/// При завершении `потока` его `Zygote clone` добивает `thread-local` `ZygoteStack` из `chillffi`,
+/// а `FFIScope::drop` лезет в тот же стек и к этому моменту может найти его уже разрушенным
+/// (тогда процесс падает), поэтому здесь `FFIScope` не дропаем.
 struct ThreadScopes(Vec<BoundScope>);
 
 impl Drop for ThreadScopes
@@ -78,7 +78,7 @@ impl Drop for ThreadScopes
 
 thread_local!
 {
-  /// `Скоупы` этого `потока` в том же порядке, что и стек зигот `chillffi`: ядро шлёт каждый
+  /// `Скоупы` этого `потока` в том же порядке, что и `ZygoteStack` из `chillffi`: ядро шлёт каждый
   /// вызов в `Zygote clone` на вершине своего стека, поэтому работать можно только с вершиной.
   static BoundScopes: RefCell<ThreadScopes> = const { RefCell::new(ThreadScopes(Vec::new())) };
 }
@@ -293,13 +293,13 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 
 // =================================================================================================
 
-// todo выглядит как оправдание к проекту, а не описание? и каких клонов? не уточнено.
+// todo выглядит как оправдание к проекту, а не описание?
 /// FFI-`скоуп` — аналог `ffi! { |scope| ... }` из `chillffi`, но с границами,
 /// неизвестными на момент компиляции: границы задаёт хост-интерпретатор
 /// (`with`-блок).
 ///
 /// Как и в `chillffi`, `Zygote clone` привязан к `потоку`: он создаётся при первой операции `скоупа`
-/// и живёт в стеке `клонов` этого `потока`. Звать `скоуп` можно только с этого потока и только
+/// и живёт в `ZygoteStack` этого `потока`. Звать `скоуп` можно только с этого потока и только
 /// пока он самый внутренний из открытых на нём, иначе `RuntimeError`. Для параллельной
 /// работы на каждом `потоке` открывают свой `Scope`.
 ///
@@ -318,9 +318,9 @@ pub struct Scope
 #[pymethods]
 impl Scope
 {
-  // todo не уточнено какая зигота.
   /// Вход в блок: кладёт пустой (ленивый) слот. Ничего тяжёлого:
   /// ни `зигота`, ни `Zygote clone` не поднимаются — это делает сам `chillffi` при первом вызове.
+  // todo Верно ли указать или теряется? --> /// `Zygote clone` не создаётся — это делает сам `chillffi` при первом вызове.
   #[new]
   fn new() -> Self
   {
@@ -640,6 +640,7 @@ impl Scope
   ///
   /// Возвращает тот же `CallBuilder`, что и `lib.имя`:
   ///
+  // todo Тут все примеры отдельные - я бы их вынес отдельно, и тогда # будет норм.
   /// ```python
   /// scope.pointer(addr).arg(x).result("i32")      # ~ Scope::callPointer::<i32>
   /// scope.pointer(addr).arg(x).errno().result("i32")  # ~ Scope::callPointerErrno
@@ -704,7 +705,7 @@ fn addressValue(object: &Bound<'_, PyAny>) -> PyResult<usize>
   if let Ok(m) = object.cast::<PyMemory>() { return Ok(m.borrow().address); }
   if let Ok(p) = object.cast::<TypedPointer>() { return Ok(p.borrow().address); }
   Err(PyRuntimeError::new_err(format!(
-    "address: ожидаю int (адрес из пространства клона), Memory или chillffi.Pointer, got {}",
+    "address: ожидаю int (адрес из пространства Zygote clone), Memory или chillffi.Pointer, got {}",
     object.get_type().name()?
   )))
 }

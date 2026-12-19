@@ -1,7 +1,7 @@
 """
 `threads` — scope привязан к потоку, как `ffi!` в `chillffi`.
 
-`Zygote clone` создаётся на потоке первой операции скоупа и живёт в стеке клонов этого потока. todo Уточнить клон
+`Zygote clone` создаётся на потоке первой операции `скоупа` и живёт в стеке `Zygote clone` этого потока.
 Звать скоуп можно только с этого потока (и только пока он самый внутренний из открытых
 на нём), иначе `RuntimeError`. Параллельно работают разные скоупы на разных потоках:
 каждый поток открывает свой `Scope`. `await` внутри `with` на одном потоке (asyncio) — ок.
@@ -45,7 +45,7 @@ def foreignThreadIsRejected() -> None:
           raise AssertionError(f"{action.__name__} from another thread must fail")
 
     assert getattr(libc, GetPidSymbolName).result("i32") == mainPid
-  assert mainPid != os.getpid(), "clone pid must differ from host"
+  assert mainPid != os.getpid(), "Zygote clone pid must differ from host"
   print("ok: foreign thread is rejected, owner still works, pid =", mainPid)
 
 # Много задач на пуле потоков: у каждой свой короткий `with Scope()` целиком на одном потоке.
@@ -83,7 +83,7 @@ def awaitInsideScope() -> None:
       for _ in range(3):
         await asyncio.sleep(0)
         assert getattr(libc, GetPidSymbolName).result("i32") == pid
-      print("ok: scope alive across await, same clone pid =", pid)
+      print("ok: scope alive across await, same Zygote clone pid =", pid)
 
   asyncio.run(run())
 
@@ -105,7 +105,7 @@ def innermostOnly() -> None:
     assert abs(libm.sqrt.arg(9.0).result("f64") - 3.0) < 1e-12
   print("ok: only the innermost scope is callable")
 
-# Два `Scope` — два клона на двух потоках: `Barrier` сводит их к одновременному старту. todo Уточнить клон
+# Два `Scope` — два `Zygote clone` на двух потоках: `Barrier` сводит их к одновременному старту.
 def twoScopesParallel() -> None:
   barrier = Barrier(2)
 
@@ -126,7 +126,7 @@ def twoScopesParallel() -> None:
 
   assert abs(rootA - 2.0) < 1e-12
   assert abs(rootB - 3.0) < 1e-12
-  assert pidA != pidB, f"expected distinct clones, got {pidA} == {pidB}"
+  assert pidA != pidB, f"expected distinct Zygote clones, got {pidA} == {pidB}"
   print("ok: two scopes in parallel, pids =", pidA, pidB)
 
 # ======================================================================================================================

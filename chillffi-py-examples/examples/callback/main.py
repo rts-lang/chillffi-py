@@ -1,12 +1,10 @@
 """
 `callback` — зеркало `chillffi/examples/callback/main.rs`.
 
-todo Куча клонов в тексте - уточнить.
-
 `callback!` в Rust переправляет `closure` в `Zygote clone` бит-копией состояния. Питоновское
 тело бит-копией переправить нельзя (`PyObject` живёт в куче хоста), поэтому оно
 едет маршаленным кодом + `pickled`-окружением и исполняется тем же
-интерпретатором, что поднял `Main zygote`: `клон` — это `python -I -c "...ctypes.CDLL(этот .so).chillffiRunZygote(...)"`,
+интерпретатором, что поднял `Main zygote`: `клон` — это `python -I -c "...ctypes.CDLL(этот .so).chillffiRunZygote(...)"`, todo Здесь клон = main zygote?
 `ctypes` отпустил `GIL` на время `chillffiRunZygote`, и трэмполин возвращает его `PyGILState_Ensure`-ом.
 
 Всё остальное — механика `chillffi`: `scope.callback(...)` строит `Sendable`
@@ -136,7 +134,7 @@ def errors() -> None:
     buf: chillffi.Memory = scope.alloc(20)
 
     def boom(a: int, b: int) -> int:
-      raise ValueError("boom from the clone")
+      raise ValueError("boom from the Zygote clone")
 
     bad: chillffi.Callback = scope.callback("i32(pointer,pointer)", boom)
     buf.write(Data)
@@ -158,7 +156,7 @@ def errors() -> None:
     after: tuple[int, ...] = struct.unpack("5i", buf.read())
 
   assert after == (1, 1, 3, 4, 5)
-  print("ok: clone alive after callback panic ->", after)
+  print("ok: Zygote clone alive after callback panic ->", after)
 
 # ======================================================================================================================
 

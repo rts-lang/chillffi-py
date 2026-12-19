@@ -129,7 +129,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
     return Ok(FfiArgValue::Struct(structRef.borrow().fields.clone()));
   }
 
-  // Зарегистрированный колбэк → `Value::Function(id)` (`clone` резолвит в code `pointer`).
+  // Зарегистрированный `callback` → `Value::Function(id)` (`Zygote clone` резолвит в code `pointer`).
   if let Ok(callbackRef) = object.cast::<PyCallback>() {
     return Ok(FfiArgValue::Callback(callbackRef.borrow().handle));
   }
