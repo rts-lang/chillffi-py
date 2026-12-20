@@ -21,7 +21,7 @@
 //! - `callback`.
 //! 
 // =================================================================================================
-use crate::callback::{PyCallback, buildCallbackSendable, parseCallbackSignature};
+use crate::callback::{buildCallbackSendable, parseCallbackSignature, PayloadTag, PyCallback};
 use crate::error::toPyErr;
 use crate::library::{PyCall, PyLib};
 use crate::memory::PyMemory;
@@ -617,7 +617,7 @@ impl Scope
   fn callback(&self, py: Python<'_>, signature: String, callbackFn: Bound<'_, PyAny>) -> PyResult<PyCallback>
   {
     self.checkOpen()?;
-    let (argTypes, returnType): (Vec<(u8, FfiType)>, (u8, FfiType)) = parseCallbackSignature(&signature)?;
+    let (argTypes, returnType): (Vec<(PayloadTag, FfiType)>, (PayloadTag, FfiType)) = parseCallbackSignature(&signature)?;
     let sendable: Sendable = buildCallbackSendable(py, &callbackFn, argTypes, returnType)?;
     let slot: Arc<ScopeSlot> = self.slot.clone();
     let handle: FfiCallback = py.detach(move ||
