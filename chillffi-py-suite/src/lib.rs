@@ -20,7 +20,7 @@
 //! - Примеры и тесты с C-исходниками компилируются в общие библиотеки;
 //!
 //! - `cdylib` (`cargo run` его не собирает — `crate-type = ["cdylib"]`) берётся
-//!    отдельным вложенным `cargo build --lib --package chillffi-py` в общий
+//!   отдельным вложенным `cargo build --lib --package chillffi-py` в общий
 //!   `target-dir` воркспейса: так переиспользуются уже собранные зависимости.
 //!
 //! Пути у обвязки — без `env!("CARGO_MANIFEST_DIR")`: каталог скриптов у примеров
@@ -74,11 +74,14 @@ pub struct Labels
   pub list: &'static str
 }
 
-/// Слова для примеров: `example ... ok`, `running {n} examples:`.
-pub const Examples: Labels = Labels { item: "example", plural: "examples", list: "examples" };
+impl Labels
+{
+  /// Слова для примеров: `example ... ok`, `running {n} examples:`.
+  pub const Examples: Self = Self { item: "example", plural: "examples", list: "examples" };
 
-/// Слова для тестов: `test ... ok`, `running {n} python tests:`.
-pub const Tests: Labels = Labels { item: "test", plural: "tests", list: "python tests" };
+  /// Слова для тестов: `test ... ok`, `running {n} python tests:`.
+  pub const Tests: Self = Self { item: "test", plural: "tests", list: "python tests" };
+}
 
 /// Обвязка запуска скриптов одного каталога.
 ///
