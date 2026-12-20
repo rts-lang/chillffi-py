@@ -50,7 +50,7 @@ fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   if frozen
   {
     return Err(pyo3::exceptions::PyRuntimeError::new_err(
-      "chillffi: frozen builds (PyInstaller/cx_Freeze/Nuitka) are not supported yet: \
+      "`chillffi`: frozen builds (PyInstaller/cx_Freeze/Nuitka) are not supported yet: \
        `sys.executable` is the bundled executable, not a Python interpreter, \
        so the `Main zygote` cannot be started. See README (`Frozen builds`) for details."
     ));
@@ -67,7 +67,7 @@ fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   let (Some(soPath), Some(exe)) = (soFile, exe) else
   {
     return Err(pyo3::exceptions::PyRuntimeError::new_err(
-      "chillffi: the `Main zygote` cannot be started: `__file__` or `sys.executable` is not available."
+      "`chillffi`: the `Main zygote` cannot be started: `__file__` or `sys.executable` is not available."
     ));
   };
   
@@ -92,7 +92,7 @@ fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     // `GIL` отпущен: в `Main zygote` цикл не возвращается,
     // а трэмплину колбэка нужен `PyGILState_Ensure`.
     py.detach(move || chillffi::init(Some(command)))
-    .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(format!("chillffi: {error}")))?;
+    .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(format!("`chillffi`: {error}")))?;
   }
     
   //

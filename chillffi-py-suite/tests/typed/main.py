@@ -140,7 +140,7 @@ def typedPointers() -> None:
 
   assert filled == b"AAAAAAAA", f"`fill(Pointer(mem))` != b'AAAAAAAA' ({filled})"
   assert refilled == b"BBBBAAAA", f"`fill(Pointer(mem.address()))` != b'BBBBAAAA' ({refilled})"
-  assert null == 1 and nonNull == 0, f"isNull: `NULL`={null}, nonNULL={nonNull}"
+  assert null == 1 and nonNull == 0, f"`isNull`: `NULL`={null}, nonNULL={nonNull}"
   print("ok: `fill(Pointer(mem), 8, 'A')` ->", filled)
   print("ok: `fill(Pointer(mem.address()), 4, 'B')` ->", refilled)
   print("ok: `isNull(Pointer(0))` ->", null, "; `isNull(Pointer(mem))` ->", nonNull)
@@ -225,7 +225,7 @@ def boundaries() -> None:
 
   assert rangeError and "out of range" in rangeError, f"`I8(300)` did not raise a range error: {rangeError}"
   assert hostPointerError and "invalid in the `Zygote clone`" in hostPointerError, f"`c_void_p(host)` not rejected: {hostPointerError!a}"
-  assert byrefError and "byref" in byrefError, f"byref not rejected: {byrefError!a}"
+  assert byrefError and "byref" in byrefError, f"`byref` not rejected: {byrefError!a}"
   assert unknownRet and "not readable as a result" in unknownRet, f"`.result(CString)` not rejected: {unknownRet!a}"
   print("ok: `I8(300)` ->", rangeError)
   print("ok: `c_void_p(host address)` rejected")

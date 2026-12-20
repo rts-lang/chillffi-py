@@ -56,9 +56,9 @@ def explicitUnload() -> None:
 
     assertUnloaded("builder before unload", lambda: sqrtBuilder.arg(16.0).result("f64"))
     assertUnloaded("__getattr__", lambda: libm.sqrt)
-    assertUnloaded("CallBuilder __call__", lambda: sqrtBuilder(4.0))
+    assertUnloaded("`CallBuilder` `__call__`", lambda: sqrtBuilder(4.0))
     assertUnloaded("unfinished chain", lambda: pending.result("f64"))
-    assertUnloaded("repeated unload()", lambda: libm.unload())
+    assertUnloaded("repeated `unload()`", lambda: libm.unload())
 
     # Другой хэндл той же библиотеки в том же скоупе не затронут.
     other: chillffi.Library = scope.load(LibmPath)

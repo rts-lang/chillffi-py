@@ -230,7 +230,7 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
   if argTypes.len() > ArgSlotsMax
   {
     return Err(PyRuntimeError::new_err(
-      format!("chillffi-py callback supports at most {ArgSlotsMax} arguments")
+      format!("`chillffi-py` callback supports at most {ArgSlotsMax} arguments")
     ));
   }
 
@@ -418,7 +418,7 @@ fn pyCallbackDecode(
     unsafe{ std::ptr::read_unaligned(bytes.as_ptr().cast::<PyCallbackState>()) }
   } else {
     return Err(CallError::Decode(format!(
-      "chillffi-py callback state mismatch: expected {}, got {}",
+      "`chillffi-py` callback state mismatch: expected {}, got {}",
       size_of::<PyCallbackState>(),
       bytes.len()
     )));
@@ -459,7 +459,7 @@ fn pyCallbackDecode(
     FfiType::Bool => ErasedCallable::fromStateAndFn(state, callPyCallback::<bool>),
     FfiType::Pointer => ErasedCallable::fromStateAndFn(state, callPyCallback::<FfiPointer>),
     FfiType::Struct(_) => return Err(CallError::Decode(
-      "chillffi-py callback: struct return type is not supported".to_string()
+      "`chillffi-py` callback: struct return type is not supported".to_string()
     ))
   })
   
@@ -506,11 +506,11 @@ macro_rules! implCallbackResultInt
         match value
         {
           CallbackRepr::Int(v) => <$ty>::try_from(v).map_err(|_|
-            format!("callback returned {v}: out of range for {}", stringify!($ty))
+            format!("callback returned {v}: out of range for `{}`", stringify!($ty))
           ),
           CallbackRepr::Bool(v) => Ok(if v { 1 } else { 0 }),
           CallbackRepr::Float(v) => Ok(v as $ty),
-          CallbackRepr::None => Err("callback returned None, expected a number".to_string())
+          CallbackRepr::None => Err("callback returned `None`, expected a number".to_string())
         }
       }
     }
@@ -538,7 +538,7 @@ impl PyCallbackResult for f32
       CallbackRepr::Int(v) => v as Self,
       CallbackRepr::Float(v) => v as Self,
       CallbackRepr::Bool(v) => { if v { 1.0 } else { 0.0 } },
-      CallbackRepr::None => return Err("callback returned None, expected f32".to_string())
+      CallbackRepr::None => return Err("callback returned `None`, expected `f32`".to_string())
     })
   }
 }
@@ -553,7 +553,7 @@ impl PyCallbackResult for f64
       CallbackRepr::Int(v) => v as Self,
       CallbackRepr::Float(v) => v,
       CallbackRepr::Bool(v) => { if v { 1.0 } else { 0.0 } },
-      CallbackRepr::None => return Err("callback returned None, expected f64".to_string())
+      CallbackRepr::None => return Err("callback returned `None`, expected `f64`".to_string())
     })
   }
 }
@@ -568,7 +568,7 @@ impl PyCallbackResult for bool
       CallbackRepr::Bool(v) => v,
       CallbackRepr::Int(v) => v != 0,
       CallbackRepr::Float(v) => v != 0.0,
-      CallbackRepr::None => return Err("callback returned None, expected bool".to_string())
+      CallbackRepr::None => return Err("callback returned `None`, expected `bool`".to_string())
     })
   }
 }
@@ -584,7 +584,7 @@ impl PyCallbackResult for FfiPointer
         .map(FfiPointer)
         .map_err(|_| format!("callback returned {v}: negative pointer")),
       CallbackRepr::None => Ok(Self(0)),
-      _ => Err("callback returned non-integer, expected pointer".to_string())
+      _ => Err("callback returned non-integer, expected `pointer`".to_string())
     }
   }
 }
@@ -690,7 +690,7 @@ fn runCallbackPython(
       let globalsDict: Bound<'_, PyDict> = PyDict::new(py);
       let builtins: Bound<'_, PyModule> = py.import("builtins")
         .map_err(|e| format!("`import builtins`: {e}"))?;
-      globalsDict.set_item("__builtins__", builtins.getattr("__dict__").map_err(|e| format!("builtins dict: {e}"))?)
+      globalsDict.set_item("__builtins__", builtins.getattr("__dict__").map_err(|e| format!("`builtins` dict: {e}"))?)
         .map_err(|e| format!("set `__builtins__`: {e}"))?;
       if state.globalsLen > 0
       {
@@ -732,7 +732,7 @@ fn runCallbackPython(
         pyArgs.push(callbackArgToPython(py, args, *tag, i)?);
       }
       let argsTuple: Bound<'_, PyTuple> = PyTuple::new(py, pyArgs)
-        .map_err(|e| format!("args tuple: {e}"))?;
+        .map_err(|e| format!("args `tuple`: {e}"))?;
 
       // -------------------------------------------------------------------------------------------
       // Вызов.
@@ -746,13 +746,13 @@ fn runCallbackPython(
             CallbackRepr::None
           }
           else if value.is_instance_of::<pyo3::types::PyBool>() {
-            CallbackRepr::Bool(value.extract::<bool>().map_err(|e| format!("bool extract: {e}"))?)
+            CallbackRepr::Bool(value.extract::<bool>().map_err(|e| format!("`bool` extract: {e}"))?)
           }
           else if value.is_instance_of::<pyo3::types::PyFloat>() {
-            CallbackRepr::Float(value.extract::<f64>().map_err(|e| format!("float extract: {e}"))?)
+            CallbackRepr::Float(value.extract::<f64>().map_err(|e| format!("`float` extract: {e}"))?)
           }
           else {
-            CallbackRepr::Int(value.extract::<i128>().map_err(|e| format!("int extract: {e}"))?)
+            CallbackRepr::Int(value.extract::<i128>().map_err(|e| format!("`int` extract: {e}"))?)
           };
           Ok(repr)
         }
@@ -789,8 +789,8 @@ fn callPyCallback<T: chillffi::ffi::types::primitive::FfiPrimitive + PyCallbackR
   let outcome: Result<CallbackRepr, String> = Python::attach(|py| runCallbackPython(py, state, args));
   match outcome
   {
-    Ok(repr) => T::fromRepr(repr).unwrap_or_else(|message| panic!("chillffi-py callback: {message}")),
-    Err(message) => panic!("chillffi-py callback: {message}")
+    Ok(repr) => T::fromRepr(repr).unwrap_or_else(|message| panic!("`chillffi-py` callback: {message}")),
+    Err(message) => panic!("`chillffi-py` callback: {message}")
   }
 }
 

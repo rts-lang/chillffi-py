@@ -55,7 +55,7 @@ def retainedScopeAcrossMultipleOperations() -> None:
 
   assert size == expected, f"file size {size} != {expected}"
   print("file size =", size, "bytes")
-  print("ok: stat via libc through retained scope (`Zygote clone` pid =", clonePid, ")")
+  print("ok: `stat` via `libc` through retained scope (`Zygote clone` pid =", clonePid, ")")
 
 # ======================================================================================================================
 

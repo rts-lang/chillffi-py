@@ -41,7 +41,7 @@ def signalHandlerBody(signum: int) -> None:
   # На Windows stderr `Zygote clone` может быть недоступен: исключение из `write` стало бы
   # паникой колбэка (`a registered callback panicked`). Печать — только пример.
   try:
-    sys.stderr.write("[handler] called directly via scope.pointer(...), signum = %d\n" % signum)
+    sys.stderr.write("[handler] called directly via `scope.pointer(...)`, signum = %d\n" % signum)
   except OSError:
     pass
 

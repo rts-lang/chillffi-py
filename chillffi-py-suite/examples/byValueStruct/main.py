@@ -34,7 +34,7 @@ def pointSum() -> None:
     lib: chillffi.Library = scope.load(platformExt("libbyvalue"))
 
     point: chillffi.StructValue = chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])
-    assert len(point) == 2 and not point.isEmpty(), "StructValue built incorrectly"
+    assert len(point) == 2 and not point.isEmpty(), "`StructValue` built incorrectly"
 
     sumValue: int = lib.pointSum.arg(point).result("i32")
 
@@ -102,11 +102,11 @@ def bigStruct() -> None:
     a: float = out.get(0)
     tag: int = out.get(3)
 
-  assert abs(sumValue - 14.0) < 1e-9, f"bigSum = {sumValue}"
+  assert abs(sumValue - 14.0) < 1e-9, f"`bigSum` = {sumValue}"
   print("ok: `bigSum(by-value >16B)` ->", sumValue)
 
-  assert abs(a - 2.0) < 1e-9, f"bigScale.a = {a}"
-  assert tag == 4, f"bigScale.tag = {tag}"
+  assert abs(a - 2.0) < 1e-9, f"`bigScale.a` = {a}"
+  assert tag == 4, f"`bigScale.tag` = {tag}"
   print("ok: `bigScale(by-value return)` -> a =", a, "tag =", tag)
 
 # ======================================================================================================================
@@ -150,7 +150,7 @@ def nestedStruct() -> None:
     oy: int = origin.get(1)
     sc: float = out.get(1)
 
-  assert abs(scale - 17.5) < 1e-5, f"nestedScale = {scale}"
+  assert abs(scale - 17.5) < 1e-5, f"`nestedScale` = {scale}"
   print("ok: `nestedScale(by-value nested)` ->", scale)
 
   assert (ox, oy) == (10, 12), f"origin = {(ox, oy)}"

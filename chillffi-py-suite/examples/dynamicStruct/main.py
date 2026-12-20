@@ -66,7 +66,7 @@ def readDynamicStruct() -> None:
       secs = sinceEpoch // 10_000_000
       nanos = (sinceEpoch % 10_000_000) * 100
 
-  print("ok: readDynamicStruct -> realtime =", f"{secs}.{nanos:09}")
+  print("ok: `readDynamicStruct` -> realtime =", f"{secs}.{nanos:09}")
 
 # ======================================================================================================================
 
@@ -94,7 +94,7 @@ def structAsCallParameter() -> None:
     dataMem: chillffi.Memory = scope.allocStruct(dataShape)
     scope.writeDynamicStruct(dataMem.address(), dataShape,
                              [chillffi.I32(len(values)), chillffi.Pointer(valuesMem)])
-    assert dataMem.length() == 16, f"allocStruct returned {dataMem.length()} bytes (expected 16)"
+    assert dataMem.length() == 16, f"`allocStruct` returned {dataMem.length()} bytes (expected 16)"
 
     lib.process.arg(dataMem).result()
 
@@ -174,10 +174,10 @@ def nestedStructShapeIsSized() -> None:
     tail: int = fields.get(1)
     last: int = fields.get(2)
 
-  assert size > 0, f"allocStruct returned size {size}"
+  assert size > 0, f"`allocStruct` returned size {size}"
   assert (a, b, tail, last) == (7, 3, -2, 99), f"nested fields = {(a, b, tail, last)}"
-  assert abs(c - 1.5) < 1e-12, f"nested f64 = {c}"
-  print(f"ok: nested chillffi.Structure -> {size} bytes, getStruct ->", (a, b, c), tail, last)
+  assert abs(c - 1.5) < 1e-12, f"nested `f64` = {c}"
+  print(f"ok: nested `chillffi.Structure` -> {size} bytes, `getStruct` ->", (a, b, c), tail, last)
 
 # ======================================================================================================================
 

@@ -251,7 +251,7 @@ impl PyCall
     if matches!(slf.target, Target::Pointer { .. })
     {
       return Err(PyRuntimeError::new_err(
-        "`.variadic()` is only for symbol calls: chillffi has no variadic form of `Scope::callPointer`"
+        "`.variadic()` is only for symbol calls: `chillffi` has no variadic form of `Scope::callPointer`"
       ));
     }
     if slf.args.is_empty()

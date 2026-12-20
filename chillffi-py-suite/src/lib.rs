@@ -397,7 +397,7 @@ impl Harness
 
     // Путь к артефакту `cargo` сообщает сам — гадать про раскладку `target-dir` не надо.
     let module: PathBuf = self.artifactFromCargoJson(&stdout)
-      .ok_or_else(|| "cdylib not found in nested build output".to_string())?;
+      .ok_or_else(|| "`cdylib` not found in nested build output".to_string())?;
 
     if !module.exists() {
       return Err(format!("module not found after build: {}", module.display()));

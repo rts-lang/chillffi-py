@@ -126,7 +126,7 @@ def twoScopesParallel() -> None:
 
   assert abs(rootA - 2.0) < 1e-12
   assert abs(rootB - 3.0) < 1e-12
-  assert pidA != pidB, f"expected distinct Zygote clones, got {pidA} == {pidB}"
+  assert pidA != pidB, f"expected distinct `Zygote clone`s, got {pidA} == {pidB}"
   print("ok: two scopes in parallel, pids =", pidA, pidB)
 
 # ======================================================================================================================

@@ -116,7 +116,7 @@ pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
       .map(|n| n.to_string_lossy().into_owned())
       .unwrap_or_else(|_| "?".to_string());
     return Err(PyRuntimeError::new_err(format!(
-      "expected a chillffi class (`chillffi.I32`, `chillffi.Pointer`) or `chillffi.Structure([...])`, got {name}"
+      "expected a `chillffi` class (`chillffi.I32`, `chillffi.Pointer`) or `chillffi.Structure([...])`, got `{name}`"
     )));
   }
   Ok(shape)
@@ -208,7 +208,7 @@ impl PyStructValue
       {
         Ok(structValue) => Ok(structValue.unbind()),
         Err(_) => Err(PyRuntimeError::new_err(format!(
-          "field {index}: expected `Struct`, got {}",
+          "field {index}: expected `Struct`, got `{}`",
           value.bind(py).get_type().name()?
         )))
       },
@@ -242,7 +242,7 @@ impl PyStructValue
   {
     self.values.as_ref().ok_or_else(|| PyRuntimeError::new_err(
       "this `StructValue` was built in Python (not read from a call): it has no \
-       readable values yet — `.get()`/`,getStruct()` work on the result of \
+       readable values yet — `.get()`/`.getStruct()` work on the result of \
        `scope.readDynamicStruct()` / `.resultStruct()`"
     ))
   }
