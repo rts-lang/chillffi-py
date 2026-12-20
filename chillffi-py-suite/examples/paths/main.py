@@ -21,7 +21,7 @@ PathsDir: str = os.path.join(TestDir, "paths")
 
 # Путь с '/' — идёт сразу в `dlopen`, `PathResolver` пропускается.
 #
-# В Rust-примере путь относительный ("./examples/paths/libprint") — работает
+# В Rust-примере путь относительный (`./examples/paths/libprint`) — работает
 # только из корня репозитория; здесь абсолютный путь из `__file__`, чтобы тест
 # не зависел от текущего каталога.
 def rawPath() -> None:

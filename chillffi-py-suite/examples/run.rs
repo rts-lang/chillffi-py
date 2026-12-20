@@ -74,7 +74,7 @@ fn main() -> ExitCode
 
   if !script.exists()
   {
-    eprintln!("No example '{name}': {}", script.display());
+    eprintln!("No example `{name}`: {}", script.display());
     return ExitCode::FAILURE;
   }
 

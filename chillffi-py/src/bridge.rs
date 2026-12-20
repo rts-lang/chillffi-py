@@ -104,7 +104,7 @@ pub fn callPointerWithScope(
       "pointer" | "ptr" => typedCall!(FfiPointer).map(|v| RetVal::UInt(v.0 as u64)),
       "bool" => typedCall!(bool).map(RetVal::Bool),
       other => Err(FFIError::Other(format!(
-        "unknown ret type '{other}': expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
+        "unknown ret type `{other}`: expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
       )))
     }
   })?
@@ -317,7 +317,7 @@ fn dispatch(builder: Expect<'_, '_>, expect: &str) -> Result<RetVal, FFIError>
     
     //
     other => Err(FFIError::Other(format!(
-      "unknown ret type '{other}': expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
+      "unknown ret type `{other}`: expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
     )))
   }
 }

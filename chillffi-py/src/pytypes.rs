@@ -546,14 +546,14 @@ pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
     "c" | "u" | "Z" => Err(PyRuntimeError::new_err(format!(
-      "ctypes _type_ '{code}' is not supported: chillffi has no single c_char and no wide-string \
+      "ctypes _type_ `{code}` is not supported: chillffi has no single c_char and no wide-string \
        — use chillffi.I8/U8, chillffi.CString(str) or chillffi.RawString(bytes)"
     ))),
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
     other => Err(PyRuntimeError::new_err(format!(
-      "ctypes _type_ '{other}' is not supported (numeric, bool, c_char_p, c_void_p are expected)"
+      "ctypes _type_ `{other}` is not supported (numeric, bool, c_char_p, c_void_p are expected)"
     )))
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -738,7 +738,7 @@ pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
       Ok(token)
     } else {
       Err(PyRuntimeError::new_err(format!(
-        ".result(): unknown result type '{token}': expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
+        ".result(): unknown result type `{token}`: expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
       )))
     };
   }
@@ -756,7 +756,7 @@ pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
           .map(|token| token.to_string())
           .ok_or_else(|| {
             PyRuntimeError::new_err(format!(
-              ".result(): a ctypes type with _type_ '{code}' is not readable as a result \
+              ".result(): a ctypes type with _type_ `{code}` is not readable as a result \
                (numeric and bool are; char*/void* is an address — .result(Pointer))"
             ))
           });
@@ -784,7 +784,7 @@ pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
     } else
     {
       Err(PyRuntimeError::new_err(format!(
-        ".result(): the chillffi type '{name}' cannot be a result"
+        ".result(): the chillffi type `{name}` cannot be a result"
       )))
     };
   }
@@ -792,7 +792,7 @@ pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
   // -----------------------------------------------------------------------------------------------
 
   Err(PyRuntimeError::new_err(format!(
-    ".result(): expected a string token ('i32'), a chillffi class (I32) or a ctypes class \
+    ".result(): expected a string token (`i32`), a chillffi class (I32) or a ctypes class \
      (c_int32), got {}",
     object.get_type().name()?
   )))

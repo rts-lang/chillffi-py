@@ -107,8 +107,8 @@ impl PyLib
     if name.starts_with('_') && (name.starts_with("__") || name.ends_with('_'))
     {
       return Err(PyAttributeError::new_err(format!(
-        "Library has no attribute '{name}': names starting with '__', names \
-         starting and ending with '_' and names shadowed by Library methods are unreachable"
+        "Library has no attribute `{name}`: names starting with `__`, names \
+         starting and ending with `_` and names shadowed by Library methods are unreachable"
       )));
     }
     Ok(PyCall::named(self.slot.clone(), self.path.clone(), name.to_string(), self.unloaded.clone()))

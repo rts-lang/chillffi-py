@@ -206,7 +206,7 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
 
   let returnType: (PayloadTag, FfiType) = PyCallbackState::typeToken(returnPart).ok_or_else(||
     PyRuntimeError::new_err(format!(
-      "unknown callback return type '{returnPart}': expected i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void"
+      "unknown callback return type `{returnPart}`: expected i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void"
     ))
   )?;
 
@@ -222,7 +222,7 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
     }
     let parsed: (PayloadTag, FfiType) = PyCallbackState::typeToken(token).ok_or_else(||
       PyRuntimeError::new_err(format!(
-        "unknown callback argument type '{token}': expected i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer"
+        "unknown callback argument type `{token}`: expected i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer"
       ))
     )?;
     argTypes.push(parsed);
@@ -828,7 +828,7 @@ impl PyCallback
   /// Отладка: сигнатура и `id` хэндла.
   fn __repr__(&self) -> String
   {
-    format!("<Callback '{}' id={:#x}>", self.signature, { self.handle.id() })
+    format!("<Callback `{}` id={:#x}>", self.signature, { self.handle.id() })
   }
 }
 

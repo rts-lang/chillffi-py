@@ -326,7 +326,7 @@ impl Harness
     if !matches!(status, Ok(status) if status.success()) || !python.exists()
     {
       return Err(format!(
-        "failed to create venv via '{base} -m venv {}' - set the interpreter via ChillffiPython",
+        "failed to create venv via `{base} -m venv {}` - set the interpreter via ChillffiPython",
         venv.display()
       ));
     }
@@ -348,8 +348,8 @@ impl Harness
   /// переиспользовалось — дерево собиралось дважды.
   ///
   /// Профиль: у таргета нет переменной `PROFILE` (это привилегия build-скриптов),
-  /// поэтому ориентируемся на debug-assertions: `dev`/`test` ⟶ профиль "test",
-  /// release ⟶ профиль "release".
+  /// поэтому ориентируемся на debug-assertions: `dev`/`test` ⟶ профиль `test`,
+  /// release ⟶ профиль `release`.
   fn buildModule(&self) -> Result<PathBuf, String>
   {
     let workspace: PathBuf = self.workspaceDir();

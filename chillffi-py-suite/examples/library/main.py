@@ -25,7 +25,7 @@ def loadCallAndPath() -> None:
 
   assert path == LibmPath, f"path() != {LibmPath} ({path})"
   assert abs(result - 4.0) < 1e-12
-  print(f"ok: loaded '{path}', sqrt(16.0) = {result}")
+  print(f"ok: loaded `{path}`, sqrt(16.0) = {result}")
 
 # ======================================================================================================================
 

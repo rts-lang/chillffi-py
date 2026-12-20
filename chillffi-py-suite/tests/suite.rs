@@ -83,7 +83,7 @@ fn main() -> ExitCode
 
   if !script.exists()
   {
-    eprintln!("No test '{name}': {}", script.display());
+    eprintln!("No test `{name}`: {}", script.display());
     return ExitCode::FAILURE;
   }
 
