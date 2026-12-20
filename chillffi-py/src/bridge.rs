@@ -32,7 +32,7 @@ pub enum RetVal
   None
 }
 
-/// `RetVal` → Python: `int`/`float`/`bool`/`None`.
+/// `RetVal` ⟶ Python: `int`/`float`/`bool`/`None`.
 pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyResult<Py<PyAny>>
 {
   match outcome
@@ -151,9 +151,9 @@ pub fn callExternalStructWithScope(
 /// 
 /// - Библиотека в удерживаемом scope;
 /// 
-/// - Фиксированные аргументы → 
+/// - Фиксированные аргументы ⟶
 /// 
-/// - consuming `.variadic()` при заданной границе →
+/// - consuming `.variadic()` при заданной границе ⟶
 /// 
 /// - `errno`-флаг.
 /// 

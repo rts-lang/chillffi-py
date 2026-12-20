@@ -196,7 +196,7 @@ impl TypedPointer
   #[new]
   fn new(value: &Bound<'_, PyAny>) -> PyResult<Self>
   {
-    // Память `Zygote clone` → её адрес (то же, что голый `Memory` в `arg()`).
+    // Память `Zygote clone` ⟶ её адрес (то же, что голый `Memory` в `arg()`).
     if let Ok(memory) = value.cast::<PyMemory>() {
       return Ok(Self { address: memory.borrow().address });
     }
@@ -360,7 +360,7 @@ impl TypedString
 
 // =================================================================================================
 
-/// Наши `pyclass`-значения → `FfiArgValue`. Явный тип перебивает конвертацию
+/// Наши `pyclass`-значения ⟶ `FfiArgValue`. Явный тип перебивает конвертацию
 /// по значению: `chillffi.I32(-7)` уходит как `arg::<i32>()`, а не как `i64`.
 pub fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
@@ -387,7 +387,7 @@ pub fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 // =================================================================================================
 
 /// Скаляр формы раскладки: класс нашего типа (`chillffi.I32`, `chillffi.Pointer`, ...)
-/// из списка `[chillffi.I32, chillffi.Pointer]` → `FfiType`.
+/// из списка `[chillffi.I32, chillffi.Pointer]` ⟶ `FfiType`.
 ///
 /// Принимает только класс: инстанс (`chillffi.I32(5)`) — значение вызова, а не тип раскладки.
 pub fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiType>
@@ -418,23 +418,23 @@ pub fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiTyp
 
 // =================================================================================================
 
-/// Интероп с `ctypes`: инстанс → `FfiArgValue`.
+/// Интероп с `ctypes`: инстанс ⟶ `FfiArgValue`.
 /// 
 /// `None` — это не `ctypes`, значение идёт в обычные ветки `pyToFfiArg`.
 ///
 /// Принимаются простые типы по `_type_` (коду `ctypes._SimpleCData`):
 /// 
-/// - `'?'` → `Bool`;
+/// - `'?'` ⟶ `Bool`;
 /// 
-/// - `'b'`, `'B'`, `'h'`, `'H'`, `'i'`, `'I'`, `'l'`, `'L'`, `'q'`, `'Q'` → целые нужной ширины
+/// - `'b'`, `'B'`, `'h'`, `'H'`, `'i'`, `'I'`, `'l'`, `'L'`, `'q'`, `'Q'` ⟶ целые нужной ширины
 /// 
 ///   (`'l'`/`'L'` — `c_long`: `64` бита на unix (`LP64`), `32` на Windows);
 /// 
-/// - `'f'` → `F32`, `'d'` → `F64`;
+/// - `'f'` ⟶ `F32`, `'d'` ⟶ `F64`;
 /// 
-/// - `'z'` → `CString` (`None` → `NULL`-указатель);
+/// - `'z'` ⟶ `CString` (`None` ⟶ `NULL`-указатель);
 /// 
-/// - `'P'` → `Pointer` (только `NULL`).
+/// - `'P'` ⟶ `Pointer` (только `NULL`).
 ///
 /// Отклоняются с объяснением:
 /// 
@@ -508,7 +508,7 @@ pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     
-    // `c_char_p`: `None` → `NULL`, `bytes` → `CString` (один указатель, `NUL` снаружи уже стоит).
+    // `c_char_p`: `None` ⟶ `NULL`, `bytes` ⟶ `CString` (один указатель, `NUL` снаружи уже стоит).
     "z" =>
     {
       if value.is_none() {
@@ -573,7 +573,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   {
     return Err(PyRuntimeError::new_err(
       "ctypes.byref(...) gives a host address — invalid in the Zygote clone (process isolation). \
-       Zygote clone memory: scope.alloc(n) → .arg(mem) / .arg(chillffi.Pointer(mem))"
+       Zygote clone memory: scope.alloc(n) ⟶ .arg(mem) / .arg(chillffi.Pointer(mem))"
     ));
   }
 
@@ -615,7 +615,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   }
 
   // -----------------------------------------------------------------------------------------------
-  // `ctypes.POINTER(...)`: `NULL` → `Pointer(0)`; ненулевой — адрес хоста, ошибка.
+  // `ctypes.POINTER(...)`: `NULL` ⟶ `Pointer(0)`; ненулевой — адрес хоста, ошибка.
   
   let isPointer: bool = ctypes
     .getattr("_Pointer")
@@ -647,9 +647,9 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 }
 
 // =================================================================================================
-// `.result()`: строка | класс нашего типа | класс `ctypes` → токен диспетчера.
+// `.result()`: строка | класс нашего типа | класс `ctypes` ⟶ токен диспетчера.
 
-/// Класс нашего типа → токен `.result()`.
+/// Класс нашего типа ⟶ токен `.result()`.
 fn expectTokenOfName(name: &str) -> Option<&'static str>
 {
   match name
@@ -672,8 +672,8 @@ fn expectTokenOfName(name: &str) -> Option<&'static str>
   }
 }
 
-/// Код `ctypes._type_` класса → токен `.result()`. Результат-тип — то, что читается
-/// из регистра: числовые, `bool` и адреса (`'z'/'P'/'Z'` → `pointer`).
+/// Код `ctypes._type_` класса ⟶ токен `.result()`. Результат-тип — то, что читается
+/// из регистра: числовые, `bool` и адреса (`'z'/'P'/'Z'` ⟶ `pointer`).
 fn ctypesExpectToken(code: &str) -> Option<&'static str>
 {
   match code

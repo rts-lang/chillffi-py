@@ -8,9 +8,9 @@
 //! Схема:
 //!
 //!   Harness::at(<каталог скриптов>)  // `examples/` у примеров, `tests/` у тестов.
-//!      -> prepare()   // Один раз: C-помощники, `venv`, модуль.
-//!      -> runAll()    // Все скрипты подряд: кратко или с полным выводом.
-//!      -> runScript() // Один скрипт на Python из `venv`..
+//!      ⟶ prepare()   // Один раз: C-помощники, `venv`, модуль.
+//!      ⟶ runAll()    // Все скрипты подряд: кратко или с полным выводом.
+//!      ⟶ runScript() // Один скрипт на Python из `venv`..
 //!
 //!
 //! Где лежит `venv` и как собирается модуль:
@@ -348,8 +348,8 @@ impl Harness
   /// переиспользовалось — дерево собиралось дважды.
   ///
   /// Профиль: у таргета нет переменной `PROFILE` (это привилегия build-скриптов),
-  /// поэтому ориентируемся на debug-assertions: `dev`/`test` -> профиль "test",
-  /// release -> профиль "release".
+  /// поэтому ориентируемся на debug-assertions: `dev`/`test` ⟶ профиль "test",
+  /// release ⟶ профиль "release".
   fn buildModule(&self) -> Result<PathBuf, String>
   {
     let workspace: PathBuf = self.workspaceDir();
@@ -485,7 +485,7 @@ fn samePath(left: &Path, right: &Path) -> bool
   match (left.canonicalize(), right.canonicalize())
   {
     (Ok(left), Ok(right)) => left == right,
-    _ => left == right,
+    _ => left == right
   }
 }
 
@@ -719,7 +719,7 @@ impl Harness
             "failed to run {} ({}): {error}",
             script.display(),
             python.display()
-          )),
+          ))
         }
       }
       Output::Capture =>

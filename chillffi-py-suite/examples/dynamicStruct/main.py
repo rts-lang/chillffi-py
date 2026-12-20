@@ -40,7 +40,7 @@ DynamicDir: str = os.path.join(TestDir, "dynamicStruct")
 # Rust: `Scope::readDynamicStruct(mem.address(), &[Type::I64, Type::I64])`.
 #
 # Форма — список классов (`chillffi.I32`, ...); поля возвращаются тем типом, под которым
-# их прочитал `Zygote clone` (`fields.get(0)` -> int). Без `struct.Struct`: раскладку
+# их прочитал `Zygote clone` (`fields.get(0)` ⟶ int). Без `struct.Struct`: раскладку
 # и смещения считает движок ядра.
 def readDynamicStruct() -> None:
   with chillffi.Scope() as scope:
@@ -66,7 +66,7 @@ def readDynamicStruct() -> None:
       secs = sinceEpoch // 10_000_000
       nanos = (sinceEpoch % 10_000_000) * 100
 
-  print("ok: readDynamicStruct -> realtime =", f"{secs}.{nanos:09}")
+  print("ok: readDynamicStruct ⟶ realtime =", f"{secs}.{nanos:09}")
 
 # ======================================================================================================================
 
@@ -103,7 +103,7 @@ def structAsCallParameter() -> None:
     sumValue: int = lib.getSum.result("i32")
 
   assert sumValue == 60, f"sum != 60 ({sumValue})"
-  print("ok: dynamic struct as a call parameter -> sum =", sumValue)
+  print("ok: dynamic struct as a call parameter ⟶ sum =", sumValue)
 
 # ======================================================================================================================
 
@@ -138,7 +138,7 @@ def structAsCallResult() -> None:
     lib.freeData.arg(dataPtr).result()
 
   assert values == (10, 20, 30), f"unexpected values: {values}"
-  print("ok: dynamic struct as a call result ->", values)
+  print("ok: dynamic struct as a call result ⟶", values)
 
 # ======================================================================================================================
 
@@ -177,7 +177,7 @@ def nestedStructShapeIsSized() -> None:
   assert size > 0, f"allocStruct returned size {size}"
   assert (a, b, tail, last) == (7, 3, -2, 99), f"nested fields = {(a, b, tail, last)}"
   assert abs(c - 1.5) < 1e-12, f"nested f64 = {c}"
-  print(f"ok: nested chillffi.Structure -> {size} bytes, getStruct ->", (a, b, c), tail, last)
+  print(f"ok: nested chillffi.Structure ⟶ {size} bytes, getStruct ⟶", (a, b, c), tail, last)
 
 # ======================================================================================================================
 

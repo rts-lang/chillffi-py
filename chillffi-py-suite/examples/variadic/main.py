@@ -30,7 +30,7 @@ def sprintfVariadic() -> None:
       libc.sprintf
       .arg(mem)                              # char *str          — фиксированный 1
       .arg(chillffi.CString("Hello %s %d!")) # const char *fmt    — фиксированный 2 (`NUL`-терминированный, как `c"..."` в Rust)
-      .variadic()                            # <- всё после этого — вариативное
+      .variadic()                            # ⟵ всё после этого — вариативное
       .arg(chillffi.CString("world"))        # %s — тоже `NUL`-указатель, один C-аргумент
       .arg(42)                               # %d
       .result("i32")
@@ -58,7 +58,7 @@ def variadicWithoutFixedArgsFails() -> None:
       raise SystemExit("variadic call without fixed arguments did not fail - bad")
     except RuntimeError as e:
       assert "variadic" in str(e).lower(), f"unexpected error: {e}"
-      print("ok: variadic without fixed args ->", str(e)[:90])
+      print("ok: variadic without fixed args ⟶", str(e)[:90])
 
 # ======================================================================================================================
 

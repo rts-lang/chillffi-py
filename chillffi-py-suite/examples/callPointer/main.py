@@ -45,7 +45,7 @@ def signalHandlerBody(signum: int) -> None:
   except OSError:
     pass
 
-# Rust: `callback!(scope, |signum: i32|)` -> `libc.signal.arg(SignalNumber).arg(handler)`,
+# Rust: `callback!(scope, |signum: i32|)` ⟶ `libc.signal.arg(SignalNumber).arg(handler)`,
 # затем `libc.signal.arg(SignalNumber).arg(Pointer(0)).result(Pointer)` возвращает адрес
 # прежнего обработчика, и `scope.pointer(old).arg(SignalNumber).result()` зовёт
 # его напрямую.

@@ -18,7 +18,7 @@ IsolationDir: str = os.path.join(TestDir, "isolation")
 
 # ======================================================================================================================
 
-# `SIGSEGV` внутри `Zygote clone` -> ошибка, главный процесс жив.
+# `SIGSEGV` внутри `Zygote clone` ⟶ ошибка, главный процесс жив.
 def segfaultIsContained() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(IsolationDir)

@@ -1,7 +1,7 @@
 //!
 //! Здесь механизм типизированные аргументы вызова.
 //!
-//! `FfiArgValue` — Python-объект → типизированный C-аргумент (`pyToFfiArg`),
+//! `FfiArgValue` — Python-объект ⟶ типизированный C-аргумент (`pyToFfiArg`),
 //! приклеивание к билдеру — `pushArg` / `pushVariadicArg`.
 //! 
 // =================================================================================================
@@ -100,7 +100,7 @@ pub enum FfiArgValue
 
 // =================================================================================================
 
-/// Динамический аргумент → типизированный.
+/// Динамический аргумент ⟶ типизированный.
 /// 
 /// `bool` проверяется до `int`: в Python `bool` — подкласс `int`.
 /// 
@@ -117,37 +117,37 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 
   // -----------------------------------------------------------------------------------------------
   
-  // Структура по значению (`chillffi.StructValue([...])`) → `Value::Struct`.
+  // Структура по значению (`chillffi.StructValue([...])`) ⟶ `Value::Struct`.
   //
   // Вложенные структуры — рекурсивно (поля уже сконвертированы в `#[new]`).
   else if let Ok(structRef) = object.cast::<crate::structs::PyStructValue>() {
     return Ok(FfiArgValue::Struct(structRef.borrow().fields.clone()));
   }
   
-  // Зарегистрированный `callback` → `Value::Function(id)` (`Zygote clone` резолвит в code `pointer`).
+  // Зарегистрированный `callback` ⟶ `Value::Function(id)` (`Zygote clone` резолвит в code `pointer`).
   else if let Ok(callbackRef) = object.cast::<PyCallback>() {
     return Ok(FfiArgValue::Callback(callbackRef.borrow().handle));
   }
 
-  // Блок памяти `Zygote clone` (`scope.alloc`) → `Value::Pointer(address)`.
+  // Блок памяти `Zygote clone` (`scope.alloc`) ⟶ `Value::Pointer(address)`.
   else if let Ok(memoryRef) = object.cast::<PyMemory>() {
     return Ok(FfiArgValue::Pointer(memoryRef.borrow().address));
   }
 
   // -----------------------------------------------------------------------------------------------
 
-  // Наши типизированные типы → `FfiArgValue`.
+  // Наши типизированные типы ⟶ `FfiArgValue`.
   else if let Some(arg) = typedArg(&object)? {
     return Ok(arg);
   }
   
   // `ctypes`-инстансы: тип берётся из `_type_`:
   //
-  // - `c_int32` → `i32`;
+  // - `c_int32` ⟶ `i32`;
   //
-  // - `c_char_p` → `CString`;
+  // - `c_char_p` ⟶ `CString`;
   //
-  // - `NULL`-указатели → `Pointer(0)`.
+  // - `NULL`-указатели ⟶ `Pointer(0)`.
   //
   // - `Pointer(0)`;
   //
@@ -178,14 +178,14 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 
   // -----------------------------------------------------------------------------------------------
   
-  // `bytes` → `RawString`: один указатель на байты, без `NUL` (бинарные буферы).
+  // `bytes` ⟶ `RawString`: один указатель на байты, без `NUL` (бинарные буферы).
   else if let Ok(b) = object.extract::<Vec<u8>>() {
     return Ok(FfiArgValue::RawString(b));
   }
 
   // -----------------------------------------------------------------------------------------------
   
-  // `str` → `String` (`ptr`+`len`): один питоновский аргумент, `Zygote clone` развернёт в два
+  // `str` ⟶ `String` (`ptr`+`len`): один питоновский аргумент, `Zygote clone` развернёт в два
   // C-аргумента (`const char*`, `size_t`) — как `&str` в Rust (`Value::String`).
   //
   // `NUL` внутри легален: длина идёт рядом, `NUL`-терминация не требуется.
@@ -205,7 +205,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   // -----------------------------------------------------------------------------------------------
 }
 
-/// Один `FfiArgValue` → typed `builder.arg::<T>`.
+/// Один `FfiArgValue` ⟶ typed `builder.arg::<T>`.
 /// 
 /// Общий макрос для обычного и вариативного билдера — у обоих одинаковый набор `arg::<T>`.
 macro_rules! pushTyped
@@ -232,7 +232,7 @@ macro_rules! pushTyped
       FfiArgValue::String(v)    => $builder.arg::<String>(v.clone()),
       FfiArgValue::Callback(v)  => $builder.arg::<FfiCallback>(*v),
       FfiArgValue::Pointer(v)   => $builder.arg::<FfiPointer>(FfiPointer(*v)),
-      // Структура по значению: поля → `Arg` ядра, собираем `StructValue` —
+      // Структура по значению: поля ⟶ `Arg` ядра, собираем `StructValue` —
       // раскладку транзитного буфера сделает `worker` (`structLayout`).
       FfiArgValue::Struct(v)    => $builder.arg::<FfiStructValue>(
         FfiStructValue::new(v.iter().map(valueToArg)))
@@ -252,7 +252,7 @@ pub fn pushVariadicArg<'a, 'g>(builder: VariadicCallBuilder<'a, 'g>, arg: &FfiAr
   pushTyped!(builder, arg)
 }
 
-/// `FfiArgValue` → публичный `chillffi::Arg`.
+/// `FfiArgValue` ⟶ публичный `chillffi::Arg`.
 /// 
 /// Общий конвертер для всех путей:
 /// - Поля `StructValue`;

@@ -54,7 +54,7 @@ def scopePath() -> None:
 # `chillffi.addGlobalSearchPath(dir)` — общий на процесс список каталогов,
 # виден всем скоупам (включая уже созданные и будущие). Резолв выполняет
 # само ядро в `scope.load("имя")`, как в `chillffi`: локальный путь скоупа
-# -> глобальный -> путь как дан.
+# ⟶ глобальный ⟶ путь как дан.
 def globalPath() -> None:
   chillffi.addGlobalSearchPath(PathsDir)
 

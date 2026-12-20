@@ -88,7 +88,7 @@ fn typeRepr(t: &FfiType) -> String
   }
 }
 
-/// Python-список формы → `Vec<Type>` ядра. Общий вход для
+/// Python-список формы ⟶ `Vec<Type>` ядра. Общий вход для
 /// `allocStruct`/`readDynamicStruct`/`writeDynamicStruct`/`.resultStruct`.
 /// 
 /// Скаляр — класс нашего типа (`chillffi.I32`, `chillffi.Pointer`), вложенная
@@ -267,9 +267,9 @@ fn boundError(index: isize, len: usize) -> PyErr
 }
 
 // =================================================================================================
-// Ядро → Python
+// Ядро ⟶ Python
 
-/// `StructValue`/`DynamicList` ядра → `PyStructValue` по форме, под которой
+/// `StructValue`/`DynamicList` ядра ⟶ `PyStructValue` по форме, под которой
 /// `Zygote clone` читал поля.
 /// 
 /// Каждое поле извлекается тем типом, каким его прочитали:
@@ -318,7 +318,7 @@ pub fn structValueToPython(
         structValueToPython(py, &inner, nested)?
       }
 
-      // Целые: знак по семантике типа (`i64` → `Int`, `u64` → `UInt`).
+      // Целые: знак по семантике типа (`i64` ⟶ `Int`, `u64` ⟶ `UInt`).
       FfiType::I8 =>
       {
         let v: i8 = structValue.get::<i8>(index).map_err(toPyErr)?;
@@ -416,7 +416,7 @@ fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec
   Ok(fields)
 }
 
-/// Построенная в Python структура → `Vec<Arg>` ядра
+/// Построенная в Python структура ⟶ `Vec<Arg>` ядра
 /// (для `Scope::writeDynamicStruct` — значения полей там идут списком `Arg`).
 pub fn argsFromPy(values: &Bound<'_, PyAny>) -> PyResult<Vec<chillffi::ffi::types::primitive::Arg>>
 {

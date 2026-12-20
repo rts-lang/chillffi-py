@@ -23,7 +23,7 @@ import sys
 
 # ======================================================================================================================
 
-# Rust-макрос `platformExt!("libX")` -> `libX.so` / `libX.dylib` / `libX.dll`.
+# Rust-макрос `platformExt!("libX")` ⟶ `libX.so` / `libX.dylib` / `libX.dll`.
 def platformExt(name):
   if sys.platform == "darwin":
     return name + ".dylib"

@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Хэндл библиотеки внутри скоупа: хранит (`скоуп`, `путь`),
 /// а все методы пробрасываются в `chillffi` на вызове.
 /// 
-/// Символы ищутся динамически: `lib.sqrt` → `__getattr__("sqrt")` → `CallBuilder`.
+/// Символы ищутся динамически: `lib.sqrt` ⟶ `__getattr__("sqrt")` ⟶ `CallBuilder`.
 #[pyclass(name = "Library")]
 pub struct PyLib
 {
@@ -239,7 +239,7 @@ impl PyCall
   /// `.arg()` уходят в `...`. Float в `...` корректны (`ffi_prep_cif_var`).
   /// 
   /// C применяет `default argument promotions` в вариативной части
-  /// (`f32` → `double`, малые целые → `int`) — передавай уже повышенные типы.
+  /// (`f32` ⟶ `double`, малые целые ⟶ `int`) — передавай уже повышенные типы.
   /// 
   /// Только для символ-целей: вариативной формы
   /// у `Scope::callPointer` в `chillffi` нет.
@@ -349,7 +349,7 @@ impl PyCall
   /// ```python
   /// out = lib.pointTranslate.arg(point).arg(10).arg(20) \
   ///   .resultStruct([chillffi.I32, chillffi.I32])
-  /// out.get(0)  # → 11
+  /// out.get(0)  # ⟶ 11
   /// ```
   fn resultStruct(&self, py: Python<'_>, fields: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>>
   {
@@ -361,7 +361,7 @@ impl PyCall
 
 impl PyCall
 {
-  /// Старт цепочки по символу библиотеки (`lib.имя` → `__getattr__`).
+  /// Старт цепочки по символу библиотеки (`lib.имя` ⟶ `__getattr__`).
   const fn named(slot: Arc<ScopeSlot>, path: String, name: String, unloaded: Arc<AtomicBool>) -> Self
   {
     Self
@@ -409,7 +409,7 @@ impl PyCall
     }
   }
 
-  /// Общая финализация: проверки → копия аргументов → `detach` → `bridge`.
+  /// Общая финализация: проверки ⟶ копия аргументов ⟶ `detach` ⟶ `bridge`.
   fn finish(&self, py: Python<'_>, expect: String) -> Result<RetVal, FFIError>
   {
     self.prepared()?;
@@ -417,7 +417,7 @@ impl PyCall
     let (slot, target) = (self.slot.clone(), self.target.clone());
     let args: Vec<FfiArgValue> = self.args.clone();
     let fixedArgs: Option<usize> = self.fixedArgs;
-    // `errno`-политика: `per-call` → скоуп → глобальный дефолт
+    // `errno`-политика: `per-call` ⟶ скоуп ⟶ глобальный дефолт
     // (`chillffi.setGlobalReadErrno`, `errnoPolicy.rs`): явный `.noErrno()`
     // не перебивается глобальным, голый вызов наследует дефолт.
     let errno: bool = self.errno.or_else(|| slot.readErrno()).unwrap_or_else(globalReadErrno);
@@ -451,7 +451,7 @@ impl PyCall
     let (slot, target) = (self.slot.clone(), self.target.clone());
     let args: Vec<FfiArgValue> = self.args.clone();
     let fixedArgs: Option<usize> = self.fixedArgs;
-    // `errno`-политика — как в `finish` выше: per-call → `скоуп` → глобальный дефолт.
+    // `errno`-политика — как в `finish` выше: per-call ⟶ `скоуп` ⟶ глобальный дефолт.
     let errno: bool = self.errno.or_else(|| slot.readErrno()).unwrap_or_else(globalReadErrno);
 
     py.detach(move || match target

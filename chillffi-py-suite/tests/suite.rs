@@ -14,9 +14,9 @@
 //!
 //! Логика:
 //!
-//!   main() -> Harness::prepare()   // Один раз: C-помощники, `venv`, модуль.
-//!          -> Harness::runAll()    // Тесты на питоне из `venv`.
-//!          -> Harness::runScript() // Один тест.
+//!   main() ⟶ Harness::prepare()   // Один раз: C-помощники, `venv`, модуль.
+//!          ⟶ Harness::runAll()    // Тесты на питоне из `venv`.
+//!          ⟶ Harness::runScript() // Один тест.
 //!
 // =================================================================================================
 use chillffi_py_suite::{Harness, Labels, Output, VerboseFlag};

@@ -26,7 +26,7 @@ ByValueDir: str = os.path.join(TestDir, "byValueStruct")
 
 # Маленькая структура, передаваемая по значению (обычно в регистрах).
 #
-# Rust: `StructValue::new([Arg::from(10i32), Arg::from(32i32)])` -> `pointSum(Point)`
+# Rust: `StructValue::new([Arg::from(10i32), Arg::from(32i32)])` ⟶ `pointSum(Point)`
 # с `struct Point { int32_t x; int32_t y; }`.
 def pointSum() -> None:
   with chillffi.Scope() as scope:
@@ -39,15 +39,15 @@ def pointSum() -> None:
     sumValue: int = lib.pointSum.arg(point).result("i32")
 
   assert sumValue == 42, f"pointSum != 42 ({sumValue})"
-  print("ok: pointSum(by-value) ->", sumValue)
+  print("ok: pointSum(by-value) ⟶", sumValue)
 
 # ======================================================================================================================
 
 # Структура, возвращаемая по значению.
 #
-# Rust: `.resultStruct(&[Type::I32, Type::I32])` -> `StructValue`;
+# Rust: `.resultStruct(&[Type::I32, Type::I32])` ⟶ `StructValue`;
 #
-# C: `pointTranslate(Point, dx, dy) -> Point`.
+# C: `pointTranslate(Point, dx, dy) ⟶ Point`.
 def pointTranslate() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ByValueDir)
@@ -67,7 +67,7 @@ def pointTranslate() -> None:
     y: int = out.get(1)
 
   assert (x, y) == (11, 22), f"pointTranslate != (11, 22) ({(x, y)})"
-  print("ok: pointTranslate(by-value) ->", (x, y))
+  print("ok: pointTranslate(by-value) ⟶", (x, y))
 
 # ======================================================================================================================
 
@@ -103,11 +103,11 @@ def bigStruct() -> None:
     tag: int = out.get(3)
 
   assert abs(sumValue - 14.0) < 1e-9, f"bigSum = {sumValue}"
-  print("ok: bigSum(by-value >16B) ->", sumValue)
+  print("ok: bigSum(by-value >16B) ⟶", sumValue)
 
   assert abs(a - 2.0) < 1e-9, f"bigScale.a = {a}"
   assert tag == 4, f"bigScale.tag = {tag}"
-  print("ok: bigScale(by-value return) -> a =", a, "tag =", tag)
+  print("ok: bigScale(by-value return) ⟶ a =", a, "tag =", tag)
 
 # ======================================================================================================================
 
@@ -151,11 +151,11 @@ def nestedStruct() -> None:
     sc: float = out.get(1)
 
   assert abs(scale - 17.5) < 1e-5, f"nestedScale = {scale}"
-  print("ok: nestedScale(by-value nested) ->", scale)
+  print("ok: nestedScale(by-value nested) ⟶", scale)
 
   assert (ox, oy) == (10, 12), f"origin = {(ox, oy)}"
   assert abs(sc - 3.0) < 1e-5, f"scale = {sc}"
-  print("ok: nestedDouble(by-value nested return) -> origin =", (ox, oy), "scale =", sc)
+  print("ok: nestedDouble(by-value nested return) ⟶ origin =", (ox, oy), "scale =", sc)
 
 # ======================================================================================================================
 

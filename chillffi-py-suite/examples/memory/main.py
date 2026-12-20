@@ -5,7 +5,7 @@
 
 1. **Данные питона** — живут на стороне хоста, копируются в `Zygote clone` на время одного
    вызова. C не должен хранить указатель после возврата вызова.
-2. **Аллокация chillffi** (`scope.alloc` -> `Memory`) — память в куче `Zygote clone`,
+2. **Аллокация chillffi** (`scope.alloc` ⟶ `Memory`) — память в куче `Zygote clone`,
    принадлежит нам, освобождается сама (Drop объекта / закрытие скоупа).
 3. **Аллокация C, освобождаем мы** (`strdup` + `scope.readMemory`/`scope.free`) —
    C аллоцировал, мы отпускаем тем же аллокатором (`Scope::free` под ним).
@@ -99,7 +99,7 @@ def chillffiAllocation() -> None:
     # `fdsMem` и `bufMem` освобождаются сами при выходе из `with` (Drop объекта).
     # Вручную можно было бы освободить через `scope.free` — как чужие аллокации ниже.
   assert readBytes == b"hi", f"unexpected read: {readBytes!r}"
-  print("ok: chillffi allocation — Memory RAII free, pipe ->", readBytes)
+  print("ok: chillffi allocation — Memory RAII free, pipe ⟶", readBytes)
 
 # ======================================================================================================================
 
@@ -163,8 +163,8 @@ def cAllocationWeFree() -> None:
 # ======================================================================================================================
 
 # 4. C владеет всем жизненным циклом (`owned.c`).
-# `int processOwned(void)` — `malloc` -> работа -> `free` -> вернуть сумму;
-# `int measureOwnedCopy(char*)` — `malloc` копии -> `strlen` -> `free` -> вернуть длину.
+# `int processOwned(void)` — `malloc` ⟶ работа ⟶ `free` ⟶ вернуть сумму;
+# `int measureOwnedCopy(char*)` — `malloc` копии ⟶ `strlen` ⟶ `free` ⟶ вернуть длину.
 #
 # В отличие от `examples/dynamicStruct`, вызов `freeData` здесь не нужен:
 # уничтожение целиком внутри вызова C.

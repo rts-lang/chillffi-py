@@ -138,7 +138,7 @@ impl PyCallbackState
     }
   }
 
-  /// Токен сигнатуры → (код payload, тег `chillffi` `Type`).
+  /// Токен сигнатуры ⟶ (код payload, тег `chillffi` `Type`).
   fn typeToken(token: &str) -> Option<(PayloadTag, FfiType)>
   {
     match token
@@ -162,7 +162,7 @@ impl PyCallbackState
     }
   }
 
-  /// Код типа из `payload` → `Type` ядра (обратно `typeToken`).
+  /// Код типа из `payload` ⟶ `Type` ядра (обратно `typeToken`).
   fn stateTagToType(tag: PayloadTag) -> FfiType
   {
     let token: &str = match tag
@@ -257,7 +257,7 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
 /// - Тело не должно звать `chillffi`: оно выполняется внутри C-вызова,
 ///   а `Zygote clone` в это время занят;
 ///
-/// - Исключение Python → `traceback` в `stderr` `Zygote clone` → вызов возвращает `FFIError`.
+/// - Исключение Python ⟶ `traceback` в `stderr` `Zygote clone` ⟶ вызов возвращает `FFIError`.
 pub fn buildCallbackSendable(
   py: Python<'_>,
   callbackFn: &Bound<'_, PyAny>,
@@ -425,7 +425,7 @@ fn pyCallbackDecode(
   };
 
   // -----------------------------------------------------------------------------------------------
-  // Типы: коды из состояния → `FfiType`; их тег должен совпасть с `argsOutputTag`
+  // Типы: коды из состояния ⟶ `FfiType`; их тег должен совпасть с `argsOutputTag`
   // вызова, иначе сигнатура `колбэка` не та, что ждёт вызывающий.
   
   let mut argTypes: Vec<FfiType> = Vec::with_capacity(state.argCount as usize);
@@ -478,7 +478,7 @@ enum CallbackRepr
   None
 }
 
-/// Результат Python → конкретный тип результата `FfiPrimitive`.
+/// Результат Python ⟶ конкретный тип результата `FfiPrimitive`.
 trait PyCallbackResult: Sized
 {
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>;
@@ -500,7 +500,7 @@ macro_rules! implCallbackResultInt
   {
     impl PyCallbackResult for $ty
     {
-      /// `Int` — в диапазоне типа, `Bool` → `0/1`, `Float` — усечение, `None` — ошибка.
+      /// `Int` — в диапазоне типа, `Bool` ⟶ `0/1`, `Float` — усечение, `None` — ошибка.
       fn fromRepr(value: CallbackRepr) -> Result<Self, String>
       {
         match value
@@ -530,7 +530,7 @@ implCallbackResultInt!(usize);
 
 impl PyCallbackResult for f32
 {
-  /// `Int`/`Float` — как число, `Bool` → `1.0/0.0`, `None` — ошибка.
+  /// `Int`/`Float` — как число, `Bool` ⟶ `1.0/0.0`, `None` — ошибка.
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>
   {
     Ok(match value
@@ -545,7 +545,7 @@ impl PyCallbackResult for f32
 
 impl PyCallbackResult for f64
 {
-  /// `Int`/`Float` — как число, `Bool` → `1.0/0.0`, `None` — ошибка.
+  /// `Int`/`Float` — как число, `Bool` ⟶ `1.0/0.0`, `None` — ошибка.
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>
   {
     Ok(match value
@@ -560,7 +560,7 @@ impl PyCallbackResult for f64
 
 impl PyCallbackResult for bool
 {
-  /// `Bool` — как есть, `Int` → `!= 0`, `Float` → `!= 0.0`, `None` — ошибка.
+  /// `Bool` — как есть, `Int` ⟶ `!= 0`, `Float` ⟶ `!= 0.0`, `None` — ошибка.
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>
   {
     Ok(match value
@@ -575,7 +575,7 @@ impl PyCallbackResult for bool
 
 impl PyCallbackResult for FfiPointer
 {
-  /// `Int` — адрес (отрицательный — ошибка), `None` → `NULL`, остальное — ошибка.
+  /// `Int` — адрес (отрицательный — ошибка), `None` ⟶ `NULL`, остальное — ошибка.
   fn fromRepr(value: CallbackRepr) -> Result<Self, String>
   {
     match value
@@ -589,7 +589,7 @@ impl PyCallbackResult for FfiPointer
   }
 }
 
-/// Один C-аргумент → питоновский объект (под `GIL` `Zygote clone`).
+/// Один C-аргумент ⟶ питоновский объект (под `GIL` `Zygote clone`).
 /// 
 /// Указатель остаётся адресом `Zygote clone` — тело разыменовывает его `ctypes`-ом.
 fn callbackArgToPython(
@@ -725,7 +725,7 @@ fn runCallbackPython(
         .map_err(|e| format!("FunctionType: {e}"))?;
 
       // -------------------------------------------------------------------------------------------
-      // Аргументы C → Python.
+      // Аргументы C ⟶ Python.
       
       let mut pyArgs: Vec<Py<PyAny>> = Vec::with_capacity(state.argCount as usize);
       for (i, tag) in state.argTypes[..state.argCount as usize].iter().enumerate() {
@@ -759,7 +759,7 @@ fn runCallbackPython(
         Err(err) =>
         {
           // Исключение Python тела: `traceback` в `stderr` `Zygote clone`
-          // (виден на терминале), затем ошибка уходит как `CallbackPanicked` → `FFIError` на хосте.
+          // (виден на терминале), затем ошибка уходит как `CallbackPanicked` ⟶ `FFIError` на хосте.
           err.print(py);
           Err(format!("python callback failed: {err}"))
         }
@@ -780,7 +780,7 @@ fn runCallbackPython(
 /// Типизированный вход для `ErasedCallable::fromStateAndFn` — тип результата
 /// фиксируется в `pyCallbackDecode` по `returnType`.
 /// 
-/// Паника ловится `catch_unwind` в трэмполине `chillffi` → `CallbackPanicked` → `FFIError`.
+/// Паника ловится `catch_unwind` в трэмполине `chillffi` ⟶ `CallbackPanicked` ⟶ `FFIError`.
 fn callPyCallback<T: chillffi::ffi::types::primitive::FfiPrimitive + PyCallbackResult>(
   state: &PyCallbackState,
   args: &DynamicList

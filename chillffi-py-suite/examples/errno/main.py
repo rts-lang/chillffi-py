@@ -24,7 +24,7 @@ ErrnoDir: str = os.path.join(TestDir, "errno")
 
 # ======================================================================================================================
 
-# `.errno()` на одном вызове -> `errno` `CRT` через `scope.lastErrno()`.
+# `.errno()` на одном вызове ⟶ `errno` `CRT` через `scope.lastErrno()`.
 def callErrno() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ErrnoDir)
@@ -41,7 +41,7 @@ def callErrno() -> None:
     errno: int | None = scope.lastErrno()
 
   assert errno == 2, f"errno != 2 ({errno})"
-  print("ok: call-level errno ->", errno)
+  print("ok: call-level errno ⟶", errno)
 
 # ======================================================================================================================
 
@@ -74,7 +74,7 @@ def callErrnoDirectCall() -> None:
   assert typedErrno == 9, f"errno != 9 ({typedErrno})"
   assert shortError and "cannot be called directly" in shortError, f"short form not rejected: {shortError!a}"
   print("ok: short form rejected")
-  print(f"ok: errno chain-only -> errno={typedErrno}, Typed(i32)={typedResult}")
+  print(f"ok: errno chain-only ⟶ errno={typedErrno}, Typed(i32)={typedResult}")
 
 # ======================================================================================================================
 
@@ -120,8 +120,8 @@ def scopeErrno() -> None:
   assert scopeErrnoValue == 2, f"scope errno != 2 ({scopeErrnoValue})"
   assert resultNoErrno == -1, f"failWithErrno(.noErrno()) != -1 ({resultNoErrno})"
   assert afterNoErrno is None, f".noErrno() overrode scope - errno was not captured: {afterNoErrno}"
-  print(f"ok: scope-level errno -> errno={scopeErrnoValue} (without .errno()); "
-        f".noErrno() overrode scope -> lastErrno()={afterNoErrno} (last call did not capture)")
+  print(f"ok: scope-level errno ⟶ errno={scopeErrnoValue} (without .errno()); "
+        f".noErrno() overrode scope ⟶ lastErrno()={afterNoErrno} (last call did not capture)")
 
 # ======================================================================================================================
 
@@ -149,7 +149,7 @@ def globalErrno() -> None:
   assert beforeResult == -1, f"failWithErrno != -1 ({beforeResult})"
   assert errnoBefore is None, \
     f"default off - errno must not be captured: {errnoBefore}"
-  print("ok: global default off -> lastErrno() =", errnoBefore)
+  print("ok: global default off ⟶ lastErrno() =", errnoBefore)
 
   # Глобальный дефолт включён: тот же голый вызов захватывает `errno`.
   chillffi.setGlobalReadErrno(True)
@@ -202,9 +202,9 @@ def globalErrno() -> None:
     f"scope.setReadErrno(False) overrode global: {errnoAfterScopeFalse}"
   assert errnoAfterScopeTrue == 9, \
     f"scope.setReadErrno(True) must capture: {errnoAfterScopeTrue}"
-  print(f"ok: global-level errno -> errno={errnoGlobal} (bare call); ")
-  print(f"    override both ways: .noErrno() -> {errnoAfterNoErrno}, "
-        f"scope(False) -> {errnoAfterScopeFalse}, scope(True) -> {errnoAfterScopeTrue}")
+  print(f"ok: global-level errno ⟶ errno={errnoGlobal} (bare call); ")
+  print(f"    override both ways: .noErrno() ⟶ {errnoAfterNoErrno}, "
+        f"scope(False) ⟶ {errnoAfterScopeFalse}, scope(True) ⟶ {errnoAfterScopeTrue}")
 
   # Глобальная настройка — уровня процесса: вернуть дефолт для последующих блоков.
   chillffi.setGlobalReadErrno(False)
@@ -223,11 +223,11 @@ def globalErrno() -> None:
   assert afterResult == -1, f"failWithErrno != -1 ({afterResult})"
   assert errnoAfter is None, \
     f"after restoring the default errno must not be captured: {errnoAfter}"
-  print("ok: global default restored -> lastErrno() =", errnoAfter)
+  print("ok: global default restored ⟶ lastErrno() =", errnoAfter)
 
 # ======================================================================================================================
 
-# Windows: тот же `.errno()` захватывает `GetLastError` -> `scope.lastOsError()`.
+# Windows: тот же `.errno()` захватывает `GetLastError` ⟶ `scope.lastOsError()`.
 # На Unix метода нет — функция не вызывается.
 #
 # Rust: `Scope::lastOsError()` (канал `GetLastError`, только Windows).
@@ -246,7 +246,7 @@ def callOsError() -> None:
 
   assert result == -1, f"fail != -1 ({result})"
   assert osError == 5, f"lastOsError != 5 ({osError})"
-  print("ok: call-level lastOsError ->", osError)
+  print("ok: call-level lastOsError ⟶", osError)
 
 # ======================================================================================================================
 
