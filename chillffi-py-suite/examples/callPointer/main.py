@@ -68,7 +68,7 @@ def callPointerOnSignalReturnedHandler() -> None:
     # Зовём адрес напрямую, минуя `signal()`: пустой финализатор = `void`.
     scope.pointer(old).arg(chillffi.I32(SignalNumber)).result()
 
-  print("ok: the pointer signal() returned was a real, callable callback")
+  print("ok: the pointer `signal()` returned was a real, callable callback")
 
 # ======================================================================================================================
 # Тот же адрес + запись в память `Zygote clone` — зеркало unit-теста
@@ -107,7 +107,7 @@ def callPointerAndCallvPointerRoundtrip() -> None:
     second: int = int.from_bytes(mem.read(), sys.byteorder)
     assert second == 22, f"second read != 22 ({second})"
 
-  print("ok: scope.pointer(...).result() wrote 11, .errno().result() wrote 22 (errno =", errno, ")")
+  print("ok: `scope.pointer(...).result()` wrote 11, `.errno().result()` wrote 22 (errno =", errno, ")")
 
 # ======================================================================================================================
 

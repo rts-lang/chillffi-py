@@ -23,9 +23,9 @@ def loadCallAndPath() -> None:
     path: str = libm.path()
     result: float = libm.sqrt.arg(16.0).result("f64")
 
-  assert path == LibmPath, f"path() != {LibmPath} ({path})"
+  assert path == LibmPath, f"`path()` != {LibmPath} ({path})"
   assert abs(result - 4.0) < 1e-12
-  print(f"ok: loaded `{path}`, sqrt(16.0) = {result}")
+  print(f"ok: loaded `{path}`, `sqrt(16.0)` = {result}")
 
 # ======================================================================================================================
 
@@ -64,7 +64,7 @@ def explicitUnload() -> None:
     other: chillffi.Library = scope.load(LibmPath)
     assert abs(other.sqrt.arg(16.0).result("f64") - 4.0) < 1e-12
 
-  print("ok: explicit unload()")
+  print("ok: explicit `unload()`")
 
 # ======================================================================================================================
 
@@ -88,7 +88,7 @@ def libraryLoadFailed() -> None:
       raise SystemExit("call to a missing library did not fail - bad")
     except RuntimeError as e:
       assert "LibraryLoadFailed" in str(e), f"unexpected error: {e}"
-      print("ok: LibraryLoadFailed —", str(e)[:110])
+      print("ok: `LibraryLoadFailed` —", str(e)[:110])
 
 # ======================================================================================================================
 
@@ -101,7 +101,7 @@ def symbolNotFound() -> None:
       raise SystemExit("call to a missing symbol did not fail - bad")
     except RuntimeError as e:
       assert "SymbolNotFound" in str(e), f"unexpected error: {e}"
-      print("ok: SymbolNotFound —", str(e)[:110])
+      print("ok: `SymbolNotFound` —", str(e)[:110])
 
 # ======================================================================================================================
 

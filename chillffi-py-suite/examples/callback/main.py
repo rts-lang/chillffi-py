@@ -135,7 +135,7 @@ def errors() -> None:
     buf: chillffi.Memory = scope.alloc(20)
 
     def boom(a: int, b: int) -> int:
-      raise ValueError("boom from the Zygote clone")
+      raise ValueError("boom from the `Zygote clone`")
 
     bad: chillffi.Callback = scope.callback("i32(pointer,pointer)", boom)
     buf.write(Data)
@@ -157,7 +157,7 @@ def errors() -> None:
     after: tuple[int, ...] = struct.unpack("5i", buf.read())
 
   assert after == (1, 1, 3, 4, 5)
-  print("ok: Zygote clone alive after callback panic ->", after)
+  print("ok: `Zygote clone` alive after callback panic ->", after)
 
 # ======================================================================================================================
 

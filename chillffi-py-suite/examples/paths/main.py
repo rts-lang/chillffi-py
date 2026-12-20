@@ -31,7 +31,7 @@ def rawPath() -> None:
     libprint: chillffi.Library = scope.load(rawLibrary)
     result: int = libprint.print.arg(b"raw path\n").arg(9).result("usize")
 
-  assert result == 0, f"print() != NULL ({result})"
+  assert result == 0, f"`print()` != `NULL` ({result})"
   print("ok: raw path")
 
 # ======================================================================================================================
@@ -43,7 +43,7 @@ def scopePath() -> None:
     libprint: chillffi.Library = scope.load(platformExt("libprint"))
     result: int = libprint.print.arg(b"scope path\n").arg(10).result("usize")
 
-  assert result == 0, f"print() != NULL ({result})"
+  assert result == 0, f"`print()` != `NULL` ({result})"
   print("ok: scope path")
 
 # ======================================================================================================================
@@ -63,7 +63,7 @@ def globalPath() -> None:
     libprint: chillffi.Library = scope.load(platformExt("libprint"))
     result: int = libprint.print.arg(b"global path\n").arg(11).result("usize")
 
-  assert result == 0, f"print() != NULL ({result})"
+  assert result == 0, f"`print()` != `NULL` ({result})"
   print("ok: global path")
 
 # ======================================================================================================================

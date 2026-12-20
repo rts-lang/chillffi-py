@@ -151,7 +151,7 @@ impl ScopeSlot
       Some(thread) if thread == thread::current().id() => Ok(()),
       Some(_) => Err(FFIError::Other(
         "scope belongs to another thread: use it on the thread where it was first used \
-         (open a separate Scope on each thread)".to_string()
+         (open a separate `Scope` on each thread)".to_string()
       ))
     }
   }
@@ -675,7 +675,7 @@ impl Scope
     } else
     {
       Err(PyRuntimeError::new_err(
-        "scope is closed (the `with` block has exited or close() was called)"
+        "scope is closed (the `with` block has exited or `close()` was called)"
       ))
     }
   }
@@ -693,7 +693,7 @@ fn addressValue(object: &Bound<'_, PyAny>) -> PyResult<usize>
   if let Ok(m) = object.cast::<PyMemory>() { return Ok(m.borrow().address); }
   if let Ok(p) = object.cast::<TypedPointer>() { return Ok(p.borrow().address); }
   Err(PyRuntimeError::new_err(format!(
-    "address: expected int (an address in the Zygote clone space), Memory or chillffi.Pointer, got {}",
+    "address: expected `int` (an address in the `Zygote clone` space), `Memory` or `chillffi.Pointer`, got {}",
     object.get_type().name()?
   )))
 }

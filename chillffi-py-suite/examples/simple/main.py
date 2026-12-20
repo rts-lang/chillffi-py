@@ -26,8 +26,8 @@ def sqrt() -> None:
     libm: chillffi.Library = scope.load(LibmPath)
     result: float = libm.sqrt.arg(4.0).result("f64")
 
-  assert abs(result - 2.0) < 1e-12, f"sqrt(4.0) != 2.0 ({result})"
-  print("ok: sqrt(4.0) =", result)
+  assert abs(result - 2.0) < 1e-12, f"`sqrt(4.0)` != 2.0 ({result})"
+  print("ok: `sqrt(4.0)` =", result)
 
 # ======================================================================================================================
 
@@ -44,8 +44,8 @@ def multipleCallsSameScope() -> None:
     libc: chillffi.Library = scope.load(LibcPath)
     result: int = libc.abs.arg(-5).result("i32")
 
-  assert result == 5, f"abs(-5) != 5 ({result})"
-  print("ok: abs(-5) =", result)
+  assert result == 5, f"`abs(-5)` != 5 ({result})"
+  print("ok: `abs(-5)` =", result)
 
 # ======================================================================================================================
 

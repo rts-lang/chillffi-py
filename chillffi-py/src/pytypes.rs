@@ -35,7 +35,7 @@ macro_rules! typedInt
         if value < $min || value > $max
         {
           return Err(PyRuntimeError::new_err(format!(
-            "chillffi.{} out of range: {} does not fit [{}, {}]",
+            "`chillffi.{}` out of range: {} does not fit [{}, {}]",
             $pyName, value, $min, $max
           )));
         }
@@ -203,11 +203,11 @@ impl TypedPointer
 
     let address: i128 = value.extract().map_err(|_|
       PyRuntimeError::new_err(
-        "chillffi.Pointer: expected int (a Zygote clone address) or Memory (scope.alloc)"))?;
+        "`chillffi.Pointer`: expected `int` (a `Zygote clone` address) or `Memory` (`scope.alloc`)"))?;
 
     if address < 0 {
       return Err(PyRuntimeError::new_err(format!(
-        "chillffi.Pointer out of range: {address} is a negative address")));
+        "`chillffi.Pointer` out of range: {address} is a negative address")));
     }
     Ok(Self { address: address as usize })
   }
@@ -261,11 +261,11 @@ impl TypedCString
       text.into_bytes()
     } else {
       value.extract().map_err(|_|
-        PyRuntimeError::new_err("chillffi.CString: expected str or bytes"))?
+        PyRuntimeError::new_err("`chillffi.CString`: expected `str` or `bytes`"))?
     };
 
     let text: std::ffi::CString = std::ffi::CString::new(bytes).map_err(|_|
-      PyRuntimeError::new_err("chillffi.CString: interior NUL byte"))?;
+      PyRuntimeError::new_err("`chillffi.CString`: interior `NUL` byte"))?;
 
     Ok(Self { text })
   }
@@ -517,7 +517,7 @@ pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
       {
         let bytes: Vec<u8> = value.extract()?;
         let text: std::ffi::CString = std::ffi::CString::new(bytes).map_err(|_|
-          PyRuntimeError::new_err("ctypes c_char_p: interior NUL byte"))?;
+          PyRuntimeError::new_err("ctypes `c_char_p`: interior `NUL` byte"))?;
         Ok(Some(FfiArgValue::CString(text)))
       }
     }
@@ -536,9 +536,9 @@ pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
       } else
       {
         Err(PyRuntimeError::new_err(
-          "ctypes c_void_p with a non-zero address: a host address is invalid in the Zygote clone \
-           (process isolation) — use scope.alloc() (Memory) or an address received from C \
-           within the same with block: chillffi.Pointer(addr)"
+          "ctypes `c_void_p` with a non-zero address: a host address is invalid in the `Zygote clone` \
+           (process isolation) — use `scope.alloc()` (`Memory`) or an address received from C \
+           within the same `with` block: `chillffi.Pointer(addr)`"
         ))
       }
     }
@@ -546,14 +546,14 @@ pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
     "c" | "u" | "Z" => Err(PyRuntimeError::new_err(format!(
-      "ctypes _type_ `{code}` is not supported: chillffi has no single c_char and no wide-string \
-       — use chillffi.I8/U8, chillffi.CString(str) or chillffi.RawString(bytes)"
+      "ctypes `_type_` `{code}` is not supported: chillffi has no single `c_char` and no wide-string \
+       — use `chillffi.I8`/`U8`, `chillffi.CString(str)` or `chillffi.RawString(bytes)`"
     ))),
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
     other => Err(PyRuntimeError::new_err(format!(
-      "ctypes _type_ `{other}` is not supported (numeric, bool, c_char_p, c_void_p are expected)"
+      "ctypes `_type_` `{other}` is not supported (numeric, `bool`, `c_char_p`, `c_void_p` are expected)"
     )))
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -572,8 +572,8 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   if typeName == "CArgObject"
   {
     return Err(PyRuntimeError::new_err(
-      "ctypes.byref(...) gives a host address — invalid in the Zygote clone (process isolation). \
-       Zygote clone memory: scope.alloc(n) -> .arg(mem) / .arg(chillffi.Pointer(mem))"
+      "`ctypes.byref(...)` gives a host address — invalid in the `Zygote clone` (process isolation). \
+       `Zygote clone` memory: `scope.alloc(n)` -> `.arg(mem)` / `.arg(chillffi.Pointer(mem))`"
     ));
   }
 
@@ -592,8 +592,8 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   if isArray
   {
     return Err(PyRuntimeError::new_err(
-      "ctypes.Array: the data lives in host memory — invalid in the Zygote clone. \
-       Copy it into Zygote clone memory: mem = scope.alloc(n); mem.write(bytes)"
+      "`ctypes.Array`: the data lives in host memory — invalid in the `Zygote clone`. \
+       Copy it into `Zygote clone` memory: `mem = scope.alloc(n); mem.write(bytes)`"
     ));
   }
 
@@ -738,7 +738,7 @@ pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
       Ok(token)
     } else {
       Err(PyRuntimeError::new_err(format!(
-        ".result(): unknown result type `{token}`: expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
+        "`.result()`: unknown result type `{token}`: expected `f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void`"
       )))
     };
   }
@@ -756,8 +756,8 @@ pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
           .map(|token| token.to_string())
           .ok_or_else(|| {
             PyRuntimeError::new_err(format!(
-              ".result(): a ctypes type with _type_ `{code}` is not readable as a result \
-               (numeric and bool are; char*/void* is an address — .result(Pointer))"
+              "`.result()`: a ctypes type with `_type_` `{code}` is not readable as a result \
+               (numeric and `bool` are; `char*`/`void*` is an address — `.result(Pointer)`)"
             ))
           });
       }
@@ -778,13 +778,13 @@ pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
     return if matches!(name.as_str(), "CString" | "RawString" | "String")
     {
       Err(PyRuntimeError::new_err(format!(
-        ".result(): string types ({name}) are not readable as a result — \
-         return the address via .result(Pointer), read bytes from Memory"
+        "`.result()`: string types ({name}) are not readable as a result — \
+         return the address via `.result(Pointer)`, read bytes from `Memory`"
       )))
     } else
     {
       Err(PyRuntimeError::new_err(format!(
-        ".result(): the chillffi type `{name}` cannot be a result"
+        "`.result()`: the chillffi type `{name}` cannot be a result"
       )))
     };
   }
@@ -792,8 +792,8 @@ pub fn expectToken(object: &Bound<'_, PyAny>) -> PyResult<String>
   // -----------------------------------------------------------------------------------------------
 
   Err(PyRuntimeError::new_err(format!(
-    ".result(): expected a string token (`i32`), a chillffi class (I32) or a ctypes class \
-     (c_int32), got {}",
+    "`.result()`: expected a string token (`i32`), a chillffi class (`I32`) or a ctypes class \
+     (`c_int32`), got {}",
     object.get_type().name()?
   )))
 

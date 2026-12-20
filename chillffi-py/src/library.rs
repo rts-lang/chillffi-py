@@ -107,8 +107,8 @@ impl PyLib
     if name.starts_with('_') && (name.starts_with("__") || name.ends_with('_'))
     {
       return Err(PyAttributeError::new_err(format!(
-        "Library has no attribute `{name}`: names starting with `__`, names \
-         starting and ending with `_` and names shadowed by Library methods are unreachable"
+        "`Library` has no attribute `{name}`: names starting with `__`, names \
+         starting and ending with `_` and names shadowed by `Library` methods are unreachable"
       )));
     }
     Ok(PyCall::named(self.slot.clone(), self.path.clone(), name.to_string(), self.unloaded.clone()))
@@ -217,7 +217,7 @@ impl PyCall
     {
       Target::Named { name, .. } => Ok(name.clone()),
       Target::Pointer { .. } => Err(PyRuntimeError::new_err(
-        "this CallBuilder was started by scope.pointer(addr): it calls an address, not a named symbol"
+        "this `CallBuilder` was started by `scope.pointer(addr)`: it calls an address, not a named symbol"
       ))
     }
   }
@@ -251,13 +251,13 @@ impl PyCall
     if matches!(slf.target, Target::Pointer { .. })
     {
       return Err(PyRuntimeError::new_err(
-        ".variadic() is only for symbol calls: chillffi has no variadic form of Scope::callPointer"
+        "`.variadic()` is only for symbol calls: chillffi has no variadic form of `Scope::callPointer`"
       ));
     }
     if slf.args.is_empty()
     {
       return Err(PyRuntimeError::new_err(
-        ".variadic() with no fixed arguments: a C variadic function has at least one fixed argument"
+        "`.variadic()` with no fixed arguments: a C variadic function has at least one fixed argument"
       ));
     }
     slf.fixedArgs = Some(slf.args.len());

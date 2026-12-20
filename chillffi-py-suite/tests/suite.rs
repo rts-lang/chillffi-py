@@ -43,7 +43,7 @@ fn main() -> ExitCode
 
   if selected.len() > 1
   {
-    eprintln!("usage: cargo test <test>");
+    eprintln!("usage: `cargo test <test>`");
     return ExitCode::from(2);
   }
 
@@ -53,7 +53,7 @@ fn main() -> ExitCode
   // `--verbose`) имён нет: `testv` — это все тесты.
   if verbose && one.is_some()
   {
-    eprintln!("usage: cargo testv");
+    eprintln!("usage: `cargo testv`");
     return ExitCode::from(2);
   }
 

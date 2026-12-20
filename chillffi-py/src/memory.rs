@@ -121,7 +121,7 @@ impl PyMemory
     if !cls.is_subclass(&structure)?
     {
       return Err(PyRuntimeError::new_err(format!(
-        "readStruct: {} is not a `ctypes.Structure` subclass — the layout comes from `_fields_`",
+        "`readStruct`: {} is not a `ctypes.Structure` subclass — the layout comes from `_fields_`",
         cls.name()?
       )));
     }
@@ -133,7 +133,7 @@ impl PyMemory
     if self.length < expectedSize
     {
       return Err(PyRuntimeError::new_err(format!(
-        "readStruct: buffer is {} bytes, but {} is {} bytes",
+        "`readStruct`: buffer is {} bytes, but {} is {} bytes",
         self.length, cls.name()?, expectedSize
       )));
     }
@@ -155,7 +155,7 @@ impl PyMemory
     if bytes.len() < expectedSize
     {
       return Err(PyRuntimeError::new_err(format!(
-        "readStruct: received {} bytes, expected at least {}",
+        "`readStruct`: received {} bytes, expected at least {}",
         bytes.len(), expectedSize
       )));
     }
@@ -186,8 +186,8 @@ impl PyMemory
     if !value.is_instance(&structure)?
     {
       return Err(PyRuntimeError::new_err(format!(
-        "writeStruct: {} is not a ctypes.Structure instance — \
-         dynamic forms — scope.writeDynamicStruct, structs by value — chillffi.StructValue",
+        "`writeStruct`: {} is not a `ctypes.Structure` instance — \
+         dynamic forms — `scope.writeDynamicStruct`, structs by value — `chillffi.StructValue`",
         value.get_type().name()?
       )));
     }
@@ -200,7 +200,7 @@ impl PyMemory
     if self.length < expectedSize
     {
       return Err(PyRuntimeError::new_err(format!(
-        "writeStruct: buffer is {} bytes, but {} is {} bytes",
+        "`writeStruct`: buffer is {} bytes, but {} is {} bytes",
         self.length, cls.name()?, expectedSize
       )));
     }

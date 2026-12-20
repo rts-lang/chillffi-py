@@ -51,7 +51,7 @@ def rustOwnedInput() -> None:
     # (как `c"..."` в Rust; голый `str` был бы `String` = ptr+len, два C-аргумента).
     length: int = libc.strlen.arg(chillffi.CString("hello from rust")).result("usize")
 
-  assert length == 15, f"strlen != 15 ({length})"
+  assert length == 15, f"`strlen` != 15 ({length})"
   print("ok: rust-owned input   - IPC copy lives only for the call, len =", length)
 
 # ======================================================================================================================
@@ -77,7 +77,7 @@ def chillffiAllocation() -> None:
       result: int = pipe.arg(fdsMem).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result("i32")
     else:
       result: int = pipe.arg(fdsMem).result("i32")
-    assert result == 0, f"pipe() failed ({result})"
+    assert result == 0, f"`pipe()` failed ({result})"
 
     fdsBytes: bytes = fdsMem.read()
     readFd: int = int.from_bytes(fdsBytes[0:4], sys.byteorder)
@@ -99,7 +99,7 @@ def chillffiAllocation() -> None:
     # `fdsMem` и `bufMem` освобождаются сами при выходе из `with` (Drop объекта).
     # Вручную можно было бы освободить через `scope.free` — как чужие аллокации ниже.
   assert readBytes == b"hi", f"unexpected read: {readBytes!r}"
-  print("ok: chillffi allocation — Memory RAII free, pipe ->", readBytes)
+  print("ok: `chillffi` allocation — `Memory` RAII free, pipe ->", readBytes)
 
 # ======================================================================================================================
 
@@ -121,7 +121,7 @@ def chillffiAlignedAllocation() -> None:
     except RuntimeError as error:
       rejected = str(error)
     assert rejected is not None, "non power-of-two alignment must be rejected"
-  print("ok: chillffi aligned allocation — 16/32/64, non power-of-two rejected")
+  print("ok: `chillffi` aligned allocation — 16/32/64, non power-of-two rejected")
 
 # ======================================================================================================================
 
@@ -143,7 +143,7 @@ def cAllocationWeFree() -> None:
     # `char *strdup(const char *s)` — C аллоцирует, мы получаем только адрес.
     strdup = getattr(libc, StrdupSymbolName)
     ptr: int = strdup.arg(chillffi.CString("owned by C")).result("usize")
-    assert ptr != 0, "strdup returned null"
+    assert ptr != 0, "`strdup` returned null"
 
     # Читаем байты, не забирая владение аллокацией (`Scope::readMemory` в Rust).
     bytesOut: bytes = scope.readMemory(ptr, 10)
@@ -158,7 +158,7 @@ def cAllocationWeFree() -> None:
     # (`Scope::free` в Rust; тот же аллокатор, что и у `chillffi`).
     scope.free(ptr)
 
-  print("ok: C alloc, we free   — strdup + readMemory/writeMemory/free, bytes =", bytesOut)
+  print("ok: C alloc, we free   — `strdup` + `readMemory`/`writeMemory`/`free`, bytes =", bytesOut)
 
 # ======================================================================================================================
 
@@ -179,9 +179,9 @@ def cOwnsFullLifecycle() -> None:
     # `measureOwnedCopy`: внутренняя копия, освобождена до возврата.
     length: int = lib.measureOwnedCopy.arg(chillffi.CString("hello")).result("i32")
 
-  assert sumValue == 60, f"processOwned != 60 ({sumValue})"
-  assert length == 5, f"measureOwnedCopy != 5 ({length})"
-  print(f"ok: C owns lifecycle   - processOwned={sumValue}, measureOwnedCopy={length} (free is not from Python)")
+  assert sumValue == 60, f"`processOwned` != 60 ({sumValue})"
+  assert length == 5, f"`measureOwnedCopy` != 5 ({length})"
+  print(f"ok: C owns lifecycle   - `processOwned`={sumValue}, `measureOwnedCopy`={length} (`free` is not from Python)")
 
 # ======================================================================================================================
 

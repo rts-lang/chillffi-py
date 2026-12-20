@@ -31,8 +31,8 @@ def string() -> None:
     libc: chillffi.Library = scope.load(LibcPath)
     result: int = libc.strnlen.arg("hello world").result("usize")
 
-  assert result == 11, f"strnlen != 11 ({result})"
-  print('ok: strnlen("hello world") =', result, " (ptr + len: one argument = 2 C arguments, like &str in Rust)")
+  assert result == 11, f"`strnlen` != 11 ({result})"
+  print('ok: `strnlen("hello world")` =', result, " (ptr + len: one argument = 2 C arguments, like `&str` in Rust)")
 
 # ======================================================================================================================
 
@@ -47,8 +47,8 @@ def cString() -> None:
     libc: chillffi.Library = scope.load(LibcPath)
     result: int = libc.strlen.arg(chillffi.CString("chillffi")).result("usize")
 
-  assert result == 8, f"strlen != 8 ({result})"
-  print('ok: strlen(chillffi.CString("chillffi")) =', result, " (1 C argument: pointer, like c\"...\" in Rust)")
+  assert result == 8, f"`strlen` != 8 ({result})"
+  print('ok: `strlen(chillffi.CString("chillffi"))` =', result, " (1 C argument: pointer, like `c\"...\"` in Rust)")
 
 # ======================================================================================================================
 
@@ -63,8 +63,8 @@ def rawString() -> None:
     libc: chillffi.Library = scope.load(LibcPath)
     result: int = libc.atoi.arg(b"12345\0").result("i32")
 
-  assert result == 12345, f"atoi != 12345 ({result})"
-  print('ok: atoi(b"12345\\0") =', result, " (1 C argument: pointer, no auto-length/NUL)")
+  assert result == 12345, f"`atoi` != 12345 ({result})"
+  print('ok: `atoi(b"12345\\0")` =', result, " (1 C argument: pointer, no auto-length/`NUL`)")
 
 # ======================================================================================================================
 

@@ -25,7 +25,7 @@ def segfaultIsContained() -> None:
     lib: chillffi.Library = scope.load(platformExt("libcrash"))
     try:
       lib.triggerSegfault.result()
-      raise SystemExit("crashed Zygote clone did not report an error - bad")
+      raise SystemExit("crashed `Zygote clone` did not report an error - bad")
     except RuntimeError as e:
       assert "ZygoteCommunicationFailed" in str(e), f"unexpected error: {e}"
       print("ok: segfault contained —", str(e)[:100])
@@ -39,10 +39,10 @@ def abortIsContained() -> None:
     lib: chillffi.Library = scope.load(platformExt("libcrash"))
     try:
       lib.triggerAbort.result()
-      raise SystemExit("crashed Zygote clone did not report an error - bad")
+      raise SystemExit("crashed `Zygote clone` did not report an error - bad")
     except RuntimeError as e:
       assert "ZygoteCommunicationFailed" in str(e), f"unexpected error: {e}"
-      print("ok: abort() contained —", str(e)[:100])
+      print("ok: `abort()` contained —", str(e)[:100])
 
 # ======================================================================================================================
 
@@ -54,8 +54,8 @@ def runtimeSurvivesAfterCrash() -> None:
     libm: chillffi.Library = scope.load(LibmPath)
     result: float = libm.sqrt.arg(16.0).result("f64")
 
-  assert abs(result - 4.0) < 1e-12, f"sqrt(16.0) != 4.0 ({result})"
-  print("ok: runtime alive after crashes, sqrt(16) =", result)
+  assert abs(result - 4.0) < 1e-12, f"`sqrt(16.0)` != 4.0 ({result})"
+  print("ok: runtime alive after crashes, `sqrt(16)` =", result)
 
 # ======================================================================================================================
 

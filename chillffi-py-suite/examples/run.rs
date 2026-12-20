@@ -52,7 +52,7 @@ fn main() -> ExitCode
 
   let Some(name) = args.first().filter(|name| !name.is_empty()) else
   {
-    eprintln!("usage: cargo ex <example-name> | cargo exs | cargo exv");
+    eprintln!("usage: `cargo ex <example-name>` | `cargo exs` | `cargo exv`");
     return ExitCode::from(2);
   };
 

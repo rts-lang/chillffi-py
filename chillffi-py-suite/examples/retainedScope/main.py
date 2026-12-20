@@ -42,7 +42,7 @@ def retainedScopeAcrossMultipleOperations() -> None:
     # Rust: `EtcHostnameCString` — литерал `c"..."` (`&CStr`, один `NUL`-указатель);
     # в Python та же семантика — явный `chillffi.CString(str)` (голый `str` — `String`, `ptr`+`len`).
     result: int = getattr(libc, StatSymbolName).arg(chillffi.CString(EtcHostnameCString)).arg(statMem).result("i32")
-    assert result == 0, f"stat() returned {result}"
+    assert result == 0, f"`stat()` returned {result}"
 
     bytesOut: bytes = statMem.read()
 
@@ -55,7 +55,7 @@ def retainedScopeAcrossMultipleOperations() -> None:
 
   assert size == expected, f"file size {size} != {expected}"
   print("file size =", size, "bytes")
-  print("ok: stat via libc through retained scope (Zygote clone pid =", clonePid, ")")
+  print("ok: stat via libc through retained scope (`Zygote clone` pid =", clonePid, ")")
 
 # ======================================================================================================================
 

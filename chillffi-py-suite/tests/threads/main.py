@@ -45,7 +45,7 @@ def foreignThreadIsRejected() -> None:
           raise AssertionError(f"{action.__name__} from another thread must fail")
 
     assert getattr(libc, GetPidSymbolName).result("i32") == mainPid
-  assert mainPid != os.getpid(), "Zygote clone pid must differ from host"
+  assert mainPid != os.getpid(), "`Zygote clone` pid must differ from host"
   print("ok: foreign thread is rejected, owner still works, pid =", mainPid)
 
 # Много задач на пуле потоков: у каждой свой короткий `with Scope()` целиком на одном потоке.
@@ -58,7 +58,7 @@ def ownScopePerTask() -> None:
     results = [f.result() for f in [pool.submit(task, 4.0) for _ in range(8)]]
 
   for result in results:
-    assert abs(result - 2.0) < 1e-12, f"sqrt(4.0) != 2.0 ({result})"
+    assert abs(result - 2.0) < 1e-12, f"`sqrt(4.0)` != 2.0 ({result})"
   print("ok: 8 tasks / 4 threads, own scope per task")
 
 # `asyncio.to_thread`: скоуп открывается и закрывается внутри функции, уведённой в пул.
@@ -70,7 +70,7 @@ def asyncioToThread() -> None:
   async def run() -> None:
     results = await asyncio.gather(*(asyncio.to_thread(call) for _ in range(4)))
     assert results == [5] * 4, results
-    print("ok: asyncio.to_thread, own scope per call")
+    print("ok: `asyncio.to_thread`, own scope per call")
 
   asyncio.run(run())
 
@@ -83,7 +83,7 @@ def awaitInsideScope() -> None:
       for _ in range(3):
         await asyncio.sleep(0)
         assert getattr(libc, GetPidSymbolName).result("i32") == pid
-      print("ok: scope alive across await, same Zygote clone pid =", pid)
+      print("ok: scope alive across `await`, same `Zygote clone` pid =", pid)
 
   asyncio.run(run())
 

@@ -37,10 +37,10 @@ def callErrno() -> None:
       .result("i32")
     )
 
-    assert result == -1, f"failWithErrno != -1 ({result})"
+    assert result == -1, f"`failWithErrno` != -1 ({result})"
     errno: int | None = scope.lastErrno()
 
-  assert errno == 2, f"errno != 2 ({errno})"
+  assert errno == 2, f"`errno` != 2 ({errno})"
   print("ok: call-level errno ->", errno)
 
 # ======================================================================================================================
@@ -70,11 +70,11 @@ def callErrnoDirectCall() -> None:
     )
     typedErrno: int | None = scope.lastErrno()
 
-  assert typedResult == -1, f"failWithErrno != -1 ({typedResult})"
-  assert typedErrno == 9, f"errno != 9 ({typedErrno})"
+  assert typedResult == -1, f"`failWithErrno` != -1 ({typedResult})"
+  assert typedErrno == 9, f"`errno` != 9 ({typedErrno})"
   assert shortError and "cannot be called directly" in shortError, f"short form not rejected: {shortError!a}"
   print("ok: short form rejected")
-  print(f"ok: errno chain-only -> errno={typedErrno}, Typed(i32)={typedResult}")
+  print(f"ok: errno chain-only -> errno={typedErrno}, `Typed(i32)`={typedResult}")
 
 # ======================================================================================================================
 
@@ -116,12 +116,12 @@ def scopeErrno() -> None:
     )
     afterNoErrno: int | None = scope.lastErrno()
 
-  assert result == -1, f"failWithErrno != -1 ({result})"
+  assert result == -1, f"`failWithErrno` != -1 ({result})"
   assert scopeErrnoValue == 2, f"scope errno != 2 ({scopeErrnoValue})"
-  assert resultNoErrno == -1, f"failWithErrno(.noErrno()) != -1 ({resultNoErrno})"
-  assert afterNoErrno is None, f".noErrno() overrode scope - errno was not captured: {afterNoErrno}"
-  print(f"ok: scope-level errno -> errno={scopeErrnoValue} (without .errno()); "
-        f".noErrno() overrode scope -> lastErrno()={afterNoErrno} (last call did not capture)")
+  assert resultNoErrno == -1, f"`failWithErrno(.noErrno())` != -1 ({resultNoErrno})"
+  assert afterNoErrno is None, f"`.noErrno()` overrode scope - errno was not captured: {afterNoErrno}"
+  print(f"ok: scope-level errno -> errno={scopeErrnoValue} (without `.errno()`); "
+        f"`.noErrno()` overrode scope -> `lastErrno()`={afterNoErrno} (last call did not capture)")
 
 # ======================================================================================================================
 
@@ -146,10 +146,10 @@ def globalErrno() -> None:
     )
     errnoBefore: int | None = scope.lastErrno()
 
-  assert beforeResult == -1, f"failWithErrno != -1 ({beforeResult})"
+  assert beforeResult == -1, f"`failWithErrno` != -1 ({beforeResult})"
   assert errnoBefore is None, \
     f"default off - errno must not be captured: {errnoBefore}"
-  print("ok: global default off -> lastErrno() =", errnoBefore)
+  print("ok: global default off -> `lastErrno()` =", errnoBefore)
 
   # Глобальный дефолт включён: тот же голый вызов захватывает `errno`.
   chillffi.setGlobalReadErrno(True)
@@ -192,19 +192,19 @@ def globalErrno() -> None:
     )
     errnoAfterScopeTrue: int | None = scope.lastErrno()
 
-  assert globalResult == -1, f"failWithErrno != -1 ({globalResult})"
+  assert globalResult == -1, f"`failWithErrno` != -1 ({globalResult})"
   assert errnoGlobal == 9, f"global default did not work: {errnoGlobal}"
-  assert noErrnoResult == -1, f"failWithErrno(.noErrno()) != -1 ({noErrnoResult})"
+  assert noErrnoResult == -1, f"`failWithErrno(.noErrno())` != -1 ({noErrnoResult})"
   assert errnoAfterNoErrno is None, \
-    f".noErrno() overrode global - errno was not captured: {errnoAfterNoErrno}"
-  assert scopeFalseResult == -1, f"failWithErrno != -1 ({scopeFalseResult})"
+    f"`.noErrno()` overrode global - errno was not captured: {errnoAfterNoErrno}"
+  assert scopeFalseResult == -1, f"`failWithErrno` != -1 ({scopeFalseResult})"
   assert errnoAfterScopeFalse is None, \
-    f"scope.setReadErrno(False) overrode global: {errnoAfterScopeFalse}"
+    f"`scope.setReadErrno(False)` overrode global: {errnoAfterScopeFalse}"
   assert errnoAfterScopeTrue == 9, \
-    f"scope.setReadErrno(True) must capture: {errnoAfterScopeTrue}"
+    f"`scope.setReadErrno(True)` must capture: {errnoAfterScopeTrue}"
   print(f"ok: global-level errno -> errno={errnoGlobal} (bare call); ")
-  print(f"    override both ways: .noErrno() -> {errnoAfterNoErrno}, "
-        f"scope(False) -> {errnoAfterScopeFalse}, scope(True) -> {errnoAfterScopeTrue}")
+  print(f"    override both ways: `.noErrno()` -> {errnoAfterNoErrno}, "
+        f"`scope(False)` -> {errnoAfterScopeFalse}, `scope(True)` -> {errnoAfterScopeTrue}")
 
   # Глобальная настройка — уровня процесса: вернуть дефолт для последующих блоков.
   chillffi.setGlobalReadErrno(False)
@@ -220,10 +220,10 @@ def globalErrno() -> None:
     )
     errnoAfter: int | None = scope.lastErrno()
 
-  assert afterResult == -1, f"failWithErrno != -1 ({afterResult})"
+  assert afterResult == -1, f"`failWithErrno` != -1 ({afterResult})"
   assert errnoAfter is None, \
     f"after restoring the default errno must not be captured: {errnoAfter}"
-  print("ok: global default restored -> lastErrno() =", errnoAfter)
+  print("ok: global default restored -> `lastErrno()` =", errnoAfter)
 
 # ======================================================================================================================
 
@@ -244,9 +244,9 @@ def callOsError() -> None:
     )
     osError: int | None = scope.lastOsError()
 
-  assert result == -1, f"fail != -1 ({result})"
-  assert osError == 5, f"lastOsError != 5 ({osError})"
-  print("ok: call-level lastOsError ->", osError)
+  assert result == -1, f"`fail` != -1 ({result})"
+  assert osError == 5, f"`lastOsError` != 5 ({osError})"
+  print("ok: call-level `lastOsError` ->", osError)
 
 # ======================================================================================================================
 

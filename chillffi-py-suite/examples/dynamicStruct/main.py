@@ -102,7 +102,7 @@ def structAsCallParameter() -> None:
     # блоки освобождаются сами при выходе из `with`.
     sumValue: int = lib.getSum.result("i32")
 
-  assert sumValue == 60, f"sum != 60 ({sumValue})"
+  assert sumValue == 60, f"`sum` != 60 ({sumValue})"
   print("ok: dynamic struct as a call parameter -> sum =", sumValue)
 
 # ======================================================================================================================
@@ -120,7 +120,7 @@ def structAsCallResult() -> None:
     lib: chillffi.Library = scope.load(platformExt("libresult"))
 
     dataPtr: int = lib.process.result("pointer")
-    assert dataPtr != 0, "process() returned NULL"
+    assert dataPtr != 0, "`process()` returned `NULL`"
 
     dataShape: list = [chillffi.I32, chillffi.Pointer]
     fields: chillffi.StructValue = scope.readDynamicStruct(dataPtr, dataShape)
