@@ -136,28 +136,45 @@ pub fn unloadedError(path: &str) -> PyErr
 
 // =================================================================================================
 
-// CallBuilder (python): единственный способ вызвать — цепочка `a.b().c()`.
-// todo Эта строка должна относиться к /// ниже? или удалить.
-
-// todo Смысл упоминать, что это зеркало? выглядит как оправдание.
-/// Цепочка вызова — зеркало `CallBuilder`/`VariadicCallBuilder` из `chillffi`:
-/// `.arg()` / `.variadic()` / `.errno()` / `.noErrno()` и финализатор
-/// `.result(...)` — единственная точка запуска.
+/// Цепочка вызова: `.arg()` / `.variadic()` / `.errno()` / `.noErrno()` и
+/// финализатор `.result(...)` — единственная точка запуска.
 ///
 /// Старт цепочки: `lib.имя` — символ библиотеки, `scope.pointer(адрес)` —
-/// вызов по адресу из `Zygote clone`. Тип результата финализатор объявляет явно —
-/// из значений аргументов он не выводится (подробности — на `result` ниже):
+/// вызов по адресу из `Zygote clone`. // todo Это нам важжно обьяснять тут? можно упростить? и нижний абзац? вообще 1 абазц выше же всё уже говорит?
+/// 
+/// Тип результата финализатор объявляет явно — из значений аргументов
+/// он не выводится (подробности — на `result` ниже). // todo По истории коммитов, наверное это обрывок из контекста.
 ///
-// todo Я бы тут взял и название и код и так на строки разделил если это разны примеры, а не кашу.
+/// Тип результата — строковый токен:
 /// ```python
-/// lib.abs.arg(-5).result("i32")            # Токен: как `.result::<i32>()` в Rust.
-/// lib.abs.arg(-5).result(chillffi.I32)     # Класс нашего типа — то же.
-/// lib.abs.arg(-5).result(ctypes.c_int32)   # Класс `ctypes` — то же.
-/// lib.srand.arg(42).result()               # Пусто = `void`: запустить и выбросить.
-/// lib.failWithErrno.arg(2).errno().result("i32")   # `errno` → `scope.lastErrno()`.
-/// libc.printf.arg(fmt).variadic().arg(42).result("i32")  # varargs
-/// scope.pointer(addr).arg(x).result("i32") # Вызов по адресу из `Zygote clone`.
-/// scope.pointer(addr).arg(x).result()      # ~ `Scope::callvPointer`
+/// lib.abs.arg(-5).result("i32")
+/// ```
+///
+/// То же — классом нашего типа или классом `ctypes`:
+/// ```python
+/// lib.abs.arg(-5).result(chillffi.I32)
+/// lib.abs.arg(-5).result(ctypes.c_int32)
+/// ```
+///
+/// Без аргумента — `void` (запустить и выбросить результат):
+/// ```python
+/// lib.srand.arg(42).result()
+/// ```
+///
+/// С чтением `errno` (значение — в `scope.lastErrno()`):
+/// ```python
+/// lib.failWithErrno.arg(2).errno().result("i32")
+/// ```
+///
+/// Вариативные аргументы:
+/// ```python
+/// libc.printf.arg(fmt).variadic().arg(42).result("i32")
+/// ```
+///
+/// Вызов по адресу из `Zygote clone`:
+/// ```python
+/// scope.pointer(addr).arg(x).result("i32")
+/// scope.pointer(addr).arg(x).result()
 /// ```
 #[pyclass(name = "CallBuilder")]
 pub struct PyCall
@@ -268,9 +285,7 @@ impl PyCall
     slf.into()
   }
 
-  // todo `тот же` слишком размыто - не понятно о чём речь, выглядит как оправдание.
-  /// Финализация: запускает вызов и объявляет, чего ждать от результата —
-  /// аналог `.result::<T>()` в Rust.
+  /// Финализация: запускает вызов и объявляет, чего ждать от результата.
   ///
   /// С аргументом — тип результата объявлен явно: строковый токен
   /// (`.result("i32")`), класс нашего типа (`.result(chillffi.I32)`) или
@@ -278,7 +293,7 @@ impl PyCall
   /// диспетчера.
   ///
   /// Без аргумента — `void`: запустить и выбросить результат
-  /// (`.result("void")` — то же).
+  /// (то же, что `.result("void")`).
   ///
   /// `infer` нет ни в какой форме: регистр возврата C ABI позволяет читать
   /// одни и те же байты под любым типом, поэтому тип не выводится из
@@ -314,21 +329,19 @@ impl PyCall
       return Err(toPyErr(self.unloadedErr()));
     }
 
-    // todo Оправдание явное - `убрано и бла-бла`.
     Err(PyRuntimeError::new_err(
-      "the short lib.name(...) form is removed: the result type of a C function \
-       cannot be inferred from argument values (strtod with non-float arguments \
-       would return 0 instead of 2.5, sqrtf(16.0) — garbage instead of 4.0, \
-       a negative i32 — 4294967295 instead of -1). \
-       Declare the type with a finalizer: lib.sqrt.arg(16.0).result(\"f64\"); \
-       an empty .result() — void (run and discard); errno — .errno().result(...); \
-       varargs — .arg(fmt).variadic().arg(...)"
+      "`lib.name(...)` cannot be called directly: the result type of a C function \
+       cannot be inferred from argument values.\n\n\
+       Declare the type with a finalizer:\n\
+       - `lib.sqrt.arg(16.0).result(\"f64\")`;\n\
+       - An empty `.result()` — void (run and discard);\n\
+       - `errno` — `.errno().result(...)`;\n\
+       - `varargs` — `.arg(fmt).variadic().arg(...)`."
     ))
   }
 
-  // todo `аналог` - прямое оправдание реализации.
-  /// Финализация структурой по значению: запустить вызов и вернуть поля
-  /// как `chillffi.StructValue` — аналог `.resultStruct(&[Type])` в Rust.
+  /// Финализация структурой по значению: запустить вызов и
+  /// вернуть поля как `chillffi.StructValue`.
   /// 
   /// Форма (в том числе вложенная — `chillffi.Structure([...])`) обязательна:
   /// возвращаемый буфер нетипизирован, пока его не прочитают.
@@ -448,11 +461,9 @@ impl PyCall
         callExternalStructWithScope(&slot, &path, &name, args, fixedArgs, errno, fields)
       }
       Target::Pointer { .. } =>
-      { // Формы возврата структуры у `Scope::callPointer` в `chillffi` нет —
-        // только финализаторы билдера.
-        // todo Выглядит коммент + ошибка как оправдание - нужно переписать.
+      {
         Err(FFIError::Other(
-          "Scope::callPointer has no struct-return form in chillffi: call through a library symbol (.resultStruct) or read the struct via Memory".to_string()
+          "`scope.pointer(...)` cannot return a struct by value: call a library symbol with `.resultStruct(...)` or read the struct via `Memory`".to_string()
         ))
       }
     })

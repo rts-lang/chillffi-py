@@ -20,7 +20,7 @@ use chillffi::ffi::types::Type as FfiType;
 use chillffi::ffi::types::primitive::{Pointer as FfiPointer, StructValue as FfiStructValue};
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyBool, PyBytes};
+use pyo3::types::{PyAny, PyBool};
 use crate::error::toPyErr;
 // =================================================================================================
 
@@ -243,9 +243,9 @@ impl PyStructValue
   fn received(&self) -> PyResult<&Vec<Py<PyAny>>>
   {
     self.values.as_ref().ok_or_else(|| PyRuntimeError::new_err(
-      "this StructValue was built in Python (not read from a call): it has no \
-       readable values yet — get()/getStruct() work on the result of \
-       scope.readDynamicStruct() / .resultStruct()"
+      "this `StructValue` was built in Python (not read from a call): it has no \
+       readable values yet — `.get()`/`,getStruct()` work on the result of \
+       `scope.readDynamicStruct()` / `.resultStruct()`"
     ))
   }
 
@@ -292,9 +292,11 @@ pub fn structValueToPython(
   {
     values.push(match field
     {
+      //
       FfiType::Bool => PyBool::new(py, structValue.get::<bool>(index).map_err(toPyErr)?)
         .to_owned().into_any().unbind(),
 
+      //
       FfiType::F32 =>
       {
         let v: f32 = structValue.get::<f32>(index).map_err(toPyErr)?;
@@ -321,6 +323,7 @@ pub fn structValueToPython(
       }
 
       // Целые: знак по семантике типа (`i64` → `Int`, `u64` → `UInt`), как `dispatch`.
+      // todo А при чём здесь `dispatch`?
       FfiType::I8 =>
       {
         let v: i8 = structValue.get::<i8>(index).map_err(toPyErr)?;
@@ -373,8 +376,9 @@ pub fn structValueToPython(
       }
 
       //
-      // todo Здесь `None` → пустой `bytes`, а в `structFields` то же поле — ошибка. Должно быть одинаково?
-      FfiType::None => PyBytes::new(py, &[]).into_any().unbind()
+      FfiType::None => {
+        return Err(PyRuntimeError::new_err("`Type.None` cannot be a struct field"))
+      }
     });
   }
 

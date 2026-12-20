@@ -51,7 +51,7 @@ def typedWidths() -> None:
     rolled: int = libtyped.roll8.arg(chillffi.U8(255)).result(chillffi.U8)
 
   assert typedResult == -7, f"neg32(I32(7)) != -7 ({typedResult})"
-  assert shortError and "form is removed" in shortError, f"neg32(7) not rejected: {shortError!a}"
+  assert shortError and "cannot be called directly" in shortError, f"neg32(7) not rejected: {shortError!a}"
   assert rolled == 0, f"roll8(U8(255)) != 0 ({rolled})"
   print("ok: neg32(7) rejected")
   print("ok: neg32.arg(I32(7)).result(I32) ->", typedResult, " (short form rejected)")

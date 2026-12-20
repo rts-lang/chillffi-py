@@ -14,18 +14,20 @@ use pyo3::types::{PyAny, PyBytes, PyType};
 use std::sync::Arc;
 // =================================================================================================
 
-/// Блок памяти в куче `Zygote clone` — проброс `AllocatedMemory` + `Scope::readMemory` / `Scope::writeMemory`.
+/// Блок памяти в куче `Zygote clone` —
+/// проброс `AllocatedMemory` + `Scope::readMemory` / `Scope::writeMemory`.
 /// 
-/// Данные живут в `Zygote clone`: C видит их по адресу `asPointer()`, хост читает/пишет через `IPC`.
+/// Данные живут в `Zygote clone`: C видит их по адресу `asPointer()`,
+/// хост читает/пишет через `IPC`.
 /// 
 /// Освобождение — `Scope::free` при сборке объекта или закрытии скоупа.
 ///
 /// Статические структуры — `readStruct(cls)` / `writeStruct(inst)`:
-/// `ctypes.Structure` здесь — то, чем в Rust был `#[repr(C)]` + `Pod`.
-// todo Выглядит как оправдание про rust.
+/// раскладку задаёт `ctypes.Structure` (`_fields_`).
 /// 
-/// Динамические формы — `scope.allocStruct`/`readDynamicStruct`/
-/// `writeDynamicStruct` (`scope.rs`); по значению — `chillffi.StructValue`.
+/// Динамические формы —
+/// `scope.allocStruct`/`readDynamicStruct`/ `writeDynamicStruct` (`scope.rs`);
+/// по значению — `chillffi.StructValue`.
 #[pyclass(name = "Memory")]
 pub struct PyMemory
 {
@@ -48,8 +50,7 @@ impl PyMemory
     self.length
   }
 
-  /// Адрес блока в пространстве `Zygote clone` (не хоста!).
-  // todo `не хоста!` выглядит как оправдание?
+  /// Адрес блока в пространстве `Zygote clone`.
   const fn address(&self) -> usize
   {
     self.address
@@ -112,23 +113,21 @@ impl PyMemory
   fn readStruct<'py>(&self, py: Python<'py>, cls: &Bound<'py, PyType>) -> PyResult<Bound<'py, PyAny>>
   {
     // ---------------------------------------------------------------------------------------------
-    // todo Описание стадии.
+    // Проверки: блок открыт, `cls` — подкласс `ctypes.Structure`.
     
     self.checkOpen()?;
     let ctypes: Bound<'py, PyAny> = py.import("ctypes")?.into_any();
     let structure: Bound<'py, PyType> = ctypes.getattr("Structure")?.cast_into()?;
     if !cls.is_subclass(&structure)?
     {
-      // todo Пользователь Python видит в ошибке `#[repr(C)]` и `Pod` — Rust ему не нужен.
       return Err(PyRuntimeError::new_err(format!(
-        "readStruct: {} is not a ctypes.Structure subclass — the static layout \
-         comes from `_fields_`, as `#[repr(C)]` + Pod in Rust",
+        "readStruct: {} is not a `ctypes.Structure` subclass — the layout comes from `_fields_`",
         cls.name()?
       )));
     }
 
     // ---------------------------------------------------------------------------------------------
-    // todo Описание стадии.
+    // Размер: блок должен вместить `sizeof(cls)` байт.
     
     let expectedSize: usize = ctypes.call_method1("sizeof", (cls,))?.extract()?;
     if self.length < expectedSize
@@ -173,13 +172,13 @@ impl PyMemory
   /// типизированную C-структуру (`ctypes.Structure`) в блок.
   ///
   /// ```python
-  /// point = Point(10, 32)  # class Point(ctypes.Structure): _fields_ = ...
+  /// point = Point(10, 32)  # class `Point(ctypes.Structure)`: `_fields_ = ...`
   /// mem.writeStruct(point)
   /// ```
   fn writeStruct(&self, py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<()>
   {
     // ---------------------------------------------------------------------------------------------
-    // todo Описание стадии.
+    // Проверки: блок открыт, `value` — инстанс `ctypes.Structure`.
     
     self.checkOpen()?;
     let ctypes: Bound<'_, PyAny> = py.import("ctypes")?.into_any();
@@ -194,7 +193,7 @@ impl PyMemory
     }
 
     // ---------------------------------------------------------------------------------------------
-    // todo Описание стадии.
+    // Размер: блок должен вместить `sizeof(type(value))` байт.
     
     let cls: Bound<'_, PyType> = value.get_type();
     let expectedSize: usize = ctypes.call_method1("sizeof", (&cls,))?.extract()?;
@@ -207,9 +206,8 @@ impl PyMemory
     }
 
     // ---------------------------------------------------------------------------------------------
+    // Байты инстанса: `bytes(value)` (buffer protocol).
     
-    // Байты инстанса (buffer protocol) — как `bytemuck::bytes_of` в Rust.
-    // todo Выглядит как оправдание?
     let bytes: Bound<'_, PyAny> = py.import("builtins")?.getattr("bytes")?.call1((value,))?;
     let data: Vec<u8> = bytes.extract()?;
     let address: usize = self.address;

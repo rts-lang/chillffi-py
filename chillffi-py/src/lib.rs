@@ -1,21 +1,6 @@
-
-// todo С этим надо будет разобраться. Перенести, убрать и так далее.
-// Модули: реализация разложена по тематике.
-//
-//   `scope.rs`    — удерживаемый scope, `Scope` и движок структур (`allocStruct`,
-//                 `readDynamicStruct`/`writeDynamicStruct`, `readMemory`);
-//   `library.rs`  — `Library` и `CallBuilder`;
-//   `args.rs`     — типизированные аргументы вызова;
-//   `bridge.rs`   — вызов символа и выбор типа результата;
-//   `callback.rs` — питоновская функция как C function pointer;
-//   `memory.rs`   — блок памяти в куче `Zygote clone` + `readStruct`/`writeStruct`;
-//   `structs.rs`  — `Structure` и `StructValue`: движок структур (зеркало
-//                 `chillffi/src/ffi/types`);
-//   `error.rs`    — `FFIError` → `PyErr`;
-//   `errnoPolicy.rs` — глобальный уровень `errno`-политики (`setGlobalReadErrno`);
-//   `pytypes.rs`  — питоновские типы FFI (зеркало `Type` из `chillffi`) + интероп `ctypes`;
-//   `pathResolver.rs` — глобальный резолвер путей (`addGlobalSearchPath`);
-
+//!
+//! Это основной файл входа `chillffi-py`: подключение модулей и регистрация классов.
+//! 
 // =================================================================================================
 mod args;
 mod bridge;
@@ -44,16 +29,12 @@ use pyo3::prelude::*;
 use pyo3::types::PyModule;
 // =================================================================================================
 
-// todo Если это setup - тогда почему оно не называется setup?
-// todo «Единственная» неверно: функция ещё добавляет `__version__`, функции и все классы?
-// todo А ещё эти 2 абзаца дубликаты друг друга?
-/// Едиственная задача `setup` — сообщить `chillffi`, чем поднимать `Main zygote`
-/// (`host` — интерпретатор, у `chillffi` нет своего `main()`/`ctor` здесь).
-/// 
-/// `Main zygote` поднимается здесь же, при первом `import` (`chillffi::init`);
-/// одна на процесс; из Python её не видно и не достать.
+/// Питон-модуль `chillffi`.
+///
+/// При первом `import` поднимает `Main zygote` (`chillffi::init`): одна на процесс,
+/// из Python её не видно и не достать. Затем регистрирует функции и классы модуля.
 #[pymodule(name = "chillffi")]
-fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
+fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
 {
   // Замороженные сборки (`PyInstaller`/`cx_Freeze`/`Nuitka`) пока не поддерживаются:
   // в них `sys.executable` — это `exe` приложения, а не интерпретатор, так что
@@ -104,9 +85,8 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
         std::ffi::OsString::from(bootstrap)
       ]
     );
-    // `GIL` отпущен: в `Main zygote` цикл не возвращается, а трэмплину колбэка
-    // нужен `PyGILState_Ensure` (как раньше при вызове через `ctypes`).
-    // todo как и раньше? как раньше? это по сути надо убрать.
+    // `GIL` отпущен: в `Main zygote` цикл не возвращается,
+    // а трэмплину колбэка нужен `PyGILState_Ensure`.
     py.detach(move || chillffi::init(Some(command)))
     .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(format!("chillffi: {error}")))?;
   }
@@ -118,38 +98,45 @@ fn chillffiPy(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   module.add_function(wrap_pyfunction!(addGlobalSearchPath, module)?)?;
   module.add_function(wrap_pyfunction!(setGlobalReadErrno, module)?)?;
 
+  //
   module.add_class::<Scope>()?;
   module.add_class::<PyLib>()?;
   module.add_class::<PyCall>()?;
   module.add_class::<PyCallback>()?;
   module.add_class::<PyMemory>()?;
 
-  // todo А зачем уточнение что это зеркало? лишнее оправдание по сути?
-  // Движок структур — зеркало `chillffi/src/ffi/types` (`structs.rs`):
-  // `Structure` (вложенная форма раскладки) и `StructValue` (структура по значению).
-  module.add_class::<PyStructure>()?;
-  module.add_class::<PyStructValue>()?;
+  // Движок структур.
+  module.add_class::<PyStructure>()?; // `Structure`: вложенная форма раскладки.
+  module.add_class::<PyStructValue>()?; // `StructValue`: структура по значению.
 
-  // todo А зачем уточнение что это зеркало? лишнее оправдание по сути?
-  // Типы FFI — зеркало `chillffi::ffi::types::Type` (`pytypes.rs`):
-  // числовые, `Pointer` и строковые; принимают `ctypes`-значения (`c_int32` и т.д.).
+  //
   module.add_class::<TypedI8>()?;
   module.add_class::<TypedI16>()?;
   module.add_class::<TypedI32>()?;
   module.add_class::<TypedI64>()?;
   module.add_class::<TypedIsize>()?;
+  
+  //
   module.add_class::<TypedU8>()?;
   module.add_class::<TypedU16>()?;
   module.add_class::<TypedU32>()?;
   module.add_class::<TypedU64>()?;
   module.add_class::<TypedUsize>()?;
+  
+  //
   module.add_class::<TypedF32>()?;
   module.add_class::<TypedF64>()?;
+  
+  //
   module.add_class::<TypedBool>()?;
+  
+  //
   module.add_class::<TypedPointer>()?;
+  
+  //
+  module.add_class::<TypedString>()?;
   module.add_class::<TypedCString>()?;
   module.add_class::<TypedRawString>()?;
-  module.add_class::<TypedString>()?;
   
   //
   Ok(())

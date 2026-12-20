@@ -6,7 +6,7 @@
 // =================================================================================================
 use crate::args::FfiArgValue;
 use crate::memory::PyMemory;
-use chillffi::ffi::types::Type as FfiType;
+use chillffi::ffi::types::{Type as FfiType, Type};
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyType};
@@ -19,10 +19,7 @@ macro_rules! typedInt
 {
   ($class:ident, $pyName:literal, $rust:ty, $min:expr, $max:expr) =>
   {
-    // todo `как в rust` выглядит как оправдание?
-    #[doc = concat!("Явно типизированный FFI-аргумент `", $pyName,
-                    "` — зеркало `chillffi::ffi::types::Type::", $pyName,
-                    "` (как `arg::<", stringify!($rust), ">()` в Rust).\n\n",
+    #[doc = concat!("Явно типизированный FFI-аргумент `", $pyName, "` (`", stringify!($rust), "`).\n\n",
                     "Значение — Python int; выход за диапазон — ошибка, не обрезка.")]
     #[pyclass(name = $pyName)]
     pub struct $class
@@ -170,8 +167,6 @@ impl TypedBool
 
 // =================================================================================================
 
-// `Pointer`: сырой адрес в пространстве `Zygote clone` (`Value::Pointer`).
-// todo если этот коммент к общему - то что он тут делает? приписать или удалить.
 /// `Pointer` — один C-аргумент, сырой адрес (`void*`).
 ///
 /// Адрес обязан быть из пространства `Zygote clone`: `scope.alloc()` (Memory) или
@@ -179,10 +174,15 @@ impl TypedBool
 /// читается `.result(Pointer)` как `int`). Адрес хоста в `Zygote clone` невалиден — изоляция.
 ///
 /// ```python
-/// mem = scope.alloc(16)            # Память `Zygote clone`.
+///  ## Память `Zygote clone`.
+/// mem = scope.alloc(16)
 /// libc.memset.arg(Pointer(mem)).arg(65).arg(Usize(16)).result()
-/// addr = libc.calloc.arg(4).arg(8).result(Pointer)  # Адрес, вернувшийся из C.
-/// libc.free.arg(Pointer(addr)).result()             # Освободить там же.
+/// 
+/// ## Адрес, вернувшийся из C.
+/// addr = libc.calloc.arg(4).arg(8).result(Pointer)
+/// 
+/// ## Освободить там же.
+/// libc.free.arg(Pointer(addr)).result()
 /// ```
 #[pyclass(name = "Pointer")]
 pub struct TypedPointer
@@ -388,17 +388,17 @@ pub fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 
 // =================================================================================================
 
-// todo переписать описание Классы-скаляры → форма раскладки.
-/// Класс нашего типа в списке формы (`[chillffi.I32, chillffi.Pointer]`) →
-/// скаляр `FfiType`. Класс сам и есть форма: инстанс сюда не проходит —
-/// он значение вызова, а не тип раскладки.
+/// Скаляр формы раскладки: класс нашего типа (`chillffi.I32`, `chillffi.Pointer`, ...)
+/// из списка `[chillffi.I32, chillffi.Pointer]` → `FfiType`.
+///
+/// Принимает только класс: инстанс (`chillffi.I32(5)`) — значение вызова, а не тип раскладки.
 pub fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiType>
 {
   if !object.is_instance_of::<PyType>() {
     return None;
   }
 
-  let t =
+  let t: Type =
        if object.is(py.get_type::<TypedI8>())      { FfiType::I8 }
   else if object.is(py.get_type::<TypedI16>())     { FfiType::I16 }
   else if object.is(py.get_type::<TypedI32>())     { FfiType::I32 }
@@ -420,19 +420,31 @@ pub fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiTyp
 
 // =================================================================================================
 
-// todo указать `FfiArgValue` (интероп) ? типо интероп.
-// todo Я бы ещё переписал тут пункты, сделал бы выделения нормально.
-/// `ctypes`-инстанс → `FfiArgValue`; `None` — `это не ctypes`, идём в обычные ветки.
+/// Интероп с `ctypes`: инстанс → `FfiArgValue`.
+/// 
+/// `None` — это не `ctypes`, значение идёт в обычные ветки `pyToFfiArg`.
 ///
-/// Таблица по `_type_` (коду `ctypes._SimpleCData`):
-///   '?'→`Bool`, 'b/B/h/H/i/I/l/L/q/Q'→целые нужной ширины ('l/L' — `c_long`:
-///   `64` бита на unix (`LP64`), `32` на Windows), 'f'→`F32`, 'd'→`F64`,
-///   'z'→`CString` (`None` → `NULL`-указатель), 'P'→`Pointer` (только `NULL`).
+/// Принимаются простые типы по `_type_` (коду `ctypes._SimpleCData`):
+/// 
+/// - `'?'` → `Bool`;
+/// 
+/// - `'b'`, `'B'`, `'h'`, `'H'`, `'i'`, `'I'`, `'l'`, `'L'`, `'q'`, `'Q'` → целые нужной ширины
+/// 
+///   (`'l'`/`'L'` — `c_long`: `64` бита на unix (`LP64`), `32` на Windows);
+/// 
+/// - `'f'` → `F32`, `'d'` → `F64`;
+/// 
+/// - `'z'` → `CString` (`None` → `NULL`-указатель);
+/// 
+/// - `'P'` → `Pointer` (только `NULL`).
 ///
-/// Не поддержаны и отклоняются с объяснением: 'c'/'u'/'Z' (в `chillffi` нет
-/// wide-string и одиночного `c_char`), ненулевые 'P' и `_Pointer` (адрес хоста
-/// в `Zygote clone` невалиден — изоляция), `byref()` (туда же), `Array`/`Structure`
-/// (упаковка — через `Memory`; структуры по значению — `chillffi.StructValue([...])`).
+/// Отклоняются с объяснением:
+/// 
+/// - `'c'`, `'u'`, `'Z'`: в `chillffi` нет wide-string и одиночного `c_char`;
+/// 
+/// - Ненулевые `'P'`, `_Pointer` и `byref()`: адрес хоста в `Zygote clone` невалиден (изоляция);
+/// 
+/// - `Array` и `Structure`: упаковка — через `Memory`, структуры по значению — `chillffi.StructValue([...])`.
 pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
   // -----------------------------------------------------------------------------------------------
@@ -573,7 +585,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   let Ok(ctypes) = object.py().import("ctypes") else { return Ok(None) };
 
   // -----------------------------------------------------------------------------------------------
-  // todo Описание стадии.
+  // `ctypes.Array`: данные в памяти хоста — ошибка с подсказкой (`scope.alloc` + `Memory.write`).
   
   let isArray: bool = ctypes
     .getattr("Array")
@@ -588,7 +600,9 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   }
 
   // -----------------------------------------------------------------------------------------------
-  // todo Описание стадии.
+  // `ctypes.Structure`: тоже память хоста — ошибка с подсказкой
+  // (`chillffi.StructValue`, `Memory.readStruct`/`writeStruct`).
+  // todo Тоже? что значит тоже? кто это поймёт? а ещё упоминания. Надо проще? Тем более если написано - то зачем цитировать?
   
   let isStructure: bool = ctypes
     .getattr("Structure")
@@ -596,15 +610,18 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     .unwrap_or(false);
   if isStructure
   {
+    // todo Тут очень странно, если это список - то можно списком. Но вроде нет.
+    //  Но я не выделил до конца ` их, потому что слишком нетак написано.
+    //  А ещё ссылки на какие-то 2 вещи в конце - они зачем тут?
     return Err(PyRuntimeError::new_err(
-      "ctypes.Structure: the instance lives in host memory, invalid in the Zygote clone. \
-       Structs by value — chillffi.StructValue([...]); buffer layout — \
-       Memory.readStruct/writeStruct (examples/byValueStruct, reprStruct)"
+      "`ctypes.Structure`: the instance lives in host memory, invalid in the Zygote clone. \
+       Structs by value — `chillffi.StructValue([...])`; buffer layout — \
+       Memory.readStruct/writeStruct (examples/byValueStruct, reprStruct)."
     ));
   }
 
   // -----------------------------------------------------------------------------------------------
-  // todo Описание стадии.
+  // `ctypes.POINTER(...)`: `NULL` → `Pointer(0)`; ненулевой — адрес хоста, ошибка.
   
   let isPointer: bool = ctypes
     .getattr("_Pointer")
@@ -617,15 +634,13 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
       ctypes.call_method1("cast", (object, ctypes.getattr("c_void_p")?))?;
     let target: Bound<'_, PyAny> = cast.getattr("value")?;
 
-    return if target.is_none()
-    {
+    return if target.is_none() {
       Ok(Some(FfiArgValue::Pointer(0))) // `NULL`-указатель — легален
-    }
-    else
+    } else
     {
       Err(PyRuntimeError::new_err(
-        "ctypes.POINTER(...) with a non-zero address: a host address is invalid in the Zygote clone \
-         (process isolation) — use scope.alloc() / an address received from C"
+        "`ctypes.POINTER(...)` with a non-zero address: a host address is invalid in the `Zygote clone` \
+         (process isolation) — use `scope.alloc()` / an address received from C"
       ))
     };
   }

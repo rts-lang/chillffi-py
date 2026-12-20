@@ -1,24 +1,15 @@
 //!
 //! Здесь механизм удержания FFI-`скоупа` и его питоновская обёртка.
 //!
-// todo Выглядит как оправдание и ссылка на другие проекты.
-//! `ScopeSlot` — ленивый слот. Как в `chillffi` и в RTS, `Zygote clone` привязан к `потоку`: `ZygoteStack`
-//! из `chillffi` — `thread-local`, каждый вызов уходит в `Zygote clone` на вершине стека текущего `потока`.
+//! `ScopeSlot` — ленивый слот. `Zygote clone` привязан к `потоку`: `ZygoteStack` из `chillffi` —
+//! `thread-local`, каждый вызов уходит в `Zygote clone` на вершине стека текущего `потока`.
 //! 
-//! Поэтому `Zygote clone` создаётся на `потоке` первой операции `скоупа`, работать с ним можно только
-//! с этого `потока` и только когда `скоуп` — самый внутренний из открытых на нём.
+//! Поэтому `Zygote clone` создаётся на `потоке` первой операции `скоупа`, работать с ним
+//! можно только с этого `потока` и только когда `скоуп` — самый внутренний из открытых на нём.
 //! 
 //! Нарушение — ошибка, а не молчаливый вызов в чужой `Zygote clone`.
 //! 
 //! Для параллельной работы на каждом `потоке` открывают свой `Scope`.
-//! 
-// todo Хз чё тут по списку. Зачем он тут?
-//! `Scope` — `#[pyclass]`:
-//! - вход/выход `with`-блока;
-//! - `addSearchPath`;
-//! - `lastErrno`;
-//! - `alloc`;
-//! - `callback`.
 //! 
 // =================================================================================================
 use crate::callback::{buildCallbackSendable, parseCallbackSignature, PayloadTag, PyCallback};
@@ -292,13 +283,10 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
 
 // =================================================================================================
 
-// todo выглядит как оправдание к проекту, а не описание?
-/// FFI-`скоуп` — аналог `ffi! { |scope| ... }` из `chillffi`, но с границами,
-/// неизвестными на момент компиляции: границы задаёт хост-интерпретатор
-/// (`with`-блок).
+/// FFI-`скоуп`: границы задаёт `with`-блок хост-интерпретатора.
 ///
-/// Как и в `chillffi`, `Zygote clone` привязан к `потоку`: он создаётся при первой операции `скоупа`
-/// и живёт в `ZygoteStack` этого `потока`. Звать `скоуп` можно только с этого потока и только
+/// `Zygote clone` привязан к `потоку`: он создаётся при первой операции `скоупа` и
+/// живёт в `ZygoteStack` этого `потока`. Звать `скоуп` можно только с этого потока и только
 /// пока он самый внутренний из открытых на нём, иначе `RuntimeError`. Для параллельной
 /// работы на каждом `потоке` открывают свой `Scope`.
 ///
@@ -317,9 +305,9 @@ pub struct Scope
 #[pymethods]
 impl Scope
 {
-  /// Вход в блок: кладёт пустой (ленивый) слот. Ничего тяжёлого:
-  /// ни `Main zygote`, ни `Zygote clone` не поднимаются — это делает сам `chillffi` при первом вызове.
-  // todo Верно ли указать или теряется? --> /// `Zygote clone` не создаётся — это делает сам `chillffi` при первом вызове.
+  /// Вход в блок: кладёт пустой (ленивый) слот.
+  /// 
+  /// `Zygote clone` не создаётся — это делает сам `chillffi` при первой операции.
   #[new]
   fn new() -> Self
   {
@@ -472,9 +460,7 @@ impl Scope
     Ok(PyMemory { slot: self.slot.clone(), address, length: realLength })
   }
 
-  // todo ссылка на rust зачем?
-  /// `chillffi` `Scope::readDynamicStruct` (статический в Rust) — читает
-  /// структуру по адресу `Zygote clone` под формой из рантайма. Форма объявляет
+  /// Читает структуру по адресу `Zygote clone` под формой из рантайма. Форма объявляет
   /// вызывающий — поля извлекаются тем типом, под которым их прочитал `Zygote clone`.
   /// 
   /// Возвращает `chillffi.StructValue`: `out.get(0)`, вложенное —
@@ -540,9 +526,7 @@ impl Scope
     }).map_err(toPyErr)?.map_err(toPyErr)
   }
 
-  // todo ссылка на rust зачем?
-  /// `chillffi` `Scope::readMemory` (статический в Rust) — читает `length`
-  /// байт по произвольному адресу `Zygote clone`.
+  /// Читает `length` байт по произвольному адресу `Zygote clone`.
   /// 
   /// Для блоков `scope.alloc` есть удобный `Memory.read()`; этот метод —
   /// про адреса, вернувшиеся из C (поле-указатель структуры, `calloc`, ...).
@@ -566,9 +550,7 @@ impl Scope
     Ok(PyBytes::new(py, &bytes).into_any().unbind())
   }
 
-  // todo ссылка на rust зачем?
-  /// `chillffi` `Scope::writeMemory` (статический в Rust) — пишет байты по
-  /// произвольному адресу `Zygote clone`.
+  /// Пишет байты по произвольному адресу `Zygote clone`.
   /// 
   /// Для блоков `scope.alloc` есть `Memory.write()`.
   fn writeMemory(&self, py: Python<'_>, pointer: &Bound<'_, PyAny>, data: Vec<u8>) -> PyResult<()>
@@ -611,9 +593,9 @@ impl Scope
   /// что поднял `Main zygote`, — там же, где живут данные.
   /// 
   /// Сигнатура: `i32(pointer,pointer)`, токены как у `.result()`:
-  /// `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void`. // todo Выделить каждые? почему | а не /
-  /// 
-  /// Подробности — в `examples/callback/main.py`. todo Зачем ссылка кривая?
+  /// `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void`.
+  // todo Выделить каждые? почему | а не /
+  //  Типо если смысл диапазоны обозначить - так это же понятно? Мб удалить просто? Мб это дубликат?
   fn callback(&self, py: Python<'_>, signature: String, callbackFn: Bound<'_, PyAny>) -> PyResult<PyCallback>
   {
     self.checkOpen()?;
@@ -641,11 +623,19 @@ impl Scope
   ///
   /// Возвращает тот же `CallBuilder`, что и `lib.имя`:
   ///
-  // todo Тут все примеры отдельные - я бы их вынес отдельно, и тогда # будет норм.
+  /// Результат — `i32`:
   /// ```python
-  /// scope.pointer(addr).arg(x).result("i32")      # ~ `Scope::callPointer::<i32>`
-  /// scope.pointer(addr).arg(x).errno().result("i32")  # ~ `Scope::callPointerErrno`
-  /// scope.pointer(addr).arg(x).result()           # ~ `Scope::callvPointer` (`void`)
+  /// scope.pointer(addr).arg(x).result("i32")
+  /// ```
+  ///
+  /// С чтением `errno`:
+  /// ```python
+  /// scope.pointer(addr).arg(x).errno().result("i32")
+  /// ```
+  ///
+  /// Без результата (`void`):
+  /// ```python
+  /// scope.pointer(addr).arg(x).result()
   /// ```
   ///
   /// `errno` читается `scope.lastErrno()`. Вариативной формы у адресных
