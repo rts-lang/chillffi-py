@@ -58,7 +58,7 @@ def variadicWithoutFixedArgsFails() -> None:
       raise SystemExit("variadic call without fixed arguments did not fail - bad")
     except RuntimeError as e:
       assert "variadic" in str(e).lower(), f"unexpected error: {e}"
-      print("ok: variadic without fixed args ⟶", str(e)[:90])
+      print("ok: variadic without fixed args ->", str(e)[:90])
 
 # ======================================================================================================================
 

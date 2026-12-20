@@ -54,8 +54,8 @@ def typedWidths() -> None:
   assert shortError and "cannot be called directly" in shortError, f"neg32(7) not rejected: {shortError!a}"
   assert rolled == 0, f"roll8(U8(255)) != 0 ({rolled})"
   print("ok: neg32(7) rejected")
-  print("ok: neg32.arg(I32(7)).result(I32) ⟶", typedResult, " (short form rejected)")
-  print("ok: roll8(U8(255)) ⟶", rolled)
+  print("ok: neg32.arg(I32(7)).result(I32) ->", typedResult, " (short form rejected)")
+  print("ok: roll8(U8(255)) ->", rolled)
 
 # ======================================================================================================================
 
@@ -80,9 +80,9 @@ def typedFloatBool() -> None:
   assert abs(half - 1.5) < 1e-6, f"halff(F32(3.0)) != 1.5 ({half})"
   assert abs(twiced - 5.0) < 1e-12, f"twiced(F64(2.5)) != 5.0 ({twiced})"
   assert truth == 1, f"truthy(Bool(True)) != 1 ({truth})"
-  print("ok: halff(F32(3.0)).result(F32) ⟶", half)
-  print("ok: twiced.arg(F64(2.5)).result('f64') ⟶", twiced)
-  print("ok: truthy(Bool(True)) ⟶", truth)
+  print("ok: halff(F32(3.0)).result(F32) ->", half)
+  print("ok: twiced.arg(F64(2.5)).result('f64') ->", twiced)
+  print("ok: truthy(Bool(True)) ->", truth)
 
 # ======================================================================================================================
 
@@ -111,9 +111,9 @@ def typedStrings() -> None:
   assert length == 11, f"countBytes(String('hello world')) != 11 ({length})"
   assert first == ord("a"), f"firstByte(String('abc')) != 97 ({first})"
   assert cLength == 2, f"countBytes(CString('hey'), Usize(2)) != 2 ({cLength})"
-  print("ok: countBytes(String('hello world')) ⟶", length, "(one Python argument = ptr+len)")
-  print("ok: firstByte(String('abc')) ⟶", first)
-  print("ok: CString/Usize explicit ⟶", cLength)
+  print("ok: countBytes(String('hello world')) ->", length, "(one Python argument = ptr+len)")
+  print("ok: firstByte(String('abc')) ->", first)
+  print("ok: CString/Usize explicit ->", cLength)
 
 # ======================================================================================================================
 
@@ -141,9 +141,9 @@ def typedPointers() -> None:
   assert filled == b"AAAAAAAA", f"fill(Pointer(mem)) != b'AAAAAAAA' ({filled})"
   assert refilled == b"BBBBAAAA", f"fill(Pointer(mem.address())) != b'BBBBAAAA' ({refilled})"
   assert null == 1 and nonNull == 0, f"isNull: NULL={null}, nonNULL={nonNull}"
-  print("ok: fill(Pointer(mem), 8, 'A') ⟶", filled)
-  print("ok: fill(Pointer(mem.address()), 4, 'B') ⟶", refilled)
-  print("ok: isNull(Pointer(0)) ⟶", null, "; isNull(Pointer(mem)) ⟶", nonNull)
+  print("ok: fill(Pointer(mem), 8, 'A') ->", filled)
+  print("ok: fill(Pointer(mem.address()), 4, 'B') ->", refilled)
+  print("ok: isNull(Pointer(0)) ->", null, "; isNull(Pointer(mem)) ->", nonNull)
 
 # ======================================================================================================================
 
@@ -185,9 +185,9 @@ def ctypesInterop() -> None:
   assert truth == 1, f"truthy(c_bool(True)) != 1 ({truth})"
   assert cLength == 10, f"countBytes(c_char_p(b'via ctypes')) != 10 ({cLength})"
   assert null == 1, f"isNull(c_void_p()) != 1 ({null})"
-  print("ok: neg32(c_int32(7)).result(c_int32) ⟶", fromCtypes)
-  print("ok: roll8(c_uint8(255)) ⟶", rolled, "; halff(c_float(3.0)) ⟶", half, "; truthy(c_bool(True)) ⟶", truth)
-  print("ok: c_char_p ⟶ CString ⟶", cLength, "; c_void_p() ⟶ NULL ⟶", null)
+  print("ok: neg32(c_int32(7)).result(c_int32) ->", fromCtypes)
+  print("ok: roll8(c_uint8(255)) ->", rolled, "; halff(c_float(3.0)) ->", half, "; truthy(c_bool(True)) ->", truth)
+  print("ok: c_char_p -> CString ->", cLength, "; c_void_p() -> NULL ->", null)
 
 # ======================================================================================================================
 
@@ -227,7 +227,7 @@ def boundaries() -> None:
   assert hostPointerError and "invalid in the Zygote clone" in hostPointerError, f"c_void_p(host) not rejected: {hostPointerError!a}"
   assert byrefError and "byref" in byrefError, f"byref not rejected: {byrefError!a}"
   assert unknownRet and "not readable as a result" in unknownRet, f".result(CString) not rejected: {unknownRet!a}"
-  print("ok: I8(300) ⟶", rangeError)
+  print("ok: I8(300) ->", rangeError)
   print("ok: c_void_p(host address) rejected")
   print("ok: byref(c_int) rejected")
   print("ok: .result(chillffi.CString) rejected")
@@ -255,7 +255,7 @@ def moduleSurface() -> None:
 
   assert unknownToken and "unknown result type" in unknownToken, f"result('i3') not rejected: {unknownToken}"
   print("ok: .value/__int__/__repr__/__float__ of the types work")
-  print("ok: .result('i3') ⟶", unknownToken)
+  print("ok: .result('i3') ->", unknownToken)
 
 # ======================================================================================================================
 

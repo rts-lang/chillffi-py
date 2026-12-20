@@ -99,7 +99,7 @@ def chillffiAllocation() -> None:
     # `fdsMem` и `bufMem` освобождаются сами при выходе из `with` (Drop объекта).
     # Вручную можно было бы освободить через `scope.free` — как чужие аллокации ниже.
   assert readBytes == b"hi", f"unexpected read: {readBytes!r}"
-  print("ok: chillffi allocation — Memory RAII free, pipe ⟶", readBytes)
+  print("ok: chillffi allocation — Memory RAII free, pipe ->", readBytes)
 
 # ======================================================================================================================
 

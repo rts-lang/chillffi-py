@@ -573,7 +573,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   {
     return Err(PyRuntimeError::new_err(
       "ctypes.byref(...) gives a host address — invalid in the Zygote clone (process isolation). \
-       Zygote clone memory: scope.alloc(n) ⟶ .arg(mem) / .arg(chillffi.Pointer(mem))"
+       Zygote clone memory: scope.alloc(n) -> .arg(mem) / .arg(chillffi.Pointer(mem))"
     ));
   }
 

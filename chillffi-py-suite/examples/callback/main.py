@@ -67,7 +67,7 @@ def noCaptures() -> None:
     sortedData: tuple[int, ...] = struct.unpack("5i", buf.read())
 
   assert sortedData == (1, 1, 3, 4, 5)
-  print("ok: no-capture comparator ⟶", sortedData)
+  print("ok: no-capture comparator ->", sortedData)
 
 # ======================================================================================================================
 
@@ -121,9 +121,9 @@ def multipleCapturedVariables() -> None:
   assert sortedData == (5, 4, 3, 1, 1), sortedData
   assert frozen == (5, 4, 3, 1, 1), frozen
   assert refreshed == (1, 1, 3, 4, 5), refreshed
-  print(f"ok: multi-capture comparator (bias={Bias}, descending={registeredAt}) ⟶", sortedData)
-  print("ok: same handle after host flip ⟶", frozen, "(Copy snapshot)")
-  print("ok: re-registered after flip ⟶", refreshed)
+  print(f"ok: multi-capture comparator (bias={Bias}, descending={registeredAt}) ->", sortedData)
+  print("ok: same handle after host flip ->", frozen, "(Copy snapshot)")
+  print("ok: re-registered after flip ->", refreshed)
 
 # ======================================================================================================================
 
@@ -143,7 +143,7 @@ def errors() -> None:
       libc.qsort.arg(buf).arg(5).arg(4).arg(bad).result()
       raise SystemExit("callback exception did not propagate - bad")
     except RuntimeError as e:
-      print("ok: exception containment ⟶", str(e)[:60], "...")
+      print("ok: exception containment ->", str(e)[:60], "...")
 
     def compar(a: int, b: int) -> int:
       import ctypes
@@ -157,7 +157,7 @@ def errors() -> None:
     after: tuple[int, ...] = struct.unpack("5i", buf.read())
 
   assert after == (1, 1, 3, 4, 5)
-  print("ok: Zygote clone alive after callback panic ⟶", after)
+  print("ok: Zygote clone alive after callback panic ->", after)
 
 # ======================================================================================================================
 
