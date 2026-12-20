@@ -7,8 +7,8 @@ A Framework for Simple, Isolated, Dynamic FFI in Python
 [![PyPI](https://img.shields.io/pypi/v/chillffi.svg?include_prereleases)](https://pypi.org/project/chillffi/)
 [![Python](https://img.shields.io/badge/Python-%3C3.15%2C_%3E%3D3.10-blue.svg?logo=python&logoColor=white)](https://pypi.org/project/chillffi/)
 [![License: FCL](https://img.shields.io/badge/License-FCL-brightgreen.svg)](https://github.com/rts-lang/chillffi-py/blob/main/LICENSE.md)
+[![Security](https://img.shields.io/badge/Security-Policy-slategray.svg)](https://github.com/rts-lang/chillffi-py/blob/main/SECURITY.md)
 <!-- todo [![Contributing](https://img.shields.io/badge/Contributing-Guidelines-blueviolet.svg)](https://github.com/rts-lang/chillffi-py/blob/main/CONTRIBUTING.md) -->
-<!-- todo [![Security](https://img.shields.io/badge/Security-Policy-slategray.svg)](https://github.com/rts-lang/chillffi-py/blob/main/SECURITY.md) -->
 
 ---
 

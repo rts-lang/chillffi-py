@@ -26,7 +26,7 @@ use pyo3::types::PyAny;
 pub enum FfiArgValue
 {
   // todo Здесь вопрос `None` должжен быть или нет.
-  //  Just an empty value.
+  //  `Just an empty value.`
   
   // -----------------------------------------------------------------------------------------------
   
@@ -200,10 +200,8 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 
   // -----------------------------------------------------------------------------------------------
   
-  // todo В списке не все принимаемые типы: ещё `bytes`, `Memory`, `Callback`, `StructValue`,
-  //  типы `chillffi`, `ctypes`? Это нужно тут?
   Err(PyRuntimeError::new_err(format!(
-    "unsupported argument type: {} (float/int/bool/str expected)",
+    "unsupported argument type: {}",
     object.get_type().name()?
   )))
 

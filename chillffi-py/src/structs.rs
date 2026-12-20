@@ -21,6 +21,7 @@ use chillffi::ffi::types::primitive::{Pointer as FfiPointer, StructValue as FfiS
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyBytes};
+use crate::error::toPyErr;
 // =================================================================================================
 
 /// Форма раскладки вложенной структуры — аналог `Type::structure([...])` в Rust.
@@ -291,83 +292,83 @@ pub fn structValueToPython(
   {
     values.push(match field
     {
-      FfiType::Bool => PyBool::new(py, structValue.get::<bool>(index).map_err(toTypeErr)?)
+      FfiType::Bool => PyBool::new(py, structValue.get::<bool>(index).map_err(toPyErr)?)
         .to_owned().into_any().unbind(),
 
       FfiType::F32 =>
       {
-        let v: f32 = structValue.get::<f32>(index).map_err(toTypeErr)?;
+        let v: f32 = structValue.get::<f32>(index).map_err(toPyErr)?;
         f64::from(v).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::F64 =>
       {
-        let v: f64 = structValue.get::<f64>(index).map_err(toTypeErr)?;
+        let v: f64 = structValue.get::<f64>(index).map_err(toPyErr)?;
         v.into_pyobject(py)?.into_any().unbind()
       }
 
       // Адрес (Pointer) — как `.result("pointer")`: наружу Python `int`.
       FfiType::Pointer =>
       {
-        let v: FfiPointer = structValue.get::<FfiPointer>(index).map_err(toTypeErr)?;
+        let v: FfiPointer = structValue.get::<FfiPointer>(index).map_err(toPyErr)?;
         v.0.into_pyobject(py)?.into_any().unbind()
       }
 
       // Вложенная структура — рекурсивно по вложенной форме.
       FfiType::Struct(nested) =>
       {
-        let inner: FfiStructValue = structValue.getStruct(index).map_err(toTypeErr)?;
+        let inner: FfiStructValue = structValue.getStruct(index).map_err(toPyErr)?;
         structValueToPython(py, &inner, nested)?
       }
 
       // Целые: знак по семантике типа (`i64` → `Int`, `u64` → `UInt`), как `dispatch`.
       FfiType::I8 =>
       {
-        let v: i8 = structValue.get::<i8>(index).map_err(toTypeErr)?;
+        let v: i8 = structValue.get::<i8>(index).map_err(toPyErr)?;
         i64::from(v).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::I16 =>
       {
-        let v: i16 = structValue.get::<i16>(index).map_err(toTypeErr)?;
+        let v: i16 = structValue.get::<i16>(index).map_err(toPyErr)?;
         i64::from(v).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::I32 =>
       {
-        let v: i32 = structValue.get::<i32>(index).map_err(toTypeErr)?;
+        let v: i32 = structValue.get::<i32>(index).map_err(toPyErr)?;
         i64::from(v).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::I64 =>
       {
-        let v: i64 = structValue.get::<i64>(index).map_err(toTypeErr)?;
+        let v: i64 = structValue.get::<i64>(index).map_err(toPyErr)?;
         v.into_pyobject(py)?.into_any().unbind()
       }
       FfiType::Isize =>
       {
-        let v: isize = structValue.get::<isize>(index).map_err(toTypeErr)?;
+        let v: isize = structValue.get::<isize>(index).map_err(toPyErr)?;
         (v as i64).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::U8 =>
       {
-        let v: u8 = structValue.get::<u8>(index).map_err(toTypeErr)?;
+        let v: u8 = structValue.get::<u8>(index).map_err(toPyErr)?;
         u64::from(v).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::U16 =>
       {
-        let v: u16 = structValue.get::<u16>(index).map_err(toTypeErr)?;
+        let v: u16 = structValue.get::<u16>(index).map_err(toPyErr)?;
         u64::from(v).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::U32 =>
       {
-        let v: u32 = structValue.get::<u32>(index).map_err(toTypeErr)?;
+        let v: u32 = structValue.get::<u32>(index).map_err(toPyErr)?;
         u64::from(v).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::U64 =>
       {
-        let v: u64 = structValue.get::<u64>(index).map_err(toTypeErr)?;
+        let v: u64 = structValue.get::<u64>(index).map_err(toPyErr)?;
         v.into_pyobject(py)?.into_any().unbind()
       }
       FfiType::Usize =>
       {
-        let v: usize = structValue.get::<usize>(index).map_err(toTypeErr)?;
+        let v: usize = structValue.get::<usize>(index).map_err(toPyErr)?;
         (v as u64).into_pyobject(py)?.into_any().unbind()
       }
 
@@ -381,13 +382,6 @@ pub fn structValueToPython(
   Ok(Py::new(py, received)?.into_any())
 }
 
-// todo desc
-// todo Дубль `toPyErr` (error.rs)?
-fn toTypeErr(error: chillffi::ffi::errors::FFIError) -> PyErr
-{
-  PyRuntimeError::new_err(format!("chillffi: {error:?}"))
-}
-
 /// FFI-поля прочитанной структуры, восстановленные по форме (ширины — те,
 /// под которыми `Zygote clone` читал): `.arg()` примет её обратно без искажений.
 fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec<FfiArgValue>>
@@ -397,25 +391,25 @@ fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec
   {
     fields.push(match field
     {
-      FfiType::Bool => FfiArgValue::Bool(structValue.get::<bool>(index).map_err(toTypeErr)?),
-      FfiType::F32 => FfiArgValue::F32(structValue.get::<f32>(index).map_err(toTypeErr)?),
-      FfiType::F64 => FfiArgValue::F64(structValue.get::<f64>(index).map_err(toTypeErr)?),
-      FfiType::Pointer => FfiArgValue::Pointer(structValue.get::<FfiPointer>(index).map_err(toTypeErr)?.0),
+      FfiType::Bool => FfiArgValue::Bool(structValue.get::<bool>(index).map_err(toPyErr)?),
+      FfiType::F32 => FfiArgValue::F32(structValue.get::<f32>(index).map_err(toPyErr)?),
+      FfiType::F64 => FfiArgValue::F64(structValue.get::<f64>(index).map_err(toPyErr)?),
+      FfiType::Pointer => FfiArgValue::Pointer(structValue.get::<FfiPointer>(index).map_err(toPyErr)?.0),
       FfiType::Struct(nested) =>
       {
-        let inner: FfiStructValue = structValue.getStruct(index).map_err(toTypeErr)?;
+        let inner: FfiStructValue = structValue.getStruct(index).map_err(toPyErr)?;
         FfiArgValue::Struct(structFields(&inner, nested)?)
       }
-      FfiType::I8    => FfiArgValue::I8(structValue.get::<i8>(index).map_err(toTypeErr)?),
-      FfiType::I16   => FfiArgValue::I16(structValue.get::<i16>(index).map_err(toTypeErr)?),
-      FfiType::I32   => FfiArgValue::I32(structValue.get::<i32>(index).map_err(toTypeErr)?),
-      FfiType::I64   => FfiArgValue::I64(structValue.get::<i64>(index).map_err(toTypeErr)?),
-      FfiType::Isize => FfiArgValue::Isize(structValue.get::<isize>(index).map_err(toTypeErr)?),
-      FfiType::U8    => FfiArgValue::U8(structValue.get::<u8>(index).map_err(toTypeErr)?),
-      FfiType::U16   => FfiArgValue::U16(structValue.get::<u16>(index).map_err(toTypeErr)?),
-      FfiType::U32   => FfiArgValue::U32(structValue.get::<u32>(index).map_err(toTypeErr)?),
-      FfiType::U64   => FfiArgValue::U64(structValue.get::<u64>(index).map_err(toTypeErr)?),
-      FfiType::Usize => FfiArgValue::Usize(structValue.get::<usize>(index).map_err(toTypeErr)?),
+      FfiType::I8    => FfiArgValue::I8(structValue.get::<i8>(index).map_err(toPyErr)?),
+      FfiType::I16   => FfiArgValue::I16(structValue.get::<i16>(index).map_err(toPyErr)?),
+      FfiType::I32   => FfiArgValue::I32(structValue.get::<i32>(index).map_err(toPyErr)?),
+      FfiType::I64   => FfiArgValue::I64(structValue.get::<i64>(index).map_err(toPyErr)?),
+      FfiType::Isize => FfiArgValue::Isize(structValue.get::<isize>(index).map_err(toPyErr)?),
+      FfiType::U8    => FfiArgValue::U8(structValue.get::<u8>(index).map_err(toPyErr)?),
+      FfiType::U16   => FfiArgValue::U16(structValue.get::<u16>(index).map_err(toPyErr)?),
+      FfiType::U32   => FfiArgValue::U32(structValue.get::<u32>(index).map_err(toPyErr)?),
+      FfiType::U64   => FfiArgValue::U64(structValue.get::<u64>(index).map_err(toPyErr)?),
+      FfiType::Usize => FfiArgValue::Usize(structValue.get::<usize>(index).map_err(toPyErr)?),
       FfiType::None  => return Err(PyRuntimeError::new_err(
         "Type.None cannot be a struct field"))
     });

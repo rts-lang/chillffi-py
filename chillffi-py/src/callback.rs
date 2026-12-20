@@ -18,11 +18,10 @@ use pyo3::types::{PyAny, PyBytes, PyDict, PyModule, PyTuple};
 use std::sync::Arc;
 // =================================================================================================
 
-// todo `сайта` плохое слово на русском здесь. Следует заменить на англи или что-то лучше.
-/// Тег сайта колбэка: декодер `pyCallbackDecode` применяется в `Zygote clone`
-/// только к `payload` с этим тегом.
+/// Тег `колбэка` этого модуля: декодер `pyCallbackDecode` применяется
+/// в `Zygote clone` только к `payload` с этим тегом.
 const CallbackSiteTag: &str = "chillffi-py:pyCallback";
-/// Лимит `marshal`-байткода тела колбэка.
+/// Лимит `marshal`-байткода тела `колбэка`.
 const CallbackCodeMax: usize = 4096;
 /// Лимит `pickle`-байтов `__defaults__`.
 const CallbackDefaultsMax: usize = 512;

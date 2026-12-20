@@ -10,13 +10,13 @@
 //! 
 // =================================================================================================
 use crate::args::{FfiArgValue, pushArg, pushVariadicArg, valueToArg};
+use crate::error::toPyErr;
 use crate::scope::ScopeSlot;
 use chillffi::ffi::errors::FFIError;
 use chillffi::ffi::library::{CallBuilder, Library, VariadicCallBuilder};
 use chillffi::ffi::scope::{FFIScope, Scope as ChillScope};
 use chillffi::ffi::types::Type as FfiType;
 use chillffi::ffi::types::primitive::{Arg as FfiArg, Pointer as FfiPointer, StructValue as FfiStructValue};
-use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 // =================================================================================================
@@ -44,21 +44,11 @@ pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyRe
     // (синглтон `Py_True`/`Py_False`) — нужен `to_owned()` перед `unbind()`.
     Ok(RetVal::Bool(v)) => Ok(pyo3::types::PyBool::new(py, v).to_owned().into_any().unbind()),
     Ok(RetVal::None) => Ok(py.None()),
-    // todo Дубль `toPyErr` (error.rs)?
-    Err(error) => Err(PyRuntimeError::new_err(format!("chillffi: {error:?}")))
+    Err(error) => Err(toPyErr(error))
   }
 }
 
 // =================================================================================================
-
-/// Наши `FfiArgValue` → публичный `chillffi::Arg` для `Scope::callPointer`
-/// (делегирует `valueToArg`, `args.rs`).
-// todo Вторая строка какое-то оправдание?
-// todo Функция только вызывает `valueToArg` — убрать, звать `valueToArg` напрямую?
-fn argToFfi(value: &FfiArgValue) -> FfiArg
-{
-  valueToArg(value)
-}
 
 /// Вызов по адресу в удерживаемом `scope` (`Scope::callPointer` /  `Scope::callPointerErrno`):
 /// адрес приходит извне — вернулся из предыдущего вызова (`signal()`, `calloc`)
@@ -77,7 +67,7 @@ pub fn callPointerWithScope(
     return Err(FFIError::Other("scope is closed".to_string()));
   }
 
-  let ffiArgs: Vec<FfiArg> = args.iter().map(argToFfi).collect();
+  let ffiArgs: Vec<FfiArg> = args.iter().map(valueToArg).collect();
   let expect: String = expect.to_string();
 
   slot.withScope(move |ffiScope: &FFIScope|
@@ -239,17 +229,15 @@ where
 
 // =================================================================================================
 
-// Диспетчер типа результата.
-// todo если это относилось к `Expect` 
-//  то должно быть в его описании как термин или быть удалено.
-/// Единый интерфейс над обычным и вариативным билдером — в `chillffi` у обоих
-/// одинаковые финализаторы `.result::<T>()` / `.void()`.
+/// Единый интерфейс над обычным и вариативным билдером.
+/// 
+/// У обоих одинаковые финализаторы `.result::<T>()` / `.void()`.
 enum Expect<'a, 'g>
 {
-  /// Обычный вызов по символу.
+  /// Обычный билдер вызова по символу.
   Normal(CallBuilder<'a, 'g>),
   
-  /// Вариативный вызов (после `.variadic()`).
+  /// Вариативный билдер .variadic()`.
   Variadic(VariadicCallBuilder<'a, 'g>)
 }
 
@@ -287,10 +275,11 @@ impl<'a, 'g> Expect<'a, 'g>
   }
 }
 
-/// Тип результата выбирается диспетчером по токену,
-/// пришедшему из `.result(...)` (строка / класс нашего типа / класс `ctypes` —
-/// сводятся в один токен в `pytypes.rs` `expectToken`).
-// todo Здесь упомянут `pytypes.rs` - выглядит как о правдание и кривое описание.
+/// Выбирает тип результата по токену из `.result(...)` и запускает вызов.
+///
+/// Токен приходит строкой (`"i32"`); класс нашего типа (`chillffi.I32`)
+/// и класс `ctypes` (`ctypes.c_int32`) к этому моменту уже сведены к строке.
+/// todo Но я бы проверил ещё раз 2 абзац на достоверность.
 fn dispatch(builder: Expect<'_, '_>, expect: &str) -> Result<RetVal, FFIError>
 {
   match expect

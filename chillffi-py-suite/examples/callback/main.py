@@ -4,7 +4,13 @@
 `callback!` в Rust переправляет `closure` в `Zygote clone` бит-копией состояния. Питоновское
 тело бит-копией переправить нельзя (`PyObject` живёт в куче хоста), поэтому оно
 едет маршаленным кодом + `pickled`-окружением и исполняется тем же
-интерпретатором, что поднял `Main zygote`: `клон` — это `python -I -c "...ctypes.CDLL(этот .so).chillffiRunZygote(...)"`, todo Здесь клон = main zygote? вроде Zygote clone, но надо проверять.
+интерпретатором, что поднял `Main zygote`: `клон` — это `python -I -c "...ctypes.CDLL(этот .so).chillffiRunZygote(...)"`,
+todo Здесь клон = main zygote? вроде Zygote clone, но надо проверять.
+  В чём прикол: было написано клон - значит Zygote clone, но есть обратное мнение:
+  ```
+  По ядру init(launch) — `command that starts the Main zygote`,
+  то есть python -I -c … это Main zygote, а клон — её копия:
+  ```
 `ctypes` отпустил `GIL` на время `chillffiRunZygote`, и трэмполин возвращает его `PyGILState_Ensure`-ом.
 
 Всё остальное — механика `chillffi`: `scope.callback(...)` строит `Sendable`

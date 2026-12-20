@@ -57,7 +57,7 @@ def measurePause() -> float:
 
 # ======================================================================================================================
 
-# todo desc
+# todo desc Главное, чтобы он писал о себе, а не дублировал верхние описания.
 def longCallReleasesGil() -> None:
   pause: float = measurePause()
   assert pause < MaxPauseSeconds, (
