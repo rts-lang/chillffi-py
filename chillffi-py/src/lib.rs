@@ -64,11 +64,14 @@ fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     .and_then(|sys| sys.getattr("executable").ok())
     .and_then(|v| v.extract().ok());
 
-  // todo Ветки `else` нет: если нет `__file__` или `sys.executable`,
-  //  `chillffi::init` не вызывается и ошибки тоже нет? Это нужно?
-  if let (Some(soPath), Some(exe)) = (soFile, exe)
+  let (Some(soPath), Some(exe)) = (soFile, exe) else
   {
-    // `Main zygote` = тот же интерпретатор: грузит этот же `.so` как модуль,
+    return Err(pyo3::exceptions::PyRuntimeError::new_err(
+      "chillffi: the `Main zygote` cannot be started: `__file__` or `sys.executable` is not available."
+    ));
+  };
+  
+  { // `Main zygote` = тот же интерпретатор: грузит этот же `.so` как модуль,
     // а `chillffi::init` в `PyInit` видит маркер в окружении и не возвращается.
     //
     // `ctypes` прогружается заранее: первая загрузка C-extension в `Zygote clone`
@@ -85,12 +88,14 @@ fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
         std::ffi::OsString::from(bootstrap)
       ]
     );
+    
     // `GIL` отпущен: в `Main zygote` цикл не возвращается,
     // а трэмплину колбэка нужен `PyGILState_Ensure`.
     py.detach(move || chillffi::init(Some(command)))
     .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(format!("chillffi: {error}")))?;
   }
-
+    
+  //
   module.add("__version__", env!("CARGO_PKG_VERSION"))?;
 
   // Настройки уровня модуля: резолв пути и `errno`-политика применяются

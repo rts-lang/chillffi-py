@@ -160,8 +160,6 @@ pub struct PyStructValue
 #[pymethods]
 impl PyStructValue
 {
-  // ===============================================================================================
-  
   /// Построение: список полей, типы inferred из значений.
   /// 
   /// Вложенные структуры — вложенные `chillffi.StructValue([...])`.
@@ -235,12 +233,12 @@ impl PyStructValue
       None => format!("chillffi.StructValue({:?})", self.fields)
     }
   }
+}
 
-  // ===============================================================================================
-
-  // todo Это внутри `#[pymethods]` — станет публичным методом Python? Вынести в обычный `impl`, как `checkOpen`?
+impl PyStructValue
+{
   /// Полученная структура (для `get`/`getStruct`).
-  fn received(&self) -> PyResult<&Vec<Py<PyAny>>>
+  fn received(&self) -> PyResult< &Vec<Py<PyAny>> >
   {
     self.values.as_ref().ok_or_else(|| PyRuntimeError::new_err(
       "this `StructValue` was built in Python (not read from a call): it has no \
@@ -248,8 +246,6 @@ impl PyStructValue
        `scope.readDynamicStruct()` / `.resultStruct()`"
     ))
   }
-
-  // ===============================================================================================
 }
 
 // =================================================================================================
@@ -322,8 +318,7 @@ pub fn structValueToPython(
         structValueToPython(py, &inner, nested)?
       }
 
-      // Целые: знак по семантике типа (`i64` → `Int`, `u64` → `UInt`), как `dispatch`.
-      // todo А при чём здесь `dispatch`?
+      // Целые: знак по семантике типа (`i64` → `Int`, `u64` → `UInt`).
       FfiType::I8 =>
       {
         let v: i8 = structValue.get::<i8>(index).map_err(toPyErr)?;

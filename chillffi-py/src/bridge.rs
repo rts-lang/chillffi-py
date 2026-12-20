@@ -237,7 +237,7 @@ enum Expect<'a, 'g>
   /// Обычный билдер вызова по символу.
   Normal(CallBuilder<'a, 'g>),
   
-  /// Вариативный билдер .variadic()`.
+  /// Вариативный билдер `.variadic()`.
   Variadic(VariadicCallBuilder<'a, 'g>)
 }
 
@@ -277,30 +277,45 @@ impl<'a, 'g> Expect<'a, 'g>
 
 /// Выбирает тип результата по токену из `.result(...)` и запускает вызов.
 ///
-/// Токен приходит строкой (`"i32"`); класс нашего типа (`chillffi.I32`)
-/// и класс `ctypes` (`ctypes.c_int32`) к этому моменту уже сведены к строке.
-/// todo Но я бы проверил ещё раз 2 абзац на достоверность.
+/// Токен приходит строкой — например:
+///
+/// - `"i32"`;
+/// - Rласс нашего типа `chillffi.I32`;
+/// - Rласс `ctypes` `ctypes.c_int32`.
+///
+/// Все эти формы к этому моменту уже сведены к одному токену-строке.
 fn dispatch(builder: Expect<'_, '_>, expect: &str) -> Result<RetVal, FFIError>
 {
   match expect
   {
     "f64" | "double" => builder.result::<f64>().map(RetVal::Float),
     "f32" | "float" => builder.result::<f32>().map(|v| RetVal::Float(f64::from(v))),
+    
+    //
     "i64" | "long" => builder.result::<i64>().map(RetVal::Int),
     "i32" | "int" => builder.result::<i32>().map(|v| RetVal::Int(i64::from(v))),
     "i16" => builder.result::<i16>().map(|v| RetVal::Int(i64::from(v))),
     "i8" => builder.result::<i8>().map(|v| RetVal::Int(i64::from(v))),
     "isize" => builder.result::<isize>().map(|v| RetVal::Int(v as i64)),
+    
+    //
     "u64" => builder.result::<u64>().map(RetVal::UInt),
     "u32" => builder.result::<u32>().map(|v| RetVal::UInt(u64::from(v))),
     "u16" => builder.result::<u16>().map(|v| RetVal::UInt(u64::from(v))),
     "u8" => builder.result::<u8>().map(|v| RetVal::UInt(u64::from(v))),
     "usize" => builder.result::<usize>().map(|v| RetVal::UInt(v as u64)),
-    // Адрес, который вернул C (`malloc`/`calloc`/...) — читается как
-    // `Pointer`, наружу Python `int`.
+    
+    // Адрес, который вернул C (`malloc`/`calloc`/...) —
+    // читается как `Pointer`, наружу Python `int`.
     "pointer" | "ptr" => builder.result::<FfiPointer>().map(|v| RetVal::UInt(v.0 as u64)),
+    
+    //
     "bool" => builder.result::<bool>().map(RetVal::Bool),
+    
+    //
     "void" => builder.void().map(|_| RetVal::None),
+    
+    //
     other => Err(FFIError::Other(format!(
       "unknown ret type '{other}': expected f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void"
     )))

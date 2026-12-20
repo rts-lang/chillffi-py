@@ -57,7 +57,7 @@ def measurePause() -> float:
 
 # ======================================================================================================================
 
-# todo desc Главное, чтобы он писал о себе, а не дублировал верхние описания.
+# Сравнивает самую долгую паузу `тикающего` потока `measurePause()` с лимитом `MaxPauseSeconds`.
 def longCallReleasesGil() -> None:
   pause: float = measurePause()
   assert pause < MaxPauseSeconds, (

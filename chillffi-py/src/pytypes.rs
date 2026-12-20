@@ -1,7 +1,5 @@
 //!
-//! Здесь механизм питоновских типов FFI: зеркало `Type` из `chillffi`
-//! (`chillffi.I32(-7)`, `chillffi.Pointer(...)`, строковые типы) + интероп
-//! с `ctypes` (инстансы как аргументы, классы в `.result()`).
+//! Питоновские типы FFI наших классов + интероп с `ctypes`.
 //! 
 // =================================================================================================
 use crate::args::FfiArgValue;
@@ -600,9 +598,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   }
 
   // -----------------------------------------------------------------------------------------------
-  // `ctypes.Structure`: тоже память хоста — ошибка с подсказкой
-  // (`chillffi.StructValue`, `Memory.readStruct`/`writeStruct`).
-  // todo Тоже? что значит тоже? кто это поймёт? а ещё упоминания. Надо проще? Тем более если написано - то зачем цитировать?
+  // `ctypes.Structure`: инстанс в памяти хоста — ошибка.
   
   let isStructure: bool = ctypes
     .getattr("Structure")
@@ -610,13 +606,11 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
     .unwrap_or(false);
   if isStructure
   {
-    // todo Тут очень странно, если это список - то можно списком. Но вроде нет.
-    //  Но я не выделил до конца ` их, потому что слишком нетак написано.
-    //  А ещё ссылки на какие-то 2 вещи в конце - они зачем тут?
     return Err(PyRuntimeError::new_err(
-      "`ctypes.Structure`: the instance lives in host memory, invalid in the Zygote clone. \
-       Structs by value — `chillffi.StructValue([...])`; buffer layout — \
-       Memory.readStruct/writeStruct (examples/byValueStruct, reprStruct)."
+      "`ctypes.Structure`: the instance lives in host memory, invalid in the `Zygote clone`.\n\n\
+       Use instead:\n\
+       - `chillffi.StructValue([...])` — a struct by value;\n\
+       - `Memory.readStruct()` / `Memory.writeStruct()` — a struct in a `Memory` buffer."
     ));
   }
 

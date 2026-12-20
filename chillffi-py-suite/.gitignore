@@ -1,0 +1,5 @@
+# C artifacts
+*.dll
+*.exp
+*.so
+*.dylib

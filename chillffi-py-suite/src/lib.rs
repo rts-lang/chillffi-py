@@ -660,11 +660,7 @@ fn compileUnix(source: &Path, output: &Path) -> bool
   matches!(status, Ok(status) if status.success())
 }
 
-/// Тройка цели для поиска `cl.exe` в реестре (`x86_64-pc-windows-msvc` и т.п.).
-///
-/// В `build.rs` она бралась из переменной окружения `TARGET` — у таргета такой
-/// переменной нет, поэтому собираем из `cfg!` на этапе компиляции.
-/// todo Упоминание `build.rs`, надо бы перефразировать.
+/// `target triple` для поиска `cl.exe` в реестре (`x86_64-pc-windows-msvc` и т.п.).
 #[cfg(windows)]
 const fn targetTriple() -> &'static str
 {

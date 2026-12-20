@@ -25,7 +25,10 @@ use pyo3::types::PyAny;
 #[derive(Debug, Clone)]
 pub enum FfiArgValue
 {
-  // todo Здесь вопрос `None` должжен быть или нет.
+  // todo Здесь вопрос `None` должжен быть или нет. В самом `chillffi` он есть, поэтому
+  //  например его использует RTS для работы. Поэтому я думаю, что и Python это может быть
+  //  важно. Например для проверок или получения значений `None`.
+  //  Описание будет:
   //  `Just an empty value.`
   
   // -----------------------------------------------------------------------------------------------
@@ -106,8 +109,8 @@ pub enum FfiArgValue
 pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 {
   // -----------------------------------------------------------------------------------------------
-  
-  // todo Описание стадии.
+
+  // Получаем `Bool` из `bool`-объекта.
   if object.is_instance_of::<pyo3::types::PyBool>() {
     return Ok(FfiArgValue::Bool(object.extract::<bool>()?));
   }
@@ -117,72 +120,66 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   // Структура по значению (`chillffi.StructValue([...])`) → `Value::Struct`.
   //
   // Вложенные структуры — рекурсивно (поля уже сконвертированы в `#[new]`).
-  if let Ok(structRef) = object.cast::<crate::structs::PyStructValue>() {
+  else if let Ok(structRef) = object.cast::<crate::structs::PyStructValue>() {
     return Ok(FfiArgValue::Struct(structRef.borrow().fields.clone()));
   }
-
-  // -----------------------------------------------------------------------------------------------
   
   // Зарегистрированный `callback` → `Value::Function(id)` (`Zygote clone` резолвит в code `pointer`).
-  if let Ok(callbackRef) = object.cast::<PyCallback>() {
+  else if let Ok(callbackRef) = object.cast::<PyCallback>() {
     return Ok(FfiArgValue::Callback(callbackRef.borrow().handle));
   }
 
-  // -----------------------------------------------------------------------------------------------
-  
   // Блок памяти `Zygote clone` (`scope.alloc`) → `Value::Pointer(address)`.
-  if let Ok(memoryRef) = object.cast::<PyMemory>() {
+  else if let Ok(memoryRef) = object.cast::<PyMemory>() {
     return Ok(FfiArgValue::Pointer(memoryRef.borrow().address));
   }
 
   // -----------------------------------------------------------------------------------------------
-  
-  // Наши типы-зеркала `Type` (`chillffi.I32(-7)`, `chillffi.String("...")`, ...).
-  if let Some(arg) = typedArg(&object)? {
+
+  // Наши типизированные типы → `FfiArgValue`.
+  else if let Some(arg) = typedArg(&object)? {
     return Ok(arg);
   }
-
-  // -----------------------------------------------------------------------------------------------
   
   // `ctypes`-инстансы: тип берётся из `_type_`:
   //
-  // - `c_int32` →
+  // - `c_int32` → `i32`;
   //
-  // - `i32`, `c_char_p` →
+  // - `c_char_p` → `CString`;
   //
-  // - `CString`, `NULL`-указатели →
+  // - `NULL`-указатели → `Pointer(0)`.
   //
   // - `Pointer(0)`;
   //
   // Хост-адреса отклоняются — изоляция.
   //
-  if let Some(arg) = ctypesArg(&object)? {
+  else if let Some(arg) = ctypesArg(&object)? {
     return Ok(arg);
   }
 
   // -----------------------------------------------------------------------------------------------
+  
   // Голый `int` уходит в C как `i64`, и только если значение не влезает в `i64` —
   // как `u64`; голый `float` — как `f64`.
   //
   // Ширина от значения не зависит: маленький `int` — тоже 64 бита.
   //
   // Своя ширина — только через явный тип: `chillffi.I32(...)`, `chillffi.F32(...)`.
-  
-  if object.is_instance_of::<pyo3::types::PyInt>() {
+  else if object.is_instance_of::<pyo3::types::PyInt>() {
     return match object.extract::<i64>()
     {
       Ok(v) => Ok(FfiArgValue::I64(v)),
       Err(_) => Ok(FfiArgValue::U64(object.extract::<u64>()?))
     };
   }
-  if object.is_instance_of::<pyo3::types::PyFloat>() {
+  else if object.is_instance_of::<pyo3::types::PyFloat>() {
     return Ok(FfiArgValue::F64(object.extract::<f64>()?));
   }
 
   // -----------------------------------------------------------------------------------------------
   
   // `bytes` → `RawString`: один указатель на байты, без `NUL` (бинарные буферы).
-  if let Ok(b) = object.extract::<Vec<u8>>() {
+  else if let Ok(b) = object.extract::<Vec<u8>>() {
     return Ok(FfiArgValue::RawString(b));
   }
 
@@ -194,7 +191,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   // `NUL` внутри легален: длина идёт рядом, `NUL`-терминация не требуется.
   //
   // `NUL`-терминированные параметры — явно `chillffi.CString(...)` (ветка выше).
-  if let Ok(s) = object.extract::<String>() {
+  else if let Ok(s) = object.extract::<String>() {
     return Ok(FfiArgValue::String(s));
   }
 

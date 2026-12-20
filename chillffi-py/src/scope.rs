@@ -591,11 +591,8 @@ impl Scope
   /// 
   /// Тело уезжает в `Zygote clone` байтами (`marshal`/`pickle`) и исполняется тем же интерпретатором,
   /// что поднял `Main zygote`, — там же, где живут данные.
-  /// 
-  /// Сигнатура: `i32(pointer,pointer)`, токены как у `.result()`:
-  /// `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void`.
-  // todo Выделить каждые? почему | а не /
-  //  Типо если смысл диапазоны обозначить - так это же понятно? Мб удалить просто? Мб это дубликат?
+  ///
+  /// Сигнатура: `i32(pointer,pointer)`, токены как у `.result()`.
   fn callback(&self, py: Python<'_>, signature: String, callbackFn: Bound<'_, PyAny>) -> PyResult<PyCallback>
   {
     self.checkOpen()?;

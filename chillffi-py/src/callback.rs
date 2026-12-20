@@ -21,46 +21,53 @@ use std::sync::Arc;
 /// Тег `колбэка` этого модуля: декодер `pyCallbackDecode` применяется
 /// в `Zygote clone` только к `payload` с этим тегом.
 const CallbackSiteTag: &str = "chillffi-py:pyCallback";
+
 /// Лимит `marshal`-байткода тела `колбэка`.
 const CallbackCodeMax: usize = 4096;
+
 /// Лимит `pickle`-байтов `__defaults__`.
 const CallbackDefaultsMax: usize = 512;
+
 /// Лимит `pickle`-байтов снимка `__globals__`.
 const CallbackGlobalsMax: usize = 1024;
 
+/// Слоты аргументов в `PyCallbackState` — лимит аргументов колбэка.
+const ArgSlotsMax: usize = 8;
+
 // =================================================================================================
 
-/// Код типа в `payload` (своя кодировка — байты едят бит-копией).
+/// Код типа в `payload` (своя кодировка — байты едят бит-копией): код —
+/// порядковый номер варианта, они идут подряд от `0`.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug)]
 pub enum PayloadTag
 {
   //
-  None = 0,
+  None,
   
   //
-  I8 = 1,
-  I16 = 2,
-  I32 = 3,
-  I64 = 4,
-  Isize = 5,
+  I8,
+  I16,
+  I32,
+  I64,
+  Isize,
   
   //
-  U8 = 6,
-  U16 = 7,
-  U32 = 8,
-  U64 = 9,
-  Usize = 10,
+  U8,
+  U16,
+  U32,
+  U64,
+  Usize,
   
   //
-  F32 = 11,
-  F64 = 12,
+  F32,
+  F64,
   
   //
-  Bool = 13,
+  Bool,
   
   //
-  Pointer = 14
+  Pointer
 }
 
 impl std::fmt::Display for PayloadTag
@@ -73,18 +80,22 @@ impl std::fmt::Display for PayloadTag
 
 // =================================================================================================
 
-/// Состояние `closure` для `Sendable::fromClosure`: `POD`-структура (`Copy` + `Send`),
-/// бит-копия которой пересекает `fork`
+/// Состояние `closure` для `Sendable::fromClosure`: `Copy`-структура, бит-копия
+/// которой пересекает `fork`.
 ///
 /// Содержит `marshal`-байткод функции и её `pickled`-окружение.
+///
+/// Теги типов гарантируются типом: состояние собирается только в
+/// `buildCallbackSendable` из вариантов `PayloadTag`, оба конца — один `.so`.
+#[repr(C)]
 #[derive(Clone, Copy)]
 struct PyCallbackState
 {
-  /// Число аргументов C-сигнатуры (до `8`).
+  /// Число аргументов C-сигнатуры (до максимума `ArgSlots`).
   argCount: u8,
 
-  /// Коды типов аргументов (`Tag*`), длина — `argCount`.
-  argTypes: [PayloadTag; 8],
+  /// Коды типов аргументов (`PayloadTag`), длина — `argCount`.
+  argTypes: [PayloadTag; ArgSlotsMax],
 
   /// Код типа результата (`PayloadTag::None` для `void`).
   returnType: PayloadTag,
@@ -110,13 +121,13 @@ struct PyCallbackState
 
 impl PyCallbackState
 {
-  /// Нулевое состояние: заполнение — в `buildCallbackSendable`.
+  /// Нулевое состояние.
   const fn empty() -> Self
   {
     Self
     {
       argCount: 0,
-      argTypes: [PayloadTag::None; 8],
+      argTypes: [PayloadTag::None; ArgSlotsMax],
       returnType: PayloadTag::None,
       codeLen: 0,
       defaultsLen: 0,
@@ -152,7 +163,7 @@ impl PyCallbackState
   }
 
   /// Код типа из `payload` → `Type` ядра (обратно `typeToken`).
-  fn stateTagToType(tag: PayloadTag) -> Result<FfiType, CallError>
+  fn stateTagToType(tag: PayloadTag) -> FfiType
   {
     let token: &str = match tag
     {
@@ -172,7 +183,8 @@ impl PyCallbackState
       PayloadTag::Bool => "bool",
       PayloadTag::Pointer => "pointer"
     };
-    Ok(Self::typeToken(token).expect("token mapped above").1)
+    
+    Self::typeToken(token).expect("token mapped above").1
   }
 }
 
@@ -215,10 +227,10 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
     )?;
     argTypes.push(parsed);
   }
-  if argTypes.len() > 8
+  if argTypes.len() > ArgSlotsMax
   {
     return Err(PyRuntimeError::new_err(
-      "chillffi-py callback supports at most 8 arguments"
+      format!("chillffi-py callback supports at most {ArgSlotsMax} arguments")
     ));
   }
 
@@ -306,9 +318,7 @@ pub fn buildCallbackSendable(
   // -----------------------------------------------------------------------------------------------
   // Захваты через глобальные имена: снимок `co_names` ∩ `__globals__` (`pickle`).
   //
-  // Это питоновский аналог `captures строго Copy` из `chillffi`: значения
-  // должны быть picklable (`int`/`str`/`bool`/...).
-  // todo Оправдание через `chillffi`? Зачем этот тут? чтобы показать насколько ты круто оправдываешь?
+  // Значения должны быть `picklable` (`int`/`str`/`bool`/...).
   
   let globalsBytes: Vec<u8> =
   {
@@ -383,11 +393,8 @@ pub fn buildCallbackSendable(
   // -----------------------------------------------------------------------------------------------
 }
 
-/// Сторона `Zygote clone`: вызывается из `chillffi::ffi::callback::decode`
-/// (`worker.rs`, при `RegisterCallback`) через разрешённый по `moduleBase` `fn`-указатель.
-// todo Удалить этот абзац? выглядит как оправдание + worker ещё которого нет. или перефразировать.
-///
-/// Проверяет оба тега и собирает `ErasedCallable` с конкретным типом результата по `returnType`.
+/// Сторона `Zygote clone`: проверяет оба тега и собирает `ErasedCallable`
+/// с конкретным типом результата по `returnType`.
 fn pyCallbackDecode(
   siteTag: u64,
   argsOutputTag: u64,
@@ -402,18 +409,20 @@ fn pyCallbackDecode(
   }
 
   // -----------------------------------------------------------------------------------------------
-  // Размер: `bytes` — ровно одно `PyCallbackState`.
+  // Размер: `bytes` — ровно один `PyCallbackState`.
   
-  if bytes.len() != size_of::<PyCallbackState>()
-  {
+  let state: PyCallbackState = if bytes.len() == size_of::<PyCallbackState>() {
+    // Safety: `bytes` — бит-копия `PyCallbackState`, собранного исключительно
+    // в `buildCallbackSendable` из вариантов `PayloadTag`; оба конца — один `.so`.
+    // Длина проверена выше, содержание гарантируется типом при создании.
+    unsafe{ std::ptr::read_unaligned(bytes.as_ptr().cast::<PyCallbackState>()) }
+  } else {
     return Err(CallError::Decode(format!(
-      "chillffi-py callback state size mismatch: expected {}, got {}",
+      "chillffi-py callback state mismatch: expected {}, got {}",
       size_of::<PyCallbackState>(),
       bytes.len()
     )));
-  }
-  // todo `unsafe` без объяснения? Почему безопасно? (длина проверена выше, но это нигде не написано).
-  let state: PyCallbackState = unsafe{ std::ptr::read_unaligned(bytes.as_ptr().cast::<PyCallbackState>()) };
+  };
 
   // -----------------------------------------------------------------------------------------------
   // Типы: коды из состояния → `FfiType`; их тег должен совпасть с `argsOutputTag`
@@ -421,9 +430,9 @@ fn pyCallbackDecode(
   
   let mut argTypes: Vec<FfiType> = Vec::with_capacity(state.argCount as usize);
   for tag in &state.argTypes[..state.argCount as usize] {
-    argTypes.push(PyCallbackState::stateTagToType(*tag)?);
+    argTypes.push(PyCallbackState::stateTagToType(*tag));
   }
-  let returnType: FfiType = PyCallbackState::stateTagToType(state.returnType)?;
+  let returnType: FfiType = PyCallbackState::stateTagToType(state.returnType);
   if argsOutputTag != typesTagOf(&argTypes, &returnType) {
     return Err(CallError::ArgsOutputMismatch);
   }
