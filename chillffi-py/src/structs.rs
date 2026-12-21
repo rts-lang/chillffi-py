@@ -98,7 +98,7 @@ pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
   let mut shape: Vec<FfiType> = Vec::new();
   for item in object.try_iter()?
   {
-    let item = item?;
+    let item: Bound<PyAny> = item?;
 
     if let Ok(t) = item.extract::<PyRef<PyStructure>>()
     {

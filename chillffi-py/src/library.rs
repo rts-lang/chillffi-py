@@ -20,6 +20,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use chillffi::ffi::types::primitive::StructValue;
 // =================================================================================================
 
 /// Хэндл библиотеки внутри скоупа: хранит (`скоуп`, `путь`),
@@ -354,7 +355,7 @@ impl PyCall
   fn resultStruct(&self, py: Python<'_>, fields: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>>
   {
     let shape: Vec<FfiType> = shapeFromPy(fields)?;
-    let structValue = self.finishStruct(py, shape.clone()).map_err(toPyErr)?;
+    let structValue: StructValue = self.finishStruct(py, shape.clone()).map_err(toPyErr)?;
     structValueToPython(py, &structValue, &shape)
   }
 }

@@ -23,7 +23,7 @@ use chillffi::ffi::errors::FFIError;
 use chillffi::ffi::library::Library;
 use chillffi::ffi::scope::{FFIScope, Scope as ChillScope};
 use chillffi::ffi::types::Type as FfiType;
-use chillffi::ffi::types::primitive::Callback as FfiCallback;
+use chillffi::ffi::types::primitive::{Callback as FfiCallback, DynamicList};
 use chillffi::ffi::types::primitive::StructValue as FfiStructValue;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
@@ -482,7 +482,7 @@ impl Scope
     let shape: Vec<FfiType> = shapeFromPy(fields)?;
     let shapeForCall: Vec<FfiType> = shape.clone();
     let slot: Arc<ScopeSlot> = self.slot.clone();
-    let list = py.detach(move ||
+    let list: DynamicList = py.detach(move ||
     {
       slot.withScope(move |_ffiScope: &FFIScope|
       {
