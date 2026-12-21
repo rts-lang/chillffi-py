@@ -1,7 +1,7 @@
 """
 `reprStruct` — зеркало `chillffi/examples/reprStruct/main.rs`.
 
-Типизированный доступ к буферу: `readStruct` / `writeStruct` в Rust
+Типизированный доступ к буферу: `.readStruct()` / `.writeStruct()` в Rust
 (`#[repr(C)]` + `Pod`), здесь — те же методы на `Memory`, а роль
 `#[repr(C)]`-типа играет подкласс `ctypes.Structure` (`_fields_` — та же
 декларация C-раскладки; раскладку считает `ctypes` по правилам C ABI,
@@ -71,7 +71,7 @@ def manualByteParsing() -> None:
 
 # ======================================================================================================================
 
-# То же самое через `readStruct` — без ручного разбора байт.
+# То же самое через `.readStruct()` — без ручного разбора байт.
 #
 # Rust: `mem.readStruct::<Clock>()` — раскладку берёт из `#[repr(C)]` `POD`.
 # Здесь `mem.readStruct(Clock)`: читаются только байты, которые нужны типу
@@ -94,7 +94,7 @@ def readStructRemovesManualParsing() -> None:
 
 # ======================================================================================================================
 
-# `writeStruct` ⟶ `readStruct` roundtrip.
+# `.writeStruct()` ⟶ `.readStruct()` roundtrip.
 def writeThenReadStructRoundtrip() -> None:
   with chillffi.Scope() as scope:
     mem: chillffi.Memory = scope.alloc(ctypes.sizeof(Sample))
@@ -106,7 +106,7 @@ def writeThenReadStructRoundtrip() -> None:
 
   assert (original.a, original.b) == (readBack.a, readBack.b), \
     f"roundtrip mismatch: {(original.a, original.b)} != {(readBack.a, readBack.b)}"
-  print("ok: `writeStruct`/`readStruct` roundtrip ->", (readBack.a, readBack.b))
+  print("ok: `.writeStruct()`/`.readStruct()` roundtrip ->", (readBack.a, readBack.b))
 
 # ======================================================================================================================
 
@@ -123,8 +123,8 @@ def readStructBufferTooSmall() -> None:
     except RuntimeError as e:
       refused = str(e)
 
-  assert refused and "`readStruct`: buffer is" in refused, f"small buffer not rejected: {refused}."
-  print("ok: `readStruct` into a small buffer ->", refused[:80])
+  assert refused and "`.readStruct()`: buffer is" in refused, f"small buffer not rejected: {refused}."
+  print("ok: `.readStruct()` into a small buffer ->", refused[:80])
 
 # ======================================================================================================================
 

@@ -5,9 +5,9 @@
 
 1. **Данные питона** — живут на стороне хоста, копируются в `Zygote clone` на время одного
    вызова. C не должен хранить указатель после возврата вызова.
-2. **Аллокация chillffi** (`scope.alloc` ⟶ `Memory`) — память в куче `Zygote clone`,
+2. **Аллокация chillffi** (`scope.alloc()` ⟶ `Memory`) — память в куче `Zygote clone`,
    принадлежит нам, освобождается сама (Drop объекта / закрытие скоупа).
-3. **Аллокация C, освобождаем мы** (`strdup` + `scope.readMemory`/`scope.free`) —
+3. **Аллокация C, освобождаем мы** (`strdup` + `scope.readMemory()`/`scope.free()`) —
    C аллоцировал, мы отпускаем тем же аллокатором (`Scope::free` под ним).
 4. **C владеет всем жизненным циклом** — C и аллоцирует, и освобождает внутри
    своего кода. Указатель наружу не уходит.
@@ -56,9 +56,9 @@ def rustOwnedInput() -> None:
 
 # ======================================================================================================================
 
-# 2. Аллокация chillffi (`scope.alloc`).
+# 2. Аллокация chillffi (`scope.alloc()`).
 #
-# `scope.alloc` просит `Zygote clone` сделать `malloc` у себя на куче и отдаёт адрес.
+# `scope.alloc()` просит `Zygote clone` сделать `malloc` у себя на куче и отдаёт адрес.
 # Нужен, когда нужен буфер, в который C пишет (out-параметры, структуры),
 # или который мы передаём в несколько вызовов внутри одного скоупа.
 #
@@ -86,7 +86,7 @@ def chillffiAllocation() -> None:
     # Второй буфер, который мы тоже владеем — C пишет в него через `read()`.
     bufMem: chillffi.Memory = scope.alloc(2)
 
-    # Rust: `arg::<usize>(2)` на unix, `arg::<u32>(2)` на Windows (`_read`/`_write` берут `unsigned`).
+    # Rust: `.arg::<usize>(2)` на unix, `.arg::<u32>(2)` на Windows (`_read`/`_write` берут `unsigned`).
     count = chillffi.U32(2) if IsWindows else 2
     getattr(libc, WriteSymbolName).arg(writeFd).arg(b"hi").arg(count).result()
     getattr(libc, ReadSymbolName).arg(readFd).arg(bufMem).arg(count).result()
@@ -97,13 +97,13 @@ def chillffiAllocation() -> None:
     getattr(libc, CloseSymbolName).arg(writeFd).result()
 
     # `fdsMem` и `bufMem` освобождаются сами при выходе из `with` (Drop объекта).
-    # Вручную можно было бы освободить через `scope.free` — как чужие аллокации ниже.
+    # Вручную можно было бы освободить через `scope.free()` — как чужие аллокации ниже.
   assert readBytes == b"hi", f"unexpected read: {readBytes!r}."
   print("ok: `chillffi` allocation — `Memory` RAII free, pipe ->", readBytes)
 
 # ======================================================================================================================
 
-# `scope.allocAligned(length, alignment)` — то же, что `scope.alloc`, но адрес
+# `scope.allocAligned(length, alignment)` — то же, что `scope.alloc()`, но адрес
 # блока кратен `alignment` (степень двойки). Для C-кода с `SIMD`-типами
 # (`__m128` — 16 байт, `__m256` — 32, `__m512` — 64).
 def chillffiAlignedAllocation() -> None:
@@ -134,7 +134,7 @@ def chillffiAlignedAllocation() -> None:
 #
 # Python: `scope.readMemory(addr, n)` / `scope.writeMemory(addr, bytes)` /
 # `scope.free(addr)` — тот же набор по произвольному адресу `Zygote clone`
-# (`Memory.read`/`write` работает только по своему блоку). Адрес —
+# (`Memory.read()`/`write()` работает только по своему блоку). Адрес —
 # из пространства `Zygote clone` (то, что вернул `strdup`), передаётся как `int`.
 def cAllocationWeFree() -> None:
   with chillffi.Scope() as scope:
@@ -158,7 +158,7 @@ def cAllocationWeFree() -> None:
     # (`Scope::free` в Rust; тот же аллокатор, что и у `chillffi`).
     scope.free(ptr)
 
-  print("ok: C alloc, we free   — `strdup` + `readMemory`/`writeMemory`/`free`, bytes =", bytesOut)
+  print("ok: C alloc, we free   — `strdup` + `.readMemory()`/`.writeMemory()`/`.free()`, bytes =", bytesOut)
 
 # ======================================================================================================================
 

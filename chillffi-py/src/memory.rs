@@ -17,16 +17,16 @@ use std::sync::Arc;
 /// Блок памяти в куче `Zygote clone` —
 /// проброс `AllocatedMemory` + `Scope::readMemory` / `Scope::writeMemory`.
 /// 
-/// Данные живут в `Zygote clone`: C видит их по адресу `asPointer()`,
+/// Данные живут в `Zygote clone`: C видит их по адресу `.asPointer()`,
 /// хост читает/пишет через `IPC`.
 /// 
 /// Освобождение — `Scope::free` при сборке объекта или закрытии скоупа.
 ///
-/// Статические структуры — `readStruct(cls)` / `writeStruct(inst)`:
+/// Статические структуры — `.readStruct(cls)` / `.writeStruct(inst)`:
 /// раскладку задаёт `ctypes.Structure` (`_fields_`).
 /// 
 /// Динамические формы —
-/// `scope.allocStruct`/`readDynamicStruct`/ `writeDynamicStruct` (`scope.rs`);
+/// `scope.allocStruct()`/`.readDynamicStruct()`/ `.writeDynamicStruct()` (`scope.rs`);
 /// по значению — `chillffi.StructValue`.
 #[pyclass(name = "Memory")]
 pub struct PyMemory
@@ -121,7 +121,7 @@ impl PyMemory
     if !cls.is_subclass(&structure)?
     {
       return Err(PyRuntimeError::new_err(format!(
-        "`readStruct`: `{}` is not a `ctypes.Structure` subclass — the layout comes from `_fields_`.",
+        "`.readStruct()`: `{}` is not a `ctypes.Structure` subclass — the layout comes from `_fields_`.",
         cls.name()?
       )));
     }
@@ -133,13 +133,13 @@ impl PyMemory
     if self.length < expectedSize
     {
       return Err(PyRuntimeError::new_err(format!(
-        "`readStruct`: buffer is {} bytes, but `{}` is {} bytes.",
+        "`.readStruct()`: buffer is {} bytes, but `{}` is {} bytes.",
         self.length, cls.name()?, expectedSize
       )));
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Читаем только байты, нужные типу — не весь блок (как `readStruct` в ядре).
+    // Читаем только байты, нужные типу — не весь блок (как `.readStruct()` в ядре).
     //
     // Чтение идёт на потоке скоупа (`ScopeSlot::withScope`).
     
@@ -155,7 +155,7 @@ impl PyMemory
     if bytes.len() < expectedSize
     {
       return Err(PyRuntimeError::new_err(format!(
-        "`readStruct`: received {} bytes, expected at least {}.",
+        "`.readStruct()`: received {} bytes, expected at least {}.",
         bytes.len(), expectedSize
       )));
     }
@@ -186,8 +186,8 @@ impl PyMemory
     if !value.is_instance(&structure)?
     {
       return Err(PyRuntimeError::new_err(format!(
-        "`writeStruct`: `{}` is not a `ctypes.Structure` instance — \
-         dynamic forms — `scope.writeDynamicStruct`, structs by value — `chillffi.StructValue`.",
+        "`.writeStruct()`: `{}` is not a `ctypes.Structure` instance — \
+         dynamic forms — `scope.writeDynamicStruct()`, structs by value — `chillffi.StructValue`.",
         value.get_type().name()?
       )));
     }
@@ -200,7 +200,7 @@ impl PyMemory
     if self.length < expectedSize
     {
       return Err(PyRuntimeError::new_err(format!(
-        "`writeStruct`: buffer is {} bytes, but `{}` is {} bytes.",
+        "`.writeStruct()`: buffer is {} bytes, but `{}` is {} bytes.",
         self.length, cls.name()?, expectedSize
       )));
     }

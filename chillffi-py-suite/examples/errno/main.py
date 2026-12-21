@@ -1,7 +1,7 @@
 """
 `errno` — зеркало `chillffi/examples/errno/main.rs`.
 
-Захват `errno`: на уровне вызова, скоупа и глобально (`chillffi.setGlobalReadErrno`).
+Захват `errno`: на уровне вызова, скоупа и глобально (`chillffi.setGlobalReadErrno()`).
 Приоритет: `вызов` > `скоуп` > `глобальный`.
 
 На Windows есть второй канал ошибок — `GetLastError()`, он захватывается под тем же
@@ -78,7 +78,7 @@ def callErrnoDirectCall() -> None:
 
 # ======================================================================================================================
 
-# `setReadErrno(true)` на скоупе — каждый вызов в блоке захватывает `errno`,
+# `.setReadErrno(true)` на скоупе — каждый вызов в блоке захватывает `errno`,
 # пока вызов не перебил флаг сам.
 # 
 # Rust: `scope.setReadErrno(true)` + `Scope::lastErrno()`.
@@ -87,9 +87,9 @@ def callErrnoDirectCall() -> None:
 #
 # - Per-call (`.errno()`/`.noErrno()`) >
 #
-# - Скоуп (`setReadErrno`) >
+# - Скоуп (`.setReadErrno()`) >
 #
-# - Глобальный дефолт (`chillffi.setGlobalReadErrno`, изначально `false`).
+# - Глобальный дефолт (`chillffi.setGlobalReadErrno()`, изначально `false`).
 #
 def scopeErrno() -> None:
   with chillffi.Scope() as scope:
@@ -107,7 +107,7 @@ def scopeErrno() -> None:
     scopeErrnoValue: int | None = scope.lastErrno()
 
     # Per-call `.noErrno()` перебивает скоуп: последний вызов не захватывал `errno`,
-    # поэтому `lastErrno()` сбрасывается в None (семантика ядра: `errno` последнего вызова).
+    # поэтому `.lastErrno()` сбрасывается в None (семантика ядра: `errno` последнего вызова).
     resultNoErrno: int = (
       liberrno.failWithErrno
       .arg(9)  # EBADF
@@ -131,7 +131,7 @@ def scopeErrno() -> None:
 # `chillffi.setGlobalReadErrno(enabled)` — глобальный дефолт, настройка
 # процесса (как в ядре).
 # 
-# Голый вызов — без `.errno()`/`.noErrno()` и скоупа без `setReadErrno` —
+# Голый вызов — без `.errno()`/`.noErrno()` и скоупа без `.setReadErrno()` —
 # наследует его; оба верхних уровня перебивают глобальный в обе стороны.
 def globalErrno() -> None:
   # Дефолт выключен: вызов без переопределений `errno` не захватывает.
@@ -149,7 +149,7 @@ def globalErrno() -> None:
   assert beforeResult == -1, f"`failWithErrno` != -1 ({beforeResult})"
   assert errnoBefore is None, \
     f"default off - errno must not be captured: {errnoBefore}."
-  print("ok: global default off -> `lastErrno()` =", errnoBefore)
+  print("ok: global default off -> `.lastErrno()` =", errnoBefore)
 
   # Глобальный дефолт включён: тот же голый вызов захватывает `errno`.
   chillffi.setGlobalReadErrno(True)
@@ -223,7 +223,7 @@ def globalErrno() -> None:
   assert afterResult == -1, f"`failWithErrno` != -1 ({afterResult})"
   assert errnoAfter is None, \
     f"after restoring the default errno must not be captured: {errnoAfter}."
-  print("ok: global default restored -> `lastErrno()` =", errnoAfter)
+  print("ok: global default restored -> `.lastErrno()` =", errnoAfter)
 
 # ======================================================================================================================
 
@@ -246,7 +246,7 @@ def callOsError() -> None:
 
   assert result == -1, f"`fail` != -1 ({result})"
   assert osError == 5, f"`lastOsError` != 5 ({osError})"
-  print("ok: call-level `lastOsError` ->", osError)
+  print("ok: call-level `.lastOsError()` ->", osError)
 
 # ======================================================================================================================
 

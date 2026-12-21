@@ -129,7 +129,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
     return Ok(FfiArgValue::Callback(callbackRef.borrow().handle));
   }
 
-  // Блок памяти `Zygote clone` (`scope.alloc`) ⟶ `Value::Pointer(address)`.
+  // Блок памяти `Zygote clone` (`scope.alloc()`) ⟶ `Value::Pointer(address)`.
   else if let Ok(memoryRef) = object.cast::<PyMemory>() {
     return Ok(FfiArgValue::Pointer(memoryRef.borrow().address));
   }
@@ -207,7 +207,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 
 /// Один `FfiArgValue` ⟶ typed `builder.arg::<T>`.
 /// 
-/// Общий макрос для обычного и вариативного билдера — у обоих одинаковый набор `arg::<T>`.
+/// Общий макрос для обычного и вариативного билдера — у обоих одинаковый набор `.arg::<T>()`.
 macro_rules! pushTyped
 {
   ($builder:expr, $arg:expr) =>
@@ -240,7 +240,7 @@ macro_rules! pushTyped
   };
 }
 
-/// Приклеивает один аргумент к `CallBuilder` через typed `arg::<T>`.
+/// Приклеивает один аргумент к `CallBuilder` через typed `.arg::<T>()`.
 pub fn pushArg<'a, 'g>(builder: CallBuilder<'a, 'g>, arg: &FfiArgValue) -> CallBuilder<'a, 'g>
 {
   pushTyped!(builder, arg)

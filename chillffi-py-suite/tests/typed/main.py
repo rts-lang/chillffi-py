@@ -3,7 +3,7 @@
 
 Голые `int`/`float` в `.arg()` конвертируются по значению (`i64`/`u64`/`f64`) — как в RTS
 `tokenToFfiArg` у чисел без явного типа. Явная ширина приходит из своих pyclass-типов
-(`chillffi.I32(-7)` — это `arg::<i32>()` в Rust) и из `ctypes`-инстансов
+(`chillffi.I32(-7)` — это `.arg::<i32>()` в Rust) и из `ctypes`-инстансов
 (`ctypes.c_int32(-7)` — то же самое, тип берётся из `_type_`). Классы работают
 и в финализаторе: `.result(chillffi.I32)` = `.result(ctypes.c_int32)` = `.result("i32")`.
 Тип результата всегда объявляется финализатором — из значений аргументов он
@@ -44,7 +44,7 @@ def typedWidths() -> None:
     except RuntimeError as error:
       shortError = str(error)
 
-    # Явный тип аргумента и результата: `arg::<i32>(7)`, `result::<i32>()`.
+    # Явный тип аргумента и результата: `.arg::<i32>(7)`, `.result::<i32>()`.
     typedResult: int = libtyped.neg32.arg(chillffi.I32(7)).result(chillffi.I32)
 
     # `uint8`: `255 + 1 = 0` ровно потому, что аргумент ушёл как `u8`.

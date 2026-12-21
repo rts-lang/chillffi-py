@@ -144,7 +144,7 @@ def nestedStruct() -> None:
       ])
     )
 
-    # Поле `0` — сама структура: достаём `getStruct`, затем скаляры.
+    # Поле `0` — сама структура: достаём `.getStruct()`, затем скаляры.
     origin: chillffi.StructValue = out.getStruct(0)
     ox: int = origin.get(0)
     oy: int = origin.get(1)

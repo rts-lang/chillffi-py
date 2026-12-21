@@ -12,7 +12,7 @@ Rust-типа (и питоновского класса раскладки) не
 - `scope.writeDynamicStruct(...)`.
 
 Поля-указатели — `chillffi.Pointer(...)` с адресом `Zygote clone`;
-чтение массива по указателю — `scope.readMemory`.
+чтение массива по указателю — `scope.readMemory()`.
 """
 # ======================================================================================================================
 
@@ -66,7 +66,7 @@ def readDynamicStruct() -> None:
       secs = sinceEpoch // 10_000_000
       nanos = (sinceEpoch % 10_000_000) * 100
 
-  print("ok: `readDynamicStruct` -> realtime =", f"{secs}.{nanos:09}")
+  print("ok: `.readDynamicStruct()` -> realtime =", f"{secs}.{nanos:09}")
 
 # ======================================================================================================================
 
@@ -149,7 +149,7 @@ def structAsCallResult() -> None:
 #
 # Вложенность задаётся `chillffi.Structure([...])` (аналог `Type::structure([...])` в Rust). 
 # 
-# Вложенное поле читается `getStruct`, скаляры внутри него — обычным `get`.
+# Вложенное поле читается `.getStruct()`, скаляры внутри него — обычным `.get()`.
 def nestedStructShapeIsSized() -> None:
   shape: list = [
     chillffi.Structure([chillffi.U64, chillffi.U8, chillffi.F64]),

@@ -29,7 +29,7 @@ from platformData import ( # noqa: E402
 # Один `scope` — несколько операций.
 #
 # `stat("/etc/hostname")` через libc: out-параметр в буфере `Zygote clone`, размер
-# файла читается из него по смещению `st_size`. И `load`, и `alloc`, и вызов
+# файла читается из него по смещению `st_size`. И `.load()`, и `.alloc()`, и вызов
 # stat идут в одном `Zygote clone` — pid `Zygote clone` не меняется от вызова к вызову
 # (в Rust это и есть `FFIScope::enter`).
 def retainedScopeAcrossMultipleOperations() -> None:

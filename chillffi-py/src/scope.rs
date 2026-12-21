@@ -104,7 +104,7 @@ pub struct ScopeSlot
   /// Сюда копируется после каждой операции, чтобы `scope.lastErrno()` читался из любого места.
   lastErrno: Mutex<Option<i32>>,
 
-  /// `GetLastError` ядра. Только Windows: на Unix метода `lastOsError` нет.
+  /// `GetLastError` ядра. Только Windows: на Unix метода `.lastOsError()` нет.
   #[cfg(windows)]
   lastOsError: Mutex<Option<u32>>,
 
@@ -212,7 +212,7 @@ impl ScopeSlot
 
   /// Чтение уровня `скоупа` для резолва политики в `PyCall::finish`:
   /// `None` — не переопределён, решает глобальный дефолт
-  /// (`chillffi.setGlobalReadErrno`, `errnoPolicy.rs`).
+  /// (`chillffi.setGlobalReadErrno()`, `errnoPolicy.rs`).
   pub fn readErrno(&self) -> Option<bool>
   {
     *self.readErrno.lock().expect("errno mutex poisoned")
@@ -372,7 +372,7 @@ impl Scope
   }
 
   /// Проброс `Scope::lastOsError` — `GetLastError` последней операции, тот же
-  /// флаг захвата, что у `lastErrno` (`.errno()` / `setReadErrno`).
+  /// флаг захвата, что у `.lastErrno()` (`.errno()` / `.setReadErrno()`).
   /// 
   /// Только Windows: на Unix метода нет.
   #[cfg(windows)]
@@ -382,7 +382,7 @@ impl Scope
   }
 
   /// `chillffi` `Scope::alloc` — блок памяти в куче `Zygote clone` (`AllocatedMemory`):
-  /// данные живут в `Zygote clone`, пишутся/читаются через `IPC` (`writeMemory`/`readMemory`)
+  /// данные живут в `Zygote clone`, пишутся/читаются через `IPC` (`.writeMemory()`/`.readMemory()`)
   ///
   /// Освобождается при сборке объекта или закрытии `скоупа` (`Scope::free`).
   fn alloc(&self, py: Python<'_>, length: usize) -> PyResult<PyMemory>
@@ -409,7 +409,7 @@ impl Scope
   /// `alignment` (`posix_memalign`): степень двойки, не меньше размера `void*`
   /// (обычно `8` байт на `64-bit`).
   /// 
-  /// Нужен там, где `alloc` (обычный `malloc`) не гарантирует выравнивание,
+  /// Нужен там, где `.alloc()` (обычный `malloc`) не гарантирует выравнивание,
   /// например для `SIMD`-типов вроде `__m128`.
   fn allocAligned(&self, py: Python<'_>, length: usize, alignment: usize) -> PyResult<PyMemory>
   {
@@ -422,7 +422,7 @@ impl Scope
         let scope: ChillScope<'_> = ffiScope.scope();
         let mem: AllocatedMemory = scope.allocAligned(length, alignment)?;
         let pair: (usize, usize) = (mem.address(), mem.length());
-        // RAII переносим на `PyMemory::drop`, как в `alloc`.
+        // RAII переносим на `PyMemory::drop`, как в `.alloc()`.
         std::mem::forget(mem);
         Ok(pair)
       })
@@ -435,7 +435,7 @@ impl Scope
   /// 
   /// Размер не считается на вызывающем: его считает `Zygote clone` той же ABI-математикой `libffi`
   /// (`ffi_get_struct_offsets` — `padding`, выравнивание, вложенные формы),
-  /// как для `readDynamicStruct`/`writeDynamicStruct`.
+  /// как для `.readDynamicStruct()`/`.writeDynamicStruct()`.
   ///
   /// ```python
   /// mem = scope.allocStruct([chillffi.I32, chillffi.Pointer])
@@ -452,7 +452,7 @@ impl Scope
         let scope: ChillScope<'_> = ffiScope.scope();
         let mem: AllocatedMemory = scope.allocStruct(&shape)?;
         let pair: (usize, usize) = (mem.address(), mem.length());
-        // RAII переносим на `PyMemory::drop` — как в `alloc` выше.
+        // RAII переносим на `PyMemory::drop` — как в `.alloc()` выше.
         std::mem::forget(mem);
         Ok(pair)
       })
@@ -528,7 +528,7 @@ impl Scope
 
   /// Читает `length` байт по произвольному адресу `Zygote clone`.
   /// 
-  /// Для блоков `scope.alloc` есть удобный `Memory.read()`; этот метод —
+  /// Для блоков `scope.alloc()` есть удобный `Memory.read()`; этот метод —
   /// про адреса, вернувшиеся из C (поле-указатель структуры, `calloc`, ...).
   ///
   /// ```python
@@ -552,7 +552,7 @@ impl Scope
 
   /// Пишет байты по произвольному адресу `Zygote clone`.
   /// 
-  /// Для блоков `scope.alloc` есть `Memory.write()`.
+  /// Для блоков `scope.alloc()` есть `Memory.write()`.
   fn writeMemory(&self, py: Python<'_>, pointer: &Bound<'_, PyAny>, data: Vec<u8>) -> PyResult<()>
   {
     self.checkOpen()?;
@@ -571,8 +571,8 @@ impl Scope
   /// адресу: аллокация C (`strdup`, `malloc`), на которую у нас нет `Memory`
   /// и RAII.
   /// 
-  /// Блоки `scope.alloc`/`allocStruct` освобождаются сами
-  /// (`Memory.drop`), явный `free` — для чужих аллокаций.
+  /// Блоки `scope.alloc()`/`.allocStruct()` освобождаются сами
+  /// (`Memory.drop`), явный `.free()` — для чужих аллокаций.
   fn free(&self, py: Python<'_>, pointer: &Bound<'_, PyAny>) -> PyResult<()>
   {
     self.checkOpen()?;
@@ -675,7 +675,7 @@ impl Scope
     } else
     {
       Err(PyRuntimeError::new_err(
-        "scope is closed (the `with` block has exited or `close()` was called)."
+        "scope is closed (the `with` block has exited or `.close()` was called)."
       ))
     }
   }

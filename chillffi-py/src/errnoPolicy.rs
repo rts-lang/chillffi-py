@@ -5,7 +5,7 @@
 //! 
 //! - Per-call (`.errno()`/`.noErrno()`, `library.rs`) >
 //! 
-//! - `scope` (`scope.setReadErrno`, `scope.rs`) >
+//! - `scope` (`scope.setReadErrno()`, `scope.rs`) >
 //! 
 //! - Глобальный дефолт (этот файл).
 //! 

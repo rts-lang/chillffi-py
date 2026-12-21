@@ -32,7 +32,7 @@ pub struct PyLib
   /// `scope`, в котором загружена библиотека.
   pub slot: Arc<ScopeSlot>,
 
-  /// Резолвнутый путь (`scope.load`).
+  /// Резолвнутый путь (`scope.load()`).
   pub path: String,
 
   /// `Library::unload` забирает `self` — после него хэндл использовать нельзя.
@@ -53,8 +53,8 @@ impl PyLib
   /// Проброс `Library::unload`.
   /// 
   /// В Rust метод забирает `self` и хэндл после нельзя использовать;
-  /// здесь после `unload()` любое обращение к этой `Library`, к её `CallBuilder`
-  /// и повторный `unload()` — `RuntimeError` (`LibraryNotFound`).
+  /// здесь после `.unload()` любое обращение к этой `Library`, к её `CallBuilder`
+  /// и повторный `.unload()` — `RuntimeError` (`LibraryNotFound`).
   ///
   /// Хэндла `chillffi` между вызовами нет (библиотека грузится на каждый вызов),
   /// поэтому `Library::unload` зовётся на свежем хэндле; ограничение держит
@@ -88,7 +88,7 @@ impl PyLib
   /// и вызов происходят на финализаторе в `Zygote clone`, ошибки пути/символа/типа — там же.
   /// 
   /// Имя из переменной достаётся штатным `getattr(lib, symbolName)` —
-  /// это тот же `__getattr__`. Имена, затенённые методами обвязки (`path`, `unload`),
+  /// это тот же `__getattr__`. Имена, затенённые методами обвязки (`.path()`, `.unload()`),
   /// и имена на `__...` / `_..._`, из Python недостижимы.
   fn __getattr__(&self, name: &str) -> PyResult<PyCall>
   {
@@ -117,7 +117,7 @@ impl PyLib
 
 impl PyLib
 {
-  /// Ошибка, если библиотека выгружена `unload()`.
+  /// Ошибка, если библиотека выгружена `.unload()`.
   fn checkLoaded(&self) -> PyResult<()>
   {
     if self.unloaded.load(Ordering::SeqCst) {
@@ -127,7 +127,7 @@ impl PyLib
   }
 }
 
-/// Использование библиотеки после `unload()` — тот же `FFIError`, что `chillffi`
+/// Использование библиотеки после `.unload()` — тот же `FFIError`, что `chillffi`
 /// отдаёт для библиотеки, которой нет в реестре.
 pub fn unloadedError(path: &str) -> PyErr
 {
@@ -176,7 +176,7 @@ pub struct PyCall
   /// `scope`, в котором живёт вызов.
   slot: Arc<ScopeSlot>,
 
-  /// Флаг `unload()` библиотеки-владельца. У `Pointer`-цели библиотеки нет —
+  /// Флаг `.unload()` библиотеки-владельца. У `Pointer`-цели библиотеки нет —
   /// сюда кладётся свежий флаг (всегда `false`): адрес не привязан к библиотеке.
   unloaded: Arc<AtomicBool>,
 
@@ -191,7 +191,7 @@ pub struct PyCall
   fixedArgs: Option<usize>,
 
   /// `errno`-режим: `None` — решить по политике: скоуп (`Scope::setReadErrno`),
-  /// затем глобальный дефолт (`chillffi.setGlobalReadErrno`, `errnoPolicy.rs`).
+  /// затем глобальный дефолт (`chillffi.setGlobalReadErrno()`, `errnoPolicy.rs`).
   errno: Option<bool>
 }
 
@@ -389,7 +389,7 @@ impl PyCall
     }
   }
 
-  /// Библиотечный путь для ошибок `unload()` (у `Pointer`-цели его нет —
+  /// Библиотечный путь для ошибок `.unload()` (у `Pointer`-цели его нет —
   /// её свежий флаг никогда не поднимается).
   fn libPath(&self) -> Option<&str>
   {
@@ -418,7 +418,7 @@ impl PyCall
     let args: Vec<FfiArgValue> = self.args.clone();
     let fixedArgs: Option<usize> = self.fixedArgs;
     // `errno`-политика: `per-call` ⟶ скоуп ⟶ глобальный дефолт
-    // (`chillffi.setGlobalReadErrno`, `errnoPolicy.rs`): явный `.noErrno()`
+    // (`chillffi.setGlobalReadErrno()`, `errnoPolicy.rs`): явный `.noErrno()`
     // не перебивается глобальным, голый вызов наследует дефолт.
     let errno: bool = self.errno.or_else(|| slot.readErrno()).unwrap_or_else(globalReadErrno);
 
@@ -436,7 +436,7 @@ impl PyCall
     })
   }
 
-  /// Финализация структурой по значению (`.resultStruct`): та же подготовка,
+  /// Финализация структурой по значению (`.resultStruct()`): та же подготовка,
   /// другой `bridge`-вызов.
   /// 
   /// Форма возвращаемого буфера объявлена вызывающим (`fields`).

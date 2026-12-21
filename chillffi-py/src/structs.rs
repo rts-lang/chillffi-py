@@ -6,8 +6,8 @@
 //! - Форма раскладки — скаляры-классы (`chillffi.I32`, `chillffi.Pointer`, ...)
 //!   и вложенная `chillffi.Structure([...])`;
 //! 
-//! - Динамические — `scope.allocStruct` / `readDynamicStruct` /
-//!   `writeDynamicStruct` (`scope.rs`): раскладку считает `Zygote clone` — та же
+//! - Динамические — `scope.allocStruct()` / `.readDynamicStruct()` /
+//!   `.writeDynamicStruct()` (`scope.rs`): раскладку считает `Zygote clone` — та же
 //!   `ABI`-математика `libffi`, что и у вызовов;
 //! 
 //! - По значению — `chillffi.StructValue([...])` в `.arg()` и
@@ -89,7 +89,7 @@ fn typeRepr(t: &FfiType) -> String
 }
 
 /// Python-список формы ⟶ `Vec<Type>` ядра. Общий вход для
-/// `allocStruct`/`readDynamicStruct`/`writeDynamicStruct`/`.resultStruct`.
+/// `.allocStruct()`/`.readDynamicStruct()`/`.writeDynamicStruct()`/`.resultStruct()`.
 /// 
 /// Скаляр — класс нашего типа (`chillffi.I32`, `chillffi.Pointer`), вложенная
 /// структура — `chillffi.Structure([...])`.
@@ -153,7 +153,7 @@ pub struct PyStructValue
   pub(crate) fields: Vec<FfiArgValue>,
 
   /// Готовые Python-значения — только у полученного
-  /// (`readDynamicStruct`/`.resultStruct`). `get()`/`getStruct()` читают их.
+  /// (`.readDynamicStruct()`/`.resultStruct()`). `.get()`/`.getStruct()` читают их.
   values: Option<Vec<Py<PyAny>>>
 }
 
@@ -197,7 +197,7 @@ impl PyStructValue
     }
   }
 
-  /// Вложенное поле-структура по индексу (`getStruct` ядра).
+  /// Вложенное поле-структура по индексу (`.getStruct()` ядра).
   fn getStruct(&self, py: Python<'_>, index: isize) -> PyResult<Py<Self>>
   {
     let values: &Vec<Py<PyAny>> = self.received()?;
@@ -237,7 +237,7 @@ impl PyStructValue
 
 impl PyStructValue
 {
-  /// Полученная структура (для `get`/`getStruct`).
+  /// Полученная структура (для `.get()`/`.getStruct()`).
   fn received(&self) -> PyResult< &Vec<Py<PyAny>> >
   {
     self.values.as_ref().ok_or_else(|| PyRuntimeError::new_err(
@@ -273,7 +273,7 @@ fn boundError(index: isize, len: usize) -> PyErr
 /// `Zygote clone` читал поля.
 /// 
 /// Каждое поле извлекается тем типом, каким его прочитали:
-/// `get::<i64>`, `get::<bool>`, `get::<Pointer>`, вложенное — `getStruct`.
+/// `.get::<i64>()`, `.get::<bool>()`, `.get::<Pointer>()`, вложенное — `.getStruct()`.
 /// Одновременно восстанавливаются FFI-поля (передать обратно в `.arg()`).
 pub fn structValueToPython(
   py: Python<'_>,

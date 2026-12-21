@@ -125,7 +125,7 @@ macro_rules! typedFloat
 typedFloat!(TypedF32, "F32", f32);
 typedFloat!(TypedF64, "F64", f64);
 
-/// `Bool` — явный `arg::<bool>()`.
+/// `Bool` — явный `.arg::<bool>()`.
 #[pyclass(name = "Bool")]
 pub struct TypedBool
 {
@@ -192,18 +192,18 @@ pub struct TypedPointer
 #[pymethods]
 impl TypedPointer
 {
-  /// Python `int` (адрес `Zygote clone`) или `Memory` (`scope.alloc`).
+  /// Python `int` (адрес `Zygote clone`) или `Memory` (`scope.alloc()`).
   #[new]
   fn new(value: &Bound<'_, PyAny>) -> PyResult<Self>
   {
-    // Память `Zygote clone` ⟶ её адрес (то же, что голый `Memory` в `arg()`).
+    // Память `Zygote clone` ⟶ её адрес (то же, что голый `Memory` в `.arg()`).
     if let Ok(memory) = value.cast::<PyMemory>() {
       return Ok(Self { address: memory.borrow().address });
     }
 
     let address: i128 = value.extract().map_err(|_|
       PyRuntimeError::new_err(
-        "`chillffi.Pointer`: expected `int` (a `Zygote clone` address) or `Memory` (`scope.alloc`)."))?;
+        "`chillffi.Pointer`: expected `int` (a `Zygote clone` address) or `Memory` (`scope.alloc()`)."))?;
 
     if address < 0 {
       return Err(PyRuntimeError::new_err(format!(
@@ -286,7 +286,7 @@ impl TypedCString
 
 /// `RawString` — один C-аргумент, указатель на байты без `NUL` (`uint8_t*`).
 /// 
-/// Голый `bytes` в `arg()` маппится сюда же. Длину C-сторона знает сама —
+/// Голый `bytes` в `.arg()` маппится сюда же. Длину C-сторона знает сама —
 /// если нужен `(ptr, len)`, это `chillffi.String`.
 #[pyclass(name = "RawString")]
 pub struct TypedRawString
@@ -322,7 +322,7 @@ impl TypedRawString
 /// `String` — два C-аргумента `(ptr, len)` — `const char*, size_t`.
 /// 
 /// Один питоновский аргумент разворачивается в два C-аргумента силами
-/// `chillffi` (`Value::String`). Голый `str` в `arg()` маппится сюда же
+/// `chillffi` (`Value::String`). Голый `str` в `.arg()` маппится сюда же
 /// (как `&str` в Rust): `lib.call("strnlen").arg("hello world")` вместо
 /// ручного `arg(mem).arg(len)`. Явный тип — когда вид типа нужен в вызове.
 ///
@@ -361,7 +361,7 @@ impl TypedString
 // =================================================================================================
 
 /// Наши `pyclass`-значения ⟶ `FfiArgValue`. Явный тип перебивает конвертацию
-/// по значению: `chillffi.I32(-7)` уходит как `arg::<i32>()`, а не как `i64`.
+/// по значению: `chillffi.I32(-7)` уходит как `.arg::<i32>()`, а не как `i64`.
 pub fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
   if let Ok(v) = object.cast::<TypedI8>()             { Ok(Some(FfiArgValue::I8(v.borrow().value))) }
@@ -583,7 +583,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
   let Ok(ctypes) = object.py().import("ctypes") else { return Ok(None) };
 
   // -----------------------------------------------------------------------------------------------
-  // `ctypes.Array`: данные в памяти хоста — ошибка с подсказкой (`scope.alloc` + `Memory.write`).
+  // `ctypes.Array`: данные в памяти хоста — ошибка с подсказкой (`scope.alloc()` + `Memory.write()`).
   
   let isArray: bool = ctypes
     .getattr("Array")

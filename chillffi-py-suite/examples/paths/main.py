@@ -2,7 +2,7 @@
 `paths` — зеркало `chillffi/examples/paths/main.rs`.
 
 Резолюция библиотек: прямой путь, путь поиска скоупа, глобальный путь поиска
-(общий на процесс — `chillffi.addGlobalSearchPath`).
+(общий на процесс — `chillffi.addGlobalSearchPath()`).
 """
 # ======================================================================================================================
 
@@ -58,7 +58,7 @@ def scopePath() -> None:
 def globalPath() -> None:
   chillffi.addGlobalSearchPath(PathsDir)
 
-  # `scope` без локального `addSearchPath` — имя резолвится глобальным списком.
+  # `scope` без локального `.addSearchPath()` — имя резолвится глобальным списком.
   with chillffi.Scope() as scope:
     libprint: chillffi.Library = scope.load(platformExt("libprint"))
     result: int = libprint.print.arg(b"global path\n").arg(11).result("usize")

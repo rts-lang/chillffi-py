@@ -263,7 +263,7 @@ impl<'a, 'g> Expect<'a, 'g>
     }
   }
 
-  /// Финализатор структуры по значению (`resultStruct(&[Type])`):
+  /// Финализатор структуры по значению (`.resultStruct(&[Type])`):
   /// раскладка возвращаемого буфера объявлена вызывающим.
   fn resultStruct(self, fields: &[FfiType]) -> Result<FfiStructValue, FFIError>
   {
