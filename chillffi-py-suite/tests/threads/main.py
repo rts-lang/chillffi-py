@@ -35,7 +35,7 @@ def foreignThreadIsRejected() -> None:
     def close() -> None:
       scope.close()
 
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    with ThreadPoolExecutor(1) as pool:
       for action in (call, close):
         try:
           pool.submit(action).result()
@@ -54,7 +54,7 @@ def ownScopePerTask() -> None:
     with chillffi.Scope() as scope:
       return scope.load(LibmPath).sqrt.arg(value).result("f64")
 
-  with ThreadPoolExecutor(max_workers=4) as pool:
+  with ThreadPoolExecutor(4) as pool:
     results = [f.result() for f in [pool.submit(task, 4.0) for _ in range(8)]]
 
   for result in results:
@@ -118,7 +118,7 @@ def twoScopesParallel() -> None:
       pid: int = getattr(libc, GetPidSymbolName).result("i32")
       return root, pid
 
-  with ThreadPoolExecutor(max_workers=2) as pool:
+  with ThreadPoolExecutor(2) as pool:
     a = pool.submit(run, 4.0)
     b = pool.submit(run, 9.0)
     rootA, pidA = a.result()

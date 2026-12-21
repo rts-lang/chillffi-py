@@ -233,7 +233,7 @@ macro_rules! pushTyped
       FfiArgValue::Callback(v)  => $builder.arg::<FfiCallback>(*v),
       FfiArgValue::Pointer(v)   => $builder.arg::<FfiPointer>(FfiPointer(*v)),
       // Структура по значению: поля ⟶ `Arg` ядра, собираем `StructValue` —
-      // раскладку транзитного буфера сделает `worker` (`structLayout`).
+      // раскладку транзитного буфера считает `Zygote clone` (`structLayout`).
       FfiArgValue::Struct(v)    => $builder.arg::<FfiStructValue>(
         FfiStructValue::new(v.iter().map(valueToArg)))
     }
