@@ -62,7 +62,7 @@ def longCallReleasesGil() -> None:
   pause: float = measurePause()
   assert pause < MaxPauseSeconds, (
     f"other Python threads were stalled for {pause * 1000:.0f} ms "
-    f"(limit {MaxPauseSeconds * 1000:.0f} ms) — `GIL` is held during the call in the `Zygote clone`"
+    f"(limit {MaxPauseSeconds * 1000:.0f} ms) — `GIL` is held during the call in the `Zygote clone`."
   )
   print(f"ok: long call -> max pause of other threads {pause * 1000:.0f} ms")
 

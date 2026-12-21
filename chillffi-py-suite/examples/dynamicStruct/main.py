@@ -120,7 +120,7 @@ def structAsCallResult() -> None:
     lib: chillffi.Library = scope.load(platformExt("libresult"))
 
     dataPtr: int = lib.process.result("pointer")
-    assert dataPtr != 0, "`process()` returned `NULL`"
+    assert dataPtr != 0, "`process()` returned `NULL`."
 
     dataShape: list = [chillffi.I32, chillffi.Pointer]
     fields: chillffi.StructValue = scope.readDynamicStruct(dataPtr, dataShape)
@@ -137,7 +137,7 @@ def structAsCallResult() -> None:
     # знает истинную форму аллокации.
     lib.freeData.arg(dataPtr).result()
 
-  assert values == (10, 20, 30), f"unexpected values: {values}"
+  assert values == (10, 20, 30), f"unexpected values: {values}."
   print("ok: dynamic struct as a call result ->", values)
 
 # ======================================================================================================================

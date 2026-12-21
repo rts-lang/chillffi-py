@@ -48,7 +48,7 @@ def retainedScopeAcrossMultipleOperations() -> None:
 
     # Тот же `Zygote clone`: `pid` не изменился.
     clonePidAgain: int = getattr(libc, GetPidSymbolName).result("i32")
-    assert clonePidAgain == clonePid, f"scope retention broken: {clonePid} != {clonePidAgain}"
+    assert clonePidAgain == clonePid, f"scope retention broken: {clonePid} != {clonePidAgain}."
 
   size: int = int.from_bytes(bytesOut[StSizeOffset:StSizeOffset + 8], sys.byteorder)
   expected: int = os.stat(EtcHostnameString).st_size

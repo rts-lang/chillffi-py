@@ -99,7 +99,7 @@ def multipleCapturedVariables() -> None:
         return (bv > av) - (bv < av)
       return (av > bv) - (av < bv)
 
-    registeredAt: bool = Descending  # состояние окружения на момент регистрации
+    registeredAt: bool = Descending  # состояние окружения на момент регистрации.
     cmp: chillffi.Callback = scope.callback("i32(pointer,pointer)", compar)
 
     libc.qsort.arg(buf).arg(5).arg(4).arg(cmp).result()
@@ -141,7 +141,7 @@ def errors() -> None:
     buf.write(Data)
     try:
       libc.qsort.arg(buf).arg(5).arg(4).arg(bad).result()
-      raise SystemExit("callback exception did not propagate - bad")
+      raise SystemExit("callback exception did not propagate - bad.")
     except RuntimeError as e:
       print("ok: exception containment ->", str(e)[:60], "...")
 

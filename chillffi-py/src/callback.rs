@@ -206,7 +206,7 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
 
   let returnType: (PayloadTag, FfiType) = PyCallbackState::typeToken(returnPart).ok_or_else(||
     PyRuntimeError::new_err(format!(
-      "unknown callback return type `{returnPart}`: expected `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void`"
+      "unknown callback return type `{returnPart}`: expected `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer|void`."
     ))
   )?;
 
@@ -222,7 +222,7 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
     }
     let parsed: (PayloadTag, FfiType) = PyCallbackState::typeToken(token).ok_or_else(||
       PyRuntimeError::new_err(format!(
-        "unknown callback argument type `{token}`: expected `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer`"
+        "unknown callback argument type `{token}`: expected `i8..i64|isize|u8..u64|usize|f32|f64|bool|pointer`."
       ))
     )?;
     argTypes.push(parsed);
@@ -230,7 +230,7 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
   if argTypes.len() > ArgSlotsMax
   {
     return Err(PyRuntimeError::new_err(
-      format!("`chillffi-py` callback supports at most {ArgSlotsMax} arguments")
+      format!("`chillffi-py` callback supports at most {ArgSlotsMax} arguments.")
     ));
   }
 
@@ -270,14 +270,14 @@ pub fn buildCallbackSendable(
   
   let codeObj: Bound<'_, PyAny> = callbackFn.getattr("__code__").map_err(|_|
     PyRuntimeError::new_err(
-      "callback must be a plain function or lambda (with `__code__`): `functools.partial` and callable objects are not supported"
+      "callback must be a plain function or lambda (with `__code__`): `functools.partial` and callable objects are not supported."
     )
   )?;
   let freevars: Vec<String> = codeObj.getattr("co_freevars")?.extract()?;
   if !freevars.is_empty()
   {
     return Err(PyRuntimeError::new_err(format!(
-      "callback captures free variables {freevars:?}: not supported — use default arguments or module-level globals"
+      "callback captures free variables {freevars:?}: not supported — use default arguments or module-level globals."
     )));
   }
 
@@ -289,7 +289,7 @@ pub fn buildCallbackSendable(
   if codeBytes.len() > CallbackCodeMax
   {
     return Err(PyRuntimeError::new_err(format!(
-      "callback code is {} bytes, limit is {} (`marshal`)", codeBytes.len(), CallbackCodeMax
+      "callback code is {} bytes, limit is {} (`marshal`).", codeBytes.len(), CallbackCodeMax
     )));
   }
 
@@ -308,7 +308,7 @@ pub fn buildCallbackSendable(
       if bytes.len() > CallbackDefaultsMax
       {
         return Err(PyRuntimeError::new_err(format!(
-          "callback defaults are {} bytes, limit is {} (`pickle`)", bytes.len(), CallbackDefaultsMax
+          "callback defaults are {} bytes, limit is {} (`pickle`).", bytes.len(), CallbackDefaultsMax
         )));
       }
       bytes
@@ -346,7 +346,7 @@ pub fn buildCallbackSendable(
       if bytes.len() > CallbackGlobalsMax
       {
         return Err(PyRuntimeError::new_err(format!(
-          "callback globals snapshot is {} bytes, limit is {} (`pickle`)", bytes.len(), CallbackGlobalsMax
+          "callback globals snapshot is {} bytes, limit is {} (`pickle`).", bytes.len(), CallbackGlobalsMax
         )));
       }
       bytes
@@ -418,7 +418,7 @@ fn pyCallbackDecode(
     unsafe{ std::ptr::read_unaligned(bytes.as_ptr().cast::<PyCallbackState>()) }
   } else {
     return Err(CallError::Decode(format!(
-      "`chillffi-py` callback state mismatch: expected {}, got {}",
+      "`chillffi-py` callback state mismatch: expected {}, got {}.",
       size_of::<PyCallbackState>(),
       bytes.len()
     )));
@@ -459,7 +459,7 @@ fn pyCallbackDecode(
     FfiType::Bool => ErasedCallable::fromStateAndFn(state, callPyCallback::<bool>),
     FfiType::Pointer => ErasedCallable::fromStateAndFn(state, callPyCallback::<FfiPointer>),
     FfiType::Struct(_) => return Err(CallError::Decode(
-      "`chillffi-py` callback: struct return type is not supported".to_string()
+      "`chillffi-py` callback: struct return type is not supported.".to_string()
     ))
   })
   
@@ -506,11 +506,11 @@ macro_rules! implCallbackResultInt
         match value
         {
           CallbackRepr::Int(v) => <$ty>::try_from(v).map_err(|_|
-            format!("callback returned {v}: out of range for `{}`", stringify!($ty))
+            format!("callback returned {v}: out of range for `{}`.", stringify!($ty))
           ),
           CallbackRepr::Bool(v) => Ok(if v { 1 } else { 0 }),
           CallbackRepr::Float(v) => Ok(v as $ty),
-          CallbackRepr::None => Err("callback returned `None`, expected a number".to_string())
+          CallbackRepr::None => Err("callback returned `None`, expected a number.".to_string())
         }
       }
     }
@@ -538,7 +538,7 @@ impl PyCallbackResult for f32
       CallbackRepr::Int(v) => v as Self,
       CallbackRepr::Float(v) => v as Self,
       CallbackRepr::Bool(v) => { if v { 1.0 } else { 0.0 } },
-      CallbackRepr::None => return Err("callback returned `None`, expected `f32`".to_string())
+      CallbackRepr::None => return Err("callback returned `None`, expected `f32`.".to_string())
     })
   }
 }
@@ -553,7 +553,7 @@ impl PyCallbackResult for f64
       CallbackRepr::Int(v) => v as Self,
       CallbackRepr::Float(v) => v,
       CallbackRepr::Bool(v) => { if v { 1.0 } else { 0.0 } },
-      CallbackRepr::None => return Err("callback returned `None`, expected `f64`".to_string())
+      CallbackRepr::None => return Err("callback returned `None`, expected `f64`.".to_string())
     })
   }
 }
@@ -568,7 +568,7 @@ impl PyCallbackResult for bool
       CallbackRepr::Bool(v) => v,
       CallbackRepr::Int(v) => v != 0,
       CallbackRepr::Float(v) => v != 0.0,
-      CallbackRepr::None => return Err("callback returned `None`, expected `bool`".to_string())
+      CallbackRepr::None => return Err("callback returned `None`, expected `bool`.".to_string())
     })
   }
 }
@@ -582,9 +582,9 @@ impl PyCallbackResult for FfiPointer
     {
       CallbackRepr::Int(v) => usize::try_from(v)
         .map(FfiPointer)
-        .map_err(|_| format!("callback returned {v}: negative pointer")),
+        .map_err(|_| format!("callback returned {v}: negative pointer.")),
       CallbackRepr::None => Ok(Self(0)),
-      _ => Err("callback returned non-integer, expected `pointer`".to_string())
+      _ => Err("callback returned non-integer, expected `pointer`.".to_string())
     }
   }
 }
@@ -605,8 +605,8 @@ fn callbackArgToPython(
     {
       {
         let v: $ty = args.get::<$ty>(index)
-          .map_err(|e| format!("callback arg {index}: {e:?}"))?;
-        v.into_pyobject(py).map_err(|e| format!("callback arg {index}: {e}"))?
+          .map_err(|e| format!("callback arg {index}: {e:?}."))?;
+        v.into_pyobject(py).map_err(|e| format!("callback arg {index}: {e}."))?
           .into_any().unbind()
       }
     };
@@ -626,25 +626,25 @@ fn callbackArgToPython(
     PayloadTag::Usize => intArg!(usize),
     PayloadTag::F32 =>
     {
-      let v: f32 = args.get::<f32>(index).map_err(|e| format!("callback arg {index}: {e:?}"))?;
-      v.into_pyobject(py).map_err(|e| format!("callback arg {index}: {e}"))?.into_any().unbind()
+      let v: f32 = args.get::<f32>(index).map_err(|e| format!("callback arg {index}: {e:?}."))?;
+      v.into_pyobject(py).map_err(|e| format!("callback arg {index}: {e}."))?.into_any().unbind()
     }
     PayloadTag::F64 =>
     {
-      let v: f64 = args.get::<f64>(index).map_err(|e| format!("callback arg {index}: {e:?}"))?;
-      v.into_pyobject(py).map_err(|e| format!("callback arg {index}: {e}"))?.into_any().unbind()
+      let v: f64 = args.get::<f64>(index).map_err(|e| format!("callback arg {index}: {e:?}."))?;
+      v.into_pyobject(py).map_err(|e| format!("callback arg {index}: {e}."))?.into_any().unbind()
     }
     PayloadTag::Bool =>
     {
-      let v: bool = args.get::<bool>(index).map_err(|e| format!("callback arg {index}: {e:?}"))?;
+      let v: bool = args.get::<bool>(index).map_err(|e| format!("callback arg {index}: {e:?}."))?;
       pyo3::types::PyBool::new(py, v).to_owned().into_any().unbind()
     }
     PayloadTag::Pointer =>
     {
-      let v: FfiPointer = args.get::<FfiPointer>(index).map_err(|e| format!("callback arg {index}: {e:?}"))?;
-      v.0.into_pyobject(py).map_err(|e| format!("callback arg {index}: {e}"))?.into_any().unbind()
+      let v: FfiPointer = args.get::<FfiPointer>(index).map_err(|e| format!("callback arg {index}: {e:?}."))?;
+      v.0.into_pyobject(py).map_err(|e| format!("callback arg {index}: {e}."))?.into_any().unbind()
     }
-    other => return Err(format!("callback arg {index}: unknown type tag {other}"))
+    other => return Err(format!("callback arg {index}: unknown type tag {other}."))
   })
 }
 
@@ -674,11 +674,11 @@ fn runCallbackPython(
       // -------------------------------------------------------------------------------------------
       
       let marshalMod: Bound<'_, PyModule> = py.import("marshal")
-        .map_err(|e| format!("`import marshal`: {e}"))?;
+        .map_err(|e| format!("`import marshal`: {e}."))?;
       let pickleMod: Bound<'_, PyModule> = py.import("pickle")
-        .map_err(|e| format!("`import pickle`: {e}"))?;
+        .map_err(|e| format!("`import pickle`: {e}."))?;
       let typesMod: Bound<'_, PyModule> = py.import("types")
-        .map_err(|e| format!("`import types`: {e}"))?;
+        .map_err(|e| format!("`import types`: {e}."))?;
 
       // -------------------------------------------------------------------------------------------
       // Код и окружение.
@@ -686,23 +686,23 @@ fn runCallbackPython(
       let codeBytes: &[u8] = &state.code[..state.codeLen as usize];
       let codeObj: Bound<'_, PyAny> = marshalMod
         .call_method1("loads", (pyo3::types::PyBytes::new(py, codeBytes),))
-        .map_err(|e| format!("`marshal.loads`: {e}"))?;
+        .map_err(|e| format!("`marshal.loads`: {e}."))?;
       let globalsDict: Bound<'_, PyDict> = PyDict::new(py);
       let builtins: Bound<'_, PyModule> = py.import("builtins")
-        .map_err(|e| format!("`import builtins`: {e}"))?;
-      globalsDict.set_item("__builtins__", builtins.getattr("__dict__").map_err(|e| format!("`builtins` dict: {e}"))?)
-        .map_err(|e| format!("set `__builtins__`: {e}"))?;
+        .map_err(|e| format!("`import builtins`: {e}."))?;
+      globalsDict.set_item("__builtins__", builtins.getattr("__dict__").map_err(|e| format!("`builtins` dict: {e}."))?)
+        .map_err(|e| format!("set `__builtins__`: {e}."))?;
       if state.globalsLen > 0
       {
         let snapshotBytes: &[u8] = &state.globals[..state.globalsLen as usize];
         let snapshot: Bound<'_, PyDict> = pickleMod
           .call_method1("loads", (PyBytes::new(py, snapshotBytes),))
-          .map_err(|e| format!("`pickle.loads` globals: {e}"))?
+          .map_err(|e| format!("`pickle.loads` globals: {e}."))?
           .cast_into()
-          .map_err(|e| format!("globals snapshot is not a dict: {e}"))?;
+          .map_err(|e| format!("globals snapshot is not a dict: {e}."))?;
         for (name, value) in snapshot.iter()
         {
-          globalsDict.set_item(name, value).map_err(|e| format!("globals snapshot: {e}"))?;
+          globalsDict.set_item(name, value).map_err(|e| format!("globals snapshot: {e}."))?;
         }
       }
 
@@ -714,15 +714,15 @@ fn runCallbackPython(
         let defaultsBytes: &[u8] = &state.defaults[..state.defaultsLen as usize];
         pickleMod
           .call_method1("loads", (PyBytes::new(py, defaultsBytes),))
-          .map_err(|e| format!("`pickle.loads` defaults: {e}"))?
+          .map_err(|e| format!("`pickle.loads` defaults: {e}."))?
           .unbind()
       } else {
         py.None()
       };
       let fnObj: Bound<'_, PyAny> = typesMod
-        .getattr("FunctionType").map_err(|e| format!("`FunctionType`: {e}"))?
+        .getattr("FunctionType").map_err(|e| format!("`FunctionType`: {e}."))?
         .call1((codeObj, globalsDict, py.None(), defaultsObj, py.None()))
-        .map_err(|e| format!("`FunctionType`: {e}"))?;
+        .map_err(|e| format!("`FunctionType`: {e}."))?;
 
       // -------------------------------------------------------------------------------------------
       // Аргументы C ⟶ Python.
@@ -732,7 +732,7 @@ fn runCallbackPython(
         pyArgs.push(callbackArgToPython(py, args, *tag, i)?);
       }
       let argsTuple: Bound<'_, PyTuple> = PyTuple::new(py, pyArgs)
-        .map_err(|e| format!("args `tuple`: {e}"))?;
+        .map_err(|e| format!("args `tuple`: {e}."))?;
 
       // -------------------------------------------------------------------------------------------
       // Вызов.
@@ -746,13 +746,13 @@ fn runCallbackPython(
             CallbackRepr::None
           }
           else if value.is_instance_of::<pyo3::types::PyBool>() {
-            CallbackRepr::Bool(value.extract::<bool>().map_err(|e| format!("`bool` extract: {e}"))?)
+            CallbackRepr::Bool(value.extract::<bool>().map_err(|e| format!("`bool` extract: {e}."))?)
           }
           else if value.is_instance_of::<pyo3::types::PyFloat>() {
-            CallbackRepr::Float(value.extract::<f64>().map_err(|e| format!("`float` extract: {e}"))?)
+            CallbackRepr::Float(value.extract::<f64>().map_err(|e| format!("`float` extract: {e}."))?)
           }
           else {
-            CallbackRepr::Int(value.extract::<i128>().map_err(|e| format!("`int` extract: {e}"))?)
+            CallbackRepr::Int(value.extract::<i128>().map_err(|e| format!("`int` extract: {e}."))?)
           };
           Ok(repr)
         }
@@ -761,7 +761,7 @@ fn runCallbackPython(
           // Исключение Python тела: `traceback` в `stderr` `Zygote clone`
           // (виден на терминале), затем ошибка уходит как `CallbackPanicked` ⟶ `FFIError` на хосте.
           err.print(py);
-          Err(format!("python callback failed: {err}"))
+          Err(format!("python callback failed: {err}."))
         }
       }
 
@@ -770,7 +770,7 @@ fn runCallbackPython(
   ).map_err(|payload| match payload.downcast::<String>()
   {
     Ok(message) => format!("callback panicked: {message}"),
-    Err(_) => "callback panicked".to_string()
+    Err(_) => "callback panicked.".to_string()
   });
   
   //

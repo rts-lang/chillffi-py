@@ -158,7 +158,7 @@ elif sys.platform == "darwin":
 elif sys.platform in ("win32", "cygwin"):
   Current = Windows
 else:
-  raise RuntimeError(f"`chillffi-py` tests: unsupported platform `{sys.platform}`")
+  raise RuntimeError(f"`chillffi-py` tests: unsupported platform `{sys.platform}`.")
 
 # Константы наружу — как `use crate::platform::...` в Rust-примерах.
 IsWindows = Current.IsWindows

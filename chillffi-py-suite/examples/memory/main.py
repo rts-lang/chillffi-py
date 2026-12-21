@@ -77,7 +77,7 @@ def chillffiAllocation() -> None:
       result: int = pipe.arg(fdsMem).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result("i32")
     else:
       result: int = pipe.arg(fdsMem).result("i32")
-    assert result == 0, f"`pipe()` failed ({result})"
+    assert result == 0, f"`pipe()` failed ({result})."
 
     fdsBytes: bytes = fdsMem.read()
     readFd: int = int.from_bytes(fdsBytes[0:4], sys.byteorder)
@@ -98,7 +98,7 @@ def chillffiAllocation() -> None:
 
     # `fdsMem` и `bufMem` освобождаются сами при выходе из `with` (Drop объекта).
     # Вручную можно было бы освободить через `scope.free` — как чужие аллокации ниже.
-  assert readBytes == b"hi", f"unexpected read: {readBytes!r}"
+  assert readBytes == b"hi", f"unexpected read: {readBytes!r}."
   print("ok: `chillffi` allocation — `Memory` RAII free, pipe ->", readBytes)
 
 # ======================================================================================================================
@@ -111,16 +111,16 @@ def chillffiAlignedAllocation() -> None:
     for alignment in (16, 32, 64):
       mem: chillffi.Memory = scope.allocAligned(100, alignment)
       address: int = mem.address()
-      assert address % alignment == 0, f"address {address:#x} is not {alignment}-aligned"
+      assert address % alignment == 0, f"address {address:#x} is not {alignment}-aligned."
       mem.write(b"simd")
-      assert mem.read()[:4] == b"simd", "aligned block is not writable"
+      assert mem.read()[:4] == b"simd", "aligned block is not writable."
 
     rejected: str | None = None
     try:
       scope.allocAligned(64, 24)
     except RuntimeError as error:
       rejected = str(error)
-    assert rejected is not None, "non power-of-two alignment must be rejected"
+    assert rejected is not None, "non power-of-two alignment must be rejected."
   print("ok: `chillffi` aligned allocation — 16/32/64, non power-of-two rejected")
 
 # ======================================================================================================================
@@ -143,16 +143,16 @@ def cAllocationWeFree() -> None:
     # `char *strdup(const char *s)` — C аллоцирует, мы получаем только адрес.
     strdup = getattr(libc, StrdupSymbolName)
     ptr: int = strdup.arg(chillffi.CString("owned by C")).result("usize")
-    assert ptr != 0, "`strdup` returned null"
+    assert ptr != 0, "`strdup` returned null."
 
     # Читаем байты, не забирая владение аллокацией (`Scope::readMemory` в Rust).
     bytesOut: bytes = scope.readMemory(ptr, 10)
-    assert bytesOut == b"owned by C", f"unexpected bytes: {bytesOut!r}"
+    assert bytesOut == b"owned by C", f"unexpected bytes: {bytesOut!r}."
 
     # Опциональная мутация через тот же канал (`Scope::writeMemory` в Rust).
     scope.writeMemory(ptr, b"OWNED BY C")
     after: bytes = scope.readMemory(ptr, 10)
-    assert after == b"OWNED BY C", f"unexpected bytes: {after!r}"
+    assert after == b"OWNED BY C", f"unexpected bytes: {after!r}."
 
     # Ручное освобождение — мы не аллокатор, `Drop` нам не поможет
     # (`Scope::free` в Rust; тот же аллокатор, что и у `chillffi`).

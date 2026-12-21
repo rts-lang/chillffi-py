@@ -151,7 +151,7 @@ impl ScopeSlot
       Some(thread) if thread == thread::current().id() => Ok(()),
       Some(_) => Err(FFIError::Other(
         "scope belongs to another thread: use it on the thread where it was first used \
-         (open a separate `Scope` on each thread)".to_string()
+         (open a separate `Scope` on each thread).".to_string()
       ))
     }
   }
@@ -161,7 +161,7 @@ impl ScopeSlot
   pub fn withScope<R>(&self, body: impl FnOnce(&FFIScope) -> R) -> Result<R, FFIError>
   {
     if self.closed.load(Ordering::SeqCst) {
-      return Err(FFIError::Other("scope is closed".to_string()));
+      return Err(FFIError::Other("scope is closed.".to_string()));
     }
     let outcome: Result<Result<R, FFIError>, std::thread::AccessError> =
       BoundScopes.try_with(|cell: &RefCell<ThreadScopes>|
@@ -175,7 +175,7 @@ impl ScopeSlot
         {
           Some(top) if top.id == self.id => top,
           _ => return Err(FFIError::Other(
-            "scope is not the innermost on this thread: close the scopes opened after it first".to_string()
+            "scope is not the innermost on this thread: close the scopes opened after it first.".to_string()
           ))
         };
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(||
@@ -201,7 +201,7 @@ impl ScopeSlot
           Err(payload) => Err(FFIError::Other(panicPayload(payload)))
         }
       });
-    outcome.unwrap_or_else(|_| Err(FFIError::Other("thread is shutting down".to_string())))
+    outcome.unwrap_or_else(|_| Err(FFIError::Other("thread is shutting down.".to_string())))
   }
 
   /// `scope`-уровень `errno`-политики (`Scope::setReadErrno` в `chillffi`).
@@ -252,7 +252,7 @@ impl ScopeSlot
     if strict && !onOwnerThread
     {
       return Err(FFIError::Other(
-        "scope belongs to another thread: close it on the thread where it was first used".to_string()
+        "scope belongs to another thread: close it on the thread where it was first used.".to_string()
       ));
     }
     self.closed.store(true, Ordering::SeqCst);
@@ -278,7 +278,7 @@ fn panicPayload(payload: Box<dyn std::any::Any + Send>) -> String
   if let Some(message) = payload.downcast_ref::<String>() {
     return message.clone();
   }
-  "scope call panicked".to_string()
+  "scope call panicked.".to_string()
 }
 
 // =================================================================================================
@@ -675,7 +675,7 @@ impl Scope
     } else
     {
       Err(PyRuntimeError::new_err(
-        "scope is closed (the `with` block has exited or `close()` was called)"
+        "scope is closed (the `with` block has exited or `close()` was called)."
       ))
     }
   }
@@ -693,7 +693,7 @@ fn addressValue(object: &Bound<'_, PyAny>) -> PyResult<usize>
   if let Ok(m) = object.cast::<PyMemory>() { return Ok(m.borrow().address); }
   if let Ok(p) = object.cast::<TypedPointer>() { return Ok(p.borrow().address); }
   Err(PyRuntimeError::new_err(format!(
-    "address: expected `int` (an address in the `Zygote clone` space), `Memory` or `chillffi.Pointer`, got `{}`",
+    "address: expected `int` (an address in the `Zygote clone` space), `Memory` or `chillffi.Pointer`, got `{}`.",
     object.get_type().name()?
   )))
 }

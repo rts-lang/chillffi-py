@@ -326,7 +326,7 @@ impl Harness
     if !matches!(status, Ok(status) if status.success()) || !python.exists()
     {
       return Err(format!(
-        "failed to create `venv` via `{base} -m venv {}` - set the interpreter via `ChillffiPython`",
+        "failed to create `venv` via `{base} -m venv {}` - set the interpreter via `ChillffiPython`.",
         venv.display()
       ));
     }
@@ -385,22 +385,22 @@ impl Harness
     let output: std::io::Result<std::process::Output> = command.output();
 
     let Ok(output) = output else {
-      return Err(format!("failed to start nested build (`{cargo} build --lib`)"));
+      return Err(format!("failed to start nested build (`{cargo} build --lib`)."));
     };
 
     let stdout: String = String::from_utf8_lossy(&output.stdout).into_owned();
     let stderr: String = String::from_utf8_lossy(&output.stderr).trim().to_string();
 
     if !output.status.success() {
-      return Err(format!("failed to build module (`{cargo} build --lib`): {stderr}"));
+      return Err(format!("failed to build module (`{cargo} build --lib`): {stderr}."));
     }
 
     // Путь к артефакту `cargo` сообщает сам — гадать про раскладку `target-dir` не надо.
     let module: PathBuf = self.artifactFromCargoJson(&stdout)
-      .ok_or_else(|| "`cdylib` not found in nested build output".to_string())?;
+      .ok_or_else(|| "`cdylib` not found in nested build output.".to_string())?;
 
     if !module.exists() {
-      return Err(format!("module not found after build: {}", module.display()));
+      return Err(format!("module not found after build: {}.", module.display()));
     }
 
     Ok(module)
@@ -453,14 +453,14 @@ impl Harness
     let dir: PathBuf = self.suiteDir();
 
     if fs::create_dir_all(&dir).is_err() {
-      return Err(format!("failed to create {}", dir.display()));
+      return Err(format!("failed to create {}.", dir.display()));
     }
 
     let marker: PathBuf = dir.join("prepared.txt");
     let content: String = format!("profile={}\n", if cfg!(debug_assertions) { "debug" } else { "release" });
 
     if fs::write(&marker, content).is_err() {
-      return Err(format!("failed to write {}", marker.display()));
+      return Err(format!("failed to write {}.", marker.display()));
     }
 
     Ok(())
@@ -506,11 +506,11 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
     Command::new(venvPython).args(["-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"]).output();
 
   let Ok(output) = output else {
-    return Err(format!("failed to get `site-packages` from {}", venvPython.display()));
+    return Err(format!("failed to get `site-packages` from {}.", venvPython.display()));
   };
 
   if !output.status.success() {
-    return Err(format!("failed to get `site-packages` from {}", venvPython.display()));
+    return Err(format!("failed to get `site-packages` from {}.", venvPython.display()));
   }
 
   let purelib: PathBuf = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim().to_string());
@@ -521,7 +521,7 @@ fn installModule(venvPython: &Path, module: &Path) -> Result<(), String>
   }
 
   if fs::copy(module, &target).is_err() {
-    return Err(format!("failed to copy module to {}", target.display()));
+    return Err(format!("failed to copy module to {}.", target.display()));
   }
 
   println!("  module installed: {}", target.display());
@@ -601,7 +601,7 @@ impl Harness
       let compiled: bool = compileUnix(&path, &output);
 
       if !compiled {
-        return Err(format!("failed to compile {}", path.display()));
+        return Err(format!("failed to compile {}.", path.display()));
       }
     }
 
@@ -714,9 +714,9 @@ impl Harness
         match status
         {
           Ok(status) if status.success() => Ok(()),
-          Ok(status) => Err(format!("{}: {status}", script.display())),
+          Ok(status) => Err(format!("{}: {status}.", script.display())),
           Err(error) => Err(format!(
-            "failed to run {} ({}): {error}",
+            "failed to run {} ({}): {error}.",
             script.display(),
             python.display()
           ))
@@ -727,7 +727,7 @@ impl Harness
         let output: std::io::Result<std::process::Output> = command.output();
 
         let Ok(output) = output else {
-          return Err(format!("failed to run {}", script.display()));
+          return Err(format!("failed to run {}.", script.display()));
         };
 
         if output.status.success() {

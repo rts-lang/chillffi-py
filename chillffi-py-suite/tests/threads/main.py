@@ -42,10 +42,10 @@ def foreignThreadIsRejected() -> None:
         except RuntimeError as error:
           assert "belongs to another thread" in str(error), error
         else:
-          raise AssertionError(f"{action.__name__} from another thread must fail")
+          raise AssertionError(f"{action.__name__} from another thread must fail.")
 
     assert getattr(libc, GetPidSymbolName).result("i32") == mainPid
-  assert mainPid != os.getpid(), "`Zygote clone` pid must differ from host"
+  assert mainPid != os.getpid(), "`Zygote clone` pid must differ from host."
   print("ok: foreign thread is rejected, owner still works, pid =", mainPid)
 
 # Много задач на пуле потоков: у каждой свой короткий `with Scope()` целиком на одном потоке.
@@ -101,7 +101,7 @@ def innermostOnly() -> None:
       except RuntimeError as error:
         assert "innermost" in str(error), error
       else:
-        raise AssertionError("outer scope must not be callable while inner is open")
+        raise AssertionError("outer scope must not be callable while inner is open.")
     assert abs(libm.sqrt.arg(9.0).result("f64") - 3.0) < 1e-12
   print("ok: only the innermost scope is callable")
 
@@ -126,7 +126,7 @@ def twoScopesParallel() -> None:
 
   assert abs(rootA - 2.0) < 1e-12
   assert abs(rootB - 3.0) < 1e-12
-  assert pidA != pidB, f"expected distinct `Zygote clone`s, got {pidA} == {pidB}"
+  assert pidA != pidB, f"expected distinct `Zygote clone`s, got {pidA} == {pidB}."
   print("ok: two scopes in parallel, pids =", pidA, pidB)
 
 # ======================================================================================================================

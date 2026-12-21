@@ -72,7 +72,7 @@ def callErrnoDirectCall() -> None:
 
   assert typedResult == -1, f"`failWithErrno` != -1 ({typedResult})"
   assert typedErrno == 9, f"`errno` != 9 ({typedErrno})"
-  assert shortError and "cannot be called directly" in shortError, f"short form not rejected: {shortError!a}"
+  assert shortError and "cannot be called directly" in shortError, f"short form not rejected: {shortError!a}."
   print("ok: short form rejected")
   print(f"ok: errno chain-only -> errno={typedErrno}, `Typed(i32)`={typedResult}")
 
@@ -119,7 +119,7 @@ def scopeErrno() -> None:
   assert result == -1, f"`failWithErrno` != -1 ({result})"
   assert scopeErrnoValue == 2, f"scope errno != 2 ({scopeErrnoValue})"
   assert resultNoErrno == -1, f"`failWithErrno(.noErrno())` != -1 ({resultNoErrno})"
-  assert afterNoErrno is None, f"`.noErrno()` overrode scope - errno was not captured: {afterNoErrno}"
+  assert afterNoErrno is None, f"`.noErrno()` overrode scope - errno was not captured: {afterNoErrno}."
   print(f"ok: scope-level errno -> errno={scopeErrnoValue} (without `.errno()`); "
         f"`.noErrno()` overrode scope -> `lastErrno()`={afterNoErrno} (last call did not capture)")
 
@@ -148,7 +148,7 @@ def globalErrno() -> None:
 
   assert beforeResult == -1, f"`failWithErrno` != -1 ({beforeResult})"
   assert errnoBefore is None, \
-    f"default off - errno must not be captured: {errnoBefore}"
+    f"default off - errno must not be captured: {errnoBefore}."
   print("ok: global default off -> `lastErrno()` =", errnoBefore)
 
   # Глобальный дефолт включён: тот же голый вызов захватывает `errno`.
@@ -193,15 +193,15 @@ def globalErrno() -> None:
     errnoAfterScopeTrue: int | None = scope.lastErrno()
 
   assert globalResult == -1, f"`failWithErrno` != -1 ({globalResult})"
-  assert errnoGlobal == 9, f"global default did not work: {errnoGlobal}"
+  assert errnoGlobal == 9, f"global default did not work: {errnoGlobal}."
   assert noErrnoResult == -1, f"`failWithErrno(.noErrno())` != -1 ({noErrnoResult})"
   assert errnoAfterNoErrno is None, \
-    f"`.noErrno()` overrode global - errno was not captured: {errnoAfterNoErrno}"
+    f"`.noErrno()` overrode global - errno was not captured: {errnoAfterNoErrno}."
   assert scopeFalseResult == -1, f"`failWithErrno` != -1 ({scopeFalseResult})"
   assert errnoAfterScopeFalse is None, \
-    f"`scope.setReadErrno(False)` overrode global: {errnoAfterScopeFalse}"
+    f"`scope.setReadErrno(False)` overrode global: {errnoAfterScopeFalse}."
   assert errnoAfterScopeTrue == 9, \
-    f"`scope.setReadErrno(True)` must capture: {errnoAfterScopeTrue}"
+    f"`scope.setReadErrno(True)` must capture: {errnoAfterScopeTrue}."
   print(f"ok: global-level errno -> errno={errnoGlobal} (bare call); ")
   print(f"    override both ways: `.noErrno()` -> {errnoAfterNoErrno}, "
         f"`scope(False)` -> {errnoAfterScopeFalse}, `scope(True)` -> {errnoAfterScopeTrue}")
@@ -222,7 +222,7 @@ def globalErrno() -> None:
 
   assert afterResult == -1, f"`failWithErrno` != -1 ({afterResult})"
   assert errnoAfter is None, \
-    f"after restoring the default errno must not be captured: {errnoAfter}"
+    f"after restoring the default errno must not be captured: {errnoAfter}."
   print("ok: global default restored -> `lastErrno()` =", errnoAfter)
 
 # ======================================================================================================================

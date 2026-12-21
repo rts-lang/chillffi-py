@@ -117,13 +117,13 @@ def writeThenReadStructRoundtrip() -> None:
 def readStructBufferTooSmall() -> None:
   refused: str | None = None
   with chillffi.Scope() as scope:
-    mem: chillffi.Memory = scope.alloc(8) # Sample требует `16`
+    mem: chillffi.Memory = scope.alloc(8) # Sample требует `16`.
     try:
       mem.readStruct(Sample)
     except RuntimeError as e:
       refused = str(e)
 
-  assert refused and "`readStruct`: buffer is" in refused, f"small buffer not rejected: {refused}"
+  assert refused and "`readStruct`: buffer is" in refused, f"small buffer not rejected: {refused}."
   print("ok: `readStruct` into a small buffer ->", refused[:80])
 
 # ======================================================================================================================

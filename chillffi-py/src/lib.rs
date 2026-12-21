@@ -92,7 +92,7 @@ fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     // `GIL` отпущен: в `Main zygote` цикл не возвращается,
     // а трэмплину колбэка нужен `PyGILState_Ensure`.
     py.detach(move || chillffi::init(Some(command)))
-    .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(format!("`chillffi`: {error}")))?;
+    .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(format!("`chillffi`: {error}.")))?;
   }
     
   //

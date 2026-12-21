@@ -51,7 +51,7 @@ def typedWidths() -> None:
     rolled: int = libtyped.roll8.arg(chillffi.U8(255)).result(chillffi.U8)
 
   assert typedResult == -7, f"`neg32(I32(7))` != -7 ({typedResult})"
-  assert shortError and "cannot be called directly" in shortError, f"`neg32(7)` not rejected: {shortError!a}"
+  assert shortError and "cannot be called directly" in shortError, f"`neg32(7)` not rejected: {shortError!a}."
   assert rolled == 0, f"`roll8(U8(255))` != 0 ({rolled})"
   print("ok: `neg32(7)` rejected")
   print("ok: `neg32.arg(I32(7)).result(I32)` ->", typedResult, " (short form rejected)")
@@ -173,7 +173,7 @@ def ctypesInterop() -> None:
     # Класс-токены в `.result()`: `c_int32` == `I32` == `"i32"`.
     viaToken: int = libtyped.neg32.arg(chillffi.I32(7)).result("i32")
     viaClass: int = libtyped.neg32.arg(chillffi.I32(7)).result(chillffi.I32)
-    assert viaToken == viaClass == -7, f"result tokens diverged: {viaToken} / {viaClass}"
+    assert viaToken == viaClass == -7, f"result tokens diverged: {viaToken} / {viaClass}."
 
     # `c_char_p` ⟶ `CString`; `NULL` (`c_char_p(None)` / `c_void_p()`) ⟶ `Pointer(0)`.
     cLength: int = libtyped.countBytes.arg(ctypes.c_char_p(b"via ctypes")).arg(chillffi.Usize(10)).result(chillffi.Usize)
@@ -223,10 +223,10 @@ def boundaries() -> None:
     except (ValueError, RuntimeError) as error:
       unknownRet = str(error)
 
-  assert rangeError and "out of range" in rangeError, f"`I8(300)` did not raise a range error: {rangeError}"
-  assert hostPointerError and "invalid in the `Zygote clone`" in hostPointerError, f"`c_void_p(host)` not rejected: {hostPointerError!a}"
-  assert byrefError and "byref" in byrefError, f"`byref` not rejected: {byrefError!a}"
-  assert unknownRet and "not readable as a result" in unknownRet, f"`.result(CString)` not rejected: {unknownRet!a}"
+  assert rangeError and "out of range" in rangeError, f"`I8(300)` did not raise a range error: {rangeError}."
+  assert hostPointerError and "invalid in the `Zygote clone`" in hostPointerError, f"`c_void_p(host)` not rejected: {hostPointerError!a}."
+  assert byrefError and "byref" in byrefError, f"`byref` not rejected: {byrefError!a}."
+  assert unknownRet and "not readable as a result" in unknownRet, f"`.result(CString)` not rejected: {unknownRet!a}."
   print("ok: `I8(300)` ->", rangeError)
   print("ok: `c_void_p(host address)` rejected")
   print("ok: `byref(c_int)` rejected")
@@ -253,7 +253,7 @@ def moduleSurface() -> None:
     except (ValueError, RuntimeError) as error:
       unknownToken = str(error)
 
-  assert unknownToken and "unknown result type" in unknownToken, f"`result('i3')` not rejected: {unknownToken}"
+  assert unknownToken and "unknown result type" in unknownToken, f"`result('i3')` not rejected: {unknownToken}."
   print("ok: `.value`/`__int__`/`__repr__`/`__float__` of the types work")
   print("ok: `.result('i3')` ->", unknownToken)
 

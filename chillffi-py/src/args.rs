@@ -198,7 +198,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   // -----------------------------------------------------------------------------------------------
   
   Err(PyRuntimeError::new_err(format!(
-    "unsupported argument type: {}",
+    "unsupported argument type: {}.",
     object.get_type().name()?
   )))
 

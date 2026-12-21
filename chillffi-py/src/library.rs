@@ -64,7 +64,7 @@ impl PyLib
   fn unload(&self, py: Python<'_>) -> PyResult<()>
   {
     if !self.slot.isOpen() {
-      return Err(PyRuntimeError::new_err("scope is closed"));
+      return Err(PyRuntimeError::new_err("scope is closed."));
     }
     if self.unloaded.swap(true, Ordering::SeqCst) {
       return Err(unloadedError(&self.path));
@@ -93,7 +93,7 @@ impl PyLib
   fn __getattr__(&self, name: &str) -> PyResult<PyCall>
   {
     if !self.slot.isOpen() {
-      return Err(PyRuntimeError::new_err("scope is closed"));
+      return Err(PyRuntimeError::new_err("scope is closed."));
     }
     self.checkLoaded()?;
     // Python-протоколы `probing`'ают приватные имена (`__deepcopy__`,
@@ -108,7 +108,7 @@ impl PyLib
     {
       return Err(PyAttributeError::new_err(format!(
         "`Library` has no attribute `{name}`: names starting with `__`, names \
-         starting and ending with `_` and names shadowed by `Library` methods are unreachable"
+         starting and ending with `_` and names shadowed by `Library` methods are unreachable."
       )));
     }
     Ok(PyCall::named(self.slot.clone(), self.path.clone(), name.to_string(), self.unloaded.clone()))
@@ -217,7 +217,7 @@ impl PyCall
     {
       Target::Named { name, .. } => Ok(name.clone()),
       Target::Pointer { .. } => Err(PyRuntimeError::new_err(
-        "this `CallBuilder` was started by `scope.pointer(addr)`: it calls an address, not a named symbol"
+        "this `CallBuilder` was started by `scope.pointer(addr)`: it calls an address, not a named symbol."
       ))
     }
   }
@@ -226,7 +226,7 @@ impl PyCall
   fn arg(mut slf: PyRefMut<'_, Self>, object: Bound<'_, PyAny>) -> PyResult<Py<Self>>
   {
     if !slf.slot.isOpen() {
-      return Err(PyRuntimeError::new_err("scope is closed"));
+      return Err(PyRuntimeError::new_err("scope is closed."));
     }
     if slf.unloaded.load(Ordering::SeqCst) {
       return Err(toPyErr(slf.unloadedErr()));
@@ -246,18 +246,18 @@ impl PyCall
   fn variadic(mut slf: PyRefMut<'_, Self>) -> PyResult<Py<Self>>
   {
     if !slf.slot.isOpen() {
-      return Err(PyRuntimeError::new_err("scope is closed"));
+      return Err(PyRuntimeError::new_err("scope is closed."));
     }
     if matches!(slf.target, Target::Pointer { .. })
     {
       return Err(PyRuntimeError::new_err(
-        "`.variadic()` is only for symbol calls: `chillffi` has no variadic form of `Scope::callPointer`"
+        "`.variadic()` is only for symbol calls: `chillffi` has no variadic form of `Scope::callPointer`."
       ));
     }
     if slf.args.is_empty()
     {
       return Err(PyRuntimeError::new_err(
-        "`.variadic()` with no fixed arguments: a C variadic function has at least one fixed argument"
+        "`.variadic()` with no fixed arguments: a C variadic function has at least one fixed argument."
       ));
     }
     slf.fixedArgs = Some(slf.args.len());
@@ -323,7 +323,7 @@ impl PyCall
     // Границы `scope`/выгрузки — первыми: ошибка обвязки не должна
     // маскироваться подсказкой про цепочку.
     if !self.slot.isOpen() {
-      return Err(PyRuntimeError::new_err("scope is closed"));
+      return Err(PyRuntimeError::new_err("scope is closed."));
     }
     if self.unloaded.load(Ordering::SeqCst) {
       return Err(toPyErr(self.unloadedErr()));
@@ -463,7 +463,7 @@ impl PyCall
       Target::Pointer { .. } =>
       {
         Err(FFIError::Other(
-          "`scope.pointer(...)` cannot return a struct by value: call a library symbol with `.resultStruct(...)` or read the struct via `Memory`".to_string()
+          "`scope.pointer(...)` cannot return a struct by value: call a library symbol with `.resultStruct(...)` or read the struct via `Memory`.".to_string()
         ))
       }
     })
@@ -474,7 +474,7 @@ impl PyCall
   fn prepared(&self) -> Result<(), FFIError>
   {
     if !self.slot.isOpen() {
-      return Err(FFIError::Other("scope is closed".to_string()));
+      return Err(FFIError::Other("scope is closed.".to_string()));
     }
     if self.unloaded.load(Ordering::SeqCst) {
       return Err(self.unloadedErr());
@@ -484,7 +484,7 @@ impl PyCall
       if self.args.len() <= fixed
       {
         return Err(FFIError::Other(format!(
-          "variadic call needs at least {} fixed argument(s) plus one variadic, got {}",
+          "variadic call needs at least {} fixed argument(s) plus one variadic, got {}.",
           fixed,
           self.args.len()
         )));

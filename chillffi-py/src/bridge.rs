@@ -64,7 +64,7 @@ pub fn callPointerWithScope(
 ) -> Result<RetVal, FFIError>
 {
   if !slot.isOpen() {
-    return Err(FFIError::Other("scope is closed".to_string()));
+    return Err(FFIError::Other("scope is closed.".to_string()));
   }
 
   let ffiArgs: Vec<FfiArg> = args.iter().map(valueToArg).collect();
@@ -104,7 +104,7 @@ pub fn callPointerWithScope(
       "pointer" | "ptr" => typedCall!(FfiPointer).map(|v| RetVal::UInt(v.0 as u64)),
       "bool" => typedCall!(bool).map(RetVal::Bool),
       other => Err(FFIError::Other(format!(
-        "unknown ret type `{other}`: expected `f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void`"
+        "unknown ret type `{other}`: expected `f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void`."
       )))
     }
   })?
@@ -178,7 +178,7 @@ where
   // Проверка открытого `скоупа`.
   
   if !slot.isOpen() {
-    return Err(FFIError::Other("scope is closed".to_string()));
+    return Err(FFIError::Other("scope is closed.".to_string()));
   }
 
   // -----------------------------------------------------------------------------------------------
@@ -188,7 +188,7 @@ where
   if fixedArgs.is_some() && split >= args.len()
   {
     return Err(FFIError::Other(
-      "variadic call needs at least one argument after the fixed ones".to_string()
+      "variadic call needs at least one argument after the fixed ones.".to_string()
     ));
   }
 
@@ -317,7 +317,7 @@ fn dispatch(builder: Expect<'_, '_>, expect: &str) -> Result<RetVal, FFIError>
     
     //
     other => Err(FFIError::Other(format!(
-      "unknown ret type `{other}`: expected `f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void`"
+      "unknown ret type `{other}`: expected `f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void`."
     )))
   }
 }

@@ -40,7 +40,7 @@ def sprintfVariadic() -> None:
     data: bytes = mem.read()
 
   text: str = data[:written].decode("utf-8")
-  assert text == "Hello world 42!", f"unexpected `sprintf` output: {text!r}"
+  assert text == "Hello world 42!", f"unexpected `sprintf` output: {text!r}."
   print("ok: `sprintf(...)` =", repr(text))
 
 # ======================================================================================================================
@@ -55,9 +55,9 @@ def variadicWithoutFixedArgsFails() -> None:
     libc: chillffi.Library = scope.load(SprintfLibPath)
     try:
       libc.sprintf.variadic().arg(chillffi.CString("hello")).result("i32")
-      raise SystemExit("variadic call without fixed arguments did not fail - bad")
+      raise SystemExit("variadic call without fixed arguments did not fail - bad.")
     except RuntimeError as e:
-      assert "variadic" in str(e).lower(), f"unexpected error: {e}"
+      assert "variadic" in str(e).lower(), f"unexpected error: {e}."
       print("ok: variadic without fixed args ->", str(e)[:90])
 
 # ======================================================================================================================

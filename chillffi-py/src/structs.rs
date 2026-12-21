@@ -116,7 +116,7 @@ pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
       .map(|n| n.to_string_lossy().into_owned())
       .unwrap_or_else(|_| "?".to_string());
     return Err(PyRuntimeError::new_err(format!(
-      "expected a `chillffi` class (`chillffi.I32`, `chillffi.Pointer`) or `chillffi.Structure([...])`, got `{name}`"
+      "expected a `chillffi` class (`chillffi.I32`, `chillffi.Pointer`) or `chillffi.Structure([...])`, got `{name}`."
     )));
   }
   Ok(shape)
@@ -208,7 +208,7 @@ impl PyStructValue
       {
         Ok(structValue) => Ok(structValue.unbind()),
         Err(_) => Err(PyRuntimeError::new_err(format!(
-          "field {index}: expected `Struct`, got `{}`",
+          "field {index}: expected `Struct`, got `{}`.",
           value.bind(py).get_type().name()?
         )))
       },
@@ -243,7 +243,7 @@ impl PyStructValue
     self.values.as_ref().ok_or_else(|| PyRuntimeError::new_err(
       "this `StructValue` was built in Python (not read from a call): it has no \
        readable values yet — `.get()`/`.getStruct()` work on the result of \
-       `scope.readDynamicStruct()` / `.resultStruct()`"
+       `scope.readDynamicStruct()` / `.resultStruct()`."
     ))
   }
 }
@@ -263,7 +263,7 @@ fn indexMax(index: isize, len: usize) -> PyResult<usize>
 /// Ошибка выхода за границы списка полей.
 fn boundError(index: isize, len: usize) -> PyErr
 {
-  PyRuntimeError::new_err(format!("field index {index} out of bounds (len {len})"))
+  PyRuntimeError::new_err(format!("field index {index} out of bounds (len {len})."))
 }
 
 // =================================================================================================
@@ -372,7 +372,7 @@ pub fn structValueToPython(
 
       //
       FfiType::None => {
-        return Err(PyRuntimeError::new_err("`Type.None` cannot be a struct field"))
+        return Err(PyRuntimeError::new_err("`Type.None` cannot be a struct field."))
       }
     });
   }
@@ -410,7 +410,7 @@ fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec
       FfiType::U64   => FfiArgValue::U64(structValue.get::<u64>(index).map_err(toPyErr)?),
       FfiType::Usize => FfiArgValue::Usize(structValue.get::<usize>(index).map_err(toPyErr)?),
       FfiType::None  => return Err(PyRuntimeError::new_err(
-        "`Type.None` cannot be a struct field"))
+        "`Type.None` cannot be a struct field."))
     });
   }
   Ok(fields)
