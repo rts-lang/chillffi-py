@@ -78,7 +78,7 @@ impl PyMemory
   }
 
   /// `AllocatedMemory::read`: читает весь блок из `Zygote clone` (`Scope::readMemory`).
-  fn read(&self, py: Python<'_>) -> PyResult<Py<PyAny>>
+  fn read(&self, py: Python<'_>) -> PyResult< Py<PyAny> >
   {
     self.checkOpen()?;
     let address: usize = self.address;
@@ -96,13 +96,12 @@ impl PyMemory
 
   /// `AllocatedMemory::readStruct::<T>()` — читает блок как статически
   /// типизированную C-структуру.
-  /// 
-  /// `T` в Rust — `#[repr(C)]` + `Pod` (`bytemuck`); здесь — подкласс
-  /// `ctypes.Structure` (`_fields_`): раскладку считает `ctypes` по тем же C-правилам,
-  /// `from_buffer_copy` — аналог `pod_read_unaligned` (переинтерпретация байтов).
+  ///
+  /// `T` — подкласс `ctypes.Structure` (`_fields_`): раскладку считает `ctypes`
+  /// по тем же C-правилам, `from_buffer_copy` переинтерпретирует байты.
   ///
   /// Читаются только байты, которые нужны типу (`ctypes.sizeof(cls)`) —
-  /// блок может быть больше; размер проверяется как в ядре.
+  /// блок может быть больше; размер проверяется.
   ///
   /// ```python
   /// class Clock(ctypes.Structure):
@@ -139,7 +138,7 @@ impl PyMemory
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Читаем только байты, нужные типу — не весь блок (как `.readStruct()` в ядре).
+    // Читаем только байты, нужные типу — не весь блок.
     //
     // Чтение идёт на потоке скоупа (`ScopeSlot::withScope`).
     
@@ -161,8 +160,8 @@ impl PyMemory
     }
 
     // ---------------------------------------------------------------------------------------------
-    
-    // `pod_read_unaligned` в Rust; `ctypes` на своей платформе раскладывает так же.
+
+    // `ctypes` раскладывает по правилам своей платформы.
     cls.call_method1("from_buffer_copy", (PyBytes::new(py, &bytes),))
 
     // ---------------------------------------------------------------------------------------------

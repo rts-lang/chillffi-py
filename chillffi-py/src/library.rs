@@ -224,7 +224,7 @@ impl PyCall
   }
 
   /// Один аргумент, конвертация как у прямого вызова. Цепочка.
-  fn arg(mut slf: PyRefMut<'_, Self>, object: Bound<'_, PyAny>) -> PyResult<Py<Self>>
+  fn arg(mut slf: PyRefMut<'_, Self>, object: Bound<'_, PyAny>) -> PyResult< Py<Self> >
   {
     if !slf.slot.isOpen() {
       return Err(PyRuntimeError::new_err("scope is closed."));
@@ -244,7 +244,7 @@ impl PyCall
   /// 
   /// Только для символ-целей: вариативной формы
   /// у `Scope::callPointer` в `chillffi` нет.
-  fn variadic(mut slf: PyRefMut<'_, Self>) -> PyResult<Py<Self>>
+  fn variadic(mut slf: PyRefMut<'_, Self>) -> PyResult< Py<Self> >
   {
     if !slf.slot.isOpen() {
       return Err(PyRuntimeError::new_err("scope is closed."));
@@ -303,7 +303,7 @@ impl PyCall
   ///   в вызове: `lib.getpid.result("i32")`, он касается только FFI вызова.
   ///   Это разделяет нашу сторону маркеров FFI от маркеров и типов в Python.
   #[pyo3(signature = (expect = None))]
-  fn result(&self, py: Python<'_>, expect: Option<&Bound<'_, PyAny>>) -> PyResult<Py<PyAny>>
+  fn result(&self, py: Python<'_>, expect: Option<&Bound<'_, PyAny>>) -> PyResult< Py<PyAny> >
   {
     let expect: String = match expect
     {
@@ -319,7 +319,7 @@ impl PyCall
   /// Ошибка подсказывает перейти на цепочку: тип результата в скобках не
   /// угадывается, а `varargs`/`errno` выражаются только в цепочке.
   #[pyo3(signature = (*_args))]
-  fn __call__(&self, _args: &Bound<'_, PyTuple>) -> PyResult<Py<PyAny>>
+  fn __call__(&self, _args: &Bound<'_, PyTuple>) -> PyResult< Py<PyAny> >
   {
     // Границы `scope`/выгрузки — первыми: ошибка обвязки не должна
     // маскироваться подсказкой про цепочку.
@@ -352,7 +352,7 @@ impl PyCall
   ///   .resultStruct([chillffi.I32, chillffi.I32])
   /// out.get(0)  # ⟶ 11
   /// ```
-  fn resultStruct(&self, py: Python<'_>, fields: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>>
+  fn resultStruct(&self, py: Python<'_>, fields: &Bound<'_, PyAny>) -> PyResult< Py<PyAny> >
   {
     let shape: Vec<FfiType> = shapeFromPy(fields)?;
     let structValue: StructValue = self.finishStruct(py, shape.clone()).map_err(toPyErr)?;
@@ -404,8 +404,7 @@ impl PyCall
   /// Ошибка `библиотека выгружена` для цели билдера.
   fn unloadedErr(&self) -> FFIError
   {
-    FFIError::LibraryNotFound
-    {
+    FFIError::LibraryNotFound {
       libraryPath: self.libPath().expect("unloaded flag is shared with the library").to_string()
     }
   }
@@ -445,7 +444,7 @@ impl PyCall
     &self,
     py: Python<'_>,
     fields: Vec<FfiType>
-  ) -> Result<chillffi::ffi::types::primitive::StructValue, FFIError>
+  ) -> Result<StructValue, FFIError>
   {
     self.prepared()?;
 
@@ -477,9 +476,11 @@ impl PyCall
     if !self.slot.isOpen() {
       return Err(FFIError::Other("scope is closed.".to_string()));
     }
+    
     if self.unloaded.load(Ordering::SeqCst) {
       return Err(self.unloadedErr());
     }
+    
     if let Some(fixed) = self.fixedArgs
     {
       if self.args.len() <= fixed
@@ -491,6 +492,7 @@ impl PyCall
         )));
       }
     }
+    
     Ok(())
   }
 }

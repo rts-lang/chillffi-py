@@ -8,9 +8,8 @@
 в `Zygote clone` невалидны), только через FFI в `Zygote clone`.
 
 Возвращает тот же `CallBuilder`, что и `lib.имя`; тип результата объявляет
-финализатор. Rust-соответствия (дальше — обычная цепочка; в Rust у
-`callPointer` билдера нет — `errno` там отдельный метод, здесь всё сводится на
-одну цепочку):
+финализатор. Дальше обычная цепочка, `errno` сводится в неё же: `callPointer`
+билдера нет — `errno` там отдельный метод, здесь всё сводится на одну цепочку):
 
   scope.pointer(addr).arg(...).result()         ~ `Scope::callvPointer` (`void`)
   scope.pointer(addr).arg(...).result("i32")    ~ `Scope::callPointer::<i32>`
@@ -28,8 +27,8 @@ sys.path.insert(0, os.path.join(TestDir, "platform"))
 import chillffi # noqa: E402
 from platformData import LibcPath, SignalNumber # noqa: E402
 
-# Адрес буфера `Zygote clone` для roundtrip-теста — глобал, чтобы тело колбэка
-# захватило его снимком при регистрации (как Rust-замыкание захватывает `addr`).
+# Адрес буфера `Zygote clone` для roundtrip-теста — глобал,
+# чтобы тело колбэка захватило его снимком при регистрации.
 HandlerAddress: int = 0
 
 # ======================================================================================================================
@@ -59,9 +58,11 @@ def callPointerOnSignalReturnedHandler() -> None:
     # сохраняет и возвращает указатели, доставка тут не важна.
     libc.signal.arg(chillffi.I32(SignalNumber)).arg(handler).result()
 
-    # Снимаем обработчик (`SIG_DFL`) и забираем то, что `signal()` отдаёт как
-    # `прежний` — ровно адрес, который установили строкой выше. Адрес —
-    # в пространстве `Zygote clone`, наружу его не достать, только позвать через FFI.
+    # Снимаем обработчик (`SIG_DFL`) и забираем то, что `signal()` отдаёт как `прежний` —
+    # ровно адрес, который установили строкой выше.
+    # 
+    # Адрес — в пространстве `Zygote clone`, наружу его не достать, только позвать через FFI.
+    #
     old: int = libc.signal.arg(chillffi.I32(SignalNumber)) \
       .arg(chillffi.Pointer(0)).result(chillffi.Pointer)
 

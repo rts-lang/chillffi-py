@@ -26,6 +26,7 @@ from platformData import LibcPath # noqa: E402
 #
 # В Python голый `str` маппится в `String` — тот же `ptr`+`len`: один питоновский
 # аргумент, `Zygote clone` разворачивает его в два C-аргумента; обёрток не нужно.
+#
 def string() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
@@ -42,6 +43,7 @@ def string() -> None:
 # это `&CStr` ⟶ `Value::CString`. В Python явный аналог литерала —
 # `chillffi.CString(...)`; голый `str` — это `String` (`ptr`+`len`), у `strlen`
 # из-за него были бы два лишних C-аргумента.
+#
 def cString() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
@@ -58,6 +60,7 @@ def cString() -> None:
 # C-аргумент (указатель на байты), без авто-`NUL` и без длины.
 #
 # В Python `bytes` ⟶ `RawString` — ровно тот же смысл.
+#
 def rawString() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)

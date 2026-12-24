@@ -69,7 +69,9 @@ thread_local!
 {
   /// `Скоупы` этого `потока` в том же порядке, что и `ZygoteStack` из `chillffi`: ядро шлёт каждый
   /// вызов в `Zygote clone` на вершине своего стека, поэтому работать можно только с вершиной.
-  static BoundScopes: RefCell<ThreadScopes> = const { RefCell::new(ThreadScopes(Vec::new())) };
+  static BoundScopes: RefCell<ThreadScopes> = const{
+    RefCell::new(ThreadScopes(Vec::new()))
+  };
 }
 
 /// Сквозной счётчик `id` `скоупов`.
@@ -163,7 +165,7 @@ impl ScopeSlot
     if self.closed.load(Ordering::SeqCst) {
       return Err(FFIError::Other("scope is closed.".to_string()));
     }
-    let outcome: Result<Result<R, FFIError>, std::thread::AccessError> =
+    let outcome: Result<Result<R, FFIError>, thread::AccessError> =
       BoundScopes.try_with(|cell: &RefCell<ThreadScopes>|
       {
         {
@@ -475,7 +477,7 @@ impl Scope
     py: Python<'_>,
     pointer: &Bound<'_, PyAny>,
     fields: &Bound<'_, PyAny>
-  ) -> PyResult<Py<PyAny>>
+  ) -> PyResult< Py<PyAny> >
   {
     self.checkOpen()?;
     let address: usize = addressValue(pointer)?;
@@ -535,7 +537,12 @@ impl Scope
   /// valuesPtr = fields.get(1)  # int *values из struct Data
   /// bytesOut = scope.readMemory(valuesPtr, size * 4)
   /// ```
-  fn readMemory(&self, py: Python<'_>, pointer: &Bound<'_, PyAny>, length: usize) -> PyResult<Py<PyAny>>
+  fn readMemory(
+    &self,
+    py: Python<'_>,
+    pointer: &Bound<'_, PyAny>,
+    length: usize
+  ) -> PyResult< Py<PyAny> >
   {
     self.checkOpen()?;
     let address: usize = addressValue(pointer)?;
@@ -593,10 +600,16 @@ impl Scope
   /// что поднял `Main zygote`, — там же, где живут данные.
   ///
   /// Сигнатура: `i32(pointer,pointer)`, токены как у `.result()`.
-  fn callback(&self, py: Python<'_>, signature: String, callbackFn: Bound<'_, PyAny>) -> PyResult<PyCallback>
+  fn callback(
+    &self,
+    py: Python<'_>,
+    signature: String,
+    callbackFn: Bound<'_, PyAny>
+  ) -> PyResult<PyCallback>
   {
     self.checkOpen()?;
-    let (argTypes, returnType): (Vec<(PayloadTag, FfiType)>, (PayloadTag, FfiType)) = parseCallbackSignature(&signature)?;
+    let (argTypes, returnType): (Vec<(PayloadTag, FfiType)>, (PayloadTag, FfiType)) =
+      parseCallbackSignature(&signature)?;
     let sendable: Sendable = buildCallbackSendable(py, &callbackFn, argTypes, returnType)?;
     let slot: Arc<ScopeSlot> = self.slot.clone();
     let handle: FfiCallback = py.detach(move ||
@@ -684,9 +697,8 @@ impl Scope
 /// Адрес в пространстве `Zygote clone` для `scope.pointer(addr)`:
 /// `int` (то, что вернул C — `signal()`/`calloc`, или `Memory.address()`),
 /// либо сам `Memory`/`chillffi.Pointer`.
-/// 
-/// Голый `int` — как `impl Into<usize>` в Rust: валидность адреса —
-/// на вызывающем (изоляция переживёт промах).
+///
+/// Голый `int`: валидность адреса — на вызывающем (изоляция переживёт промах).
 fn addressValue(object: &Bound<'_, PyAny>) -> PyResult<usize>
 {
   if let Ok(v) = object.extract::<usize>() { return Ok(v); }

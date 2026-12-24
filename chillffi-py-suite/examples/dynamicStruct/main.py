@@ -150,6 +150,7 @@ def structAsCallResult() -> None:
 # Вложенность задаётся `chillffi.Structure([...])` (аналог `Type::structure([...])` в Rust). 
 # 
 # Вложенное поле читается `.getStruct()`, скаляры внутри него — обычным `.get()`.
+#
 def nestedStructShapeIsSized() -> None:
   shape: list = [
     chillffi.Structure([chillffi.U64, chillffi.U8, chillffi.F64]),

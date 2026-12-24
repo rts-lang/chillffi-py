@@ -83,7 +83,7 @@ def callErrnoDirectCall() -> None:
 # 
 # Rust: `scope.setReadErrno(true)` + `Scope::lastErrno()`.
 # 
-# Приоритет политики — как в `chillffi` (`resolveReadErrno`):
+# Приоритет политики:
 #
 # - Per-call (`.errno()`/`.noErrno()`) >
 #
@@ -133,6 +133,7 @@ def scopeErrno() -> None:
 # 
 # Голый вызов — без `.errno()`/`.noErrno()` и скоупа без `.setReadErrno()` —
 # наследует его; оба верхних уровня перебивают глобальный в обе стороны.
+#
 def globalErrno() -> None:
   # Дефолт выключен: вызов без переопределений `errno` не захватывает.
   with chillffi.Scope() as scope:
@@ -231,6 +232,7 @@ def globalErrno() -> None:
 # На Unix метода нет — функция не вызывается.
 #
 # Rust: `Scope::lastOsError()` (канал `GetLastError`, только Windows).
+#
 def callOsError() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(ErrnoDir)

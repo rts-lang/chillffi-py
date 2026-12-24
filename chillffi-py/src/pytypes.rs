@@ -81,7 +81,7 @@ macro_rules! typedFloat
   ($class:ident, $pyName:literal, $rust:ty) =>
   {
     #[doc = concat!("Явно типизированный FFI-аргумент `", $pyName,
-                    "` — как `arg::<", stringify!($rust), ">()` в Rust.\n\n",
+                    "` — C-тип `", stringify!($rust), "`.\n\n",
                     "Принимает int и float; значение, не влезающее в ", $pyName,
                     ", становится inf (как у ctypes).")]
     #[pyclass(name = $pyName)]
@@ -236,8 +236,8 @@ impl TypedPointer
 // Строковые типы: `String` / `CString` / `RawString`.
 
 /// `CString` — один C-аргумент, `NUL`-терминированный (`const char*`).
-/// 
-/// Явный тип — как литерал `c"..."` в Rust: `NUL`-терминированные параметры
+///
+/// Явный тип для `NUL`-терминированных параметров
 /// (`strlen`, `strcmp`, `printf`-fmt).
 /// 
 /// Голый `str` уходит в `String` (`ptr`+`len`); сюда же идёт `ctypes` `c_char_p`.
@@ -323,8 +323,9 @@ impl TypedRawString
 /// 
 /// Один питоновский аргумент разворачивается в два C-аргумента силами
 /// `chillffi` (`Value::String`). Голый `str` в `.arg()` маппится сюда же
-/// (как `&str` в Rust): `lib.call("strnlen").arg("hello world")` вместо
-/// ручного `arg(mem).arg(len)`. Явный тип — когда вид типа нужен в вызове.
+/// `lib.call("strnlen").arg("hello world")` вместо ручного `arg(mem).arg(len)`.
+/// 
+/// Явный тип — когда вид типа нужен в вызове.
 ///
 /// Только `str` (`utf8`): произвольные байты — это `RawString`/`Memory`.
 #[pyclass(name = "String")]
@@ -443,7 +444,7 @@ pub fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiTyp
 /// - Ненулевые `'P'`, `_Pointer` и `byref()`: адрес хоста в `Zygote clone` невалиден (изоляция);
 /// 
 /// - `Array` и `Structure`: упаковка — через `Memory`, структуры по значению — `chillffi.StructValue([...])`.
-pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
+pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult< Option<FfiArgValue> >
 {
   // -----------------------------------------------------------------------------------------------
   // `_type_` есть у инстансов `ctypes._SimpleCData` (унаследован от класса).
@@ -563,7 +564,7 @@ pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 }
 
 /// Не `_SimpleCData`: `byref()`, `Array`, `Structure`, `POINTER(...)` — свой разбор.
-fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
+fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult< Option<FfiArgValue> >
 {
   // -----------------------------------------------------------------------------------------------
   // `byref(obj)` — `CArgObject`: указатель на память хоста, в `Zygote clone` невалиден.

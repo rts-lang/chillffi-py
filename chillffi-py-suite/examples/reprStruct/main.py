@@ -29,6 +29,7 @@ from platformData import ( # noqa: E402
 #
 # `_fields_` фиксируется при определении класса — формы задаются условно,
 # как два `#[cfg(unix)]`/`#[cfg(windows)]`-варианта `struct Clock` в Rust.
+#
 if FileTimeUnixEpoch is None:
   class Clock(ctypes.Structure):
     _fields_ = [("secs", ctypes.c_int64), ("nanos", ctypes.c_long)]
@@ -77,6 +78,7 @@ def manualByteParsing() -> None:
 # Здесь `mem.readStruct(Clock)`: читаются только байты, которые нужны типу
 # (`ctypes.sizeof(Clock)`, как `size_of::<T>()` в Rust), размер блока
 # проверяется с тем же текстом ошибки.
+#
 def readStructRemovesManualParsing() -> None:
   with chillffi.Scope() as scope:
     clockLib: chillffi.Library = scope.load(TimeLibPath)
@@ -114,6 +116,7 @@ def writeThenReadStructRoundtrip() -> None:
 #
 # Rust-тест `readStructBufferTooSmall`: буфер меньше `size_of::<T>`
 # отказывается читать — проверка на стороне обвязки.
+#
 def readStructBufferTooSmall() -> None:
   refused: str | None = None
   with chillffi.Scope() as scope:

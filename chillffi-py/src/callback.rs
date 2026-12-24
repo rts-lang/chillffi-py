@@ -249,7 +249,8 @@ pub fn parseCallbackSignature(signature: &str) -> PyResult<CallbackSignature>
 /// кладёт в аргументы, валидны в пространстве `Zygote clone` — тело разыменовывает
 /// их `ctypes`-ом.
 ///
-/// Ограничения (аналог `captures строго Copy` в `chillffi`):
+/// Ограничения захватов:
+/// 
 /// - Без `free`-переменных (`co_freevars` пуст) — захваты через default-args
 ///   или глобальные имена уровня модуля (снимок `co_names ∩ __globals__`
 ///   уезжает `pickle`-ом);
@@ -757,9 +758,8 @@ fn runCallbackPython(
           Ok(repr)
         }
         Err(err) =>
-        {
-          // Исключение Python тела: `traceback` в `stderr` `Zygote clone`
-          // (виден на терминале), затем ошибка уходит как `CallbackPanicked` ⟶ `FFIError` на хосте. todo CallbackPanicked нет в py
+        { // Исключение Python тела: `traceback` в `stderr` `Zygote clone`
+          // (виден на терминале), далее паника ⟶ `RuntimeError` на хосте.
           err.print(py);
           Err(format!("python callback failed: {err}."))
         }
@@ -780,7 +780,7 @@ fn runCallbackPython(
 /// Типизированный вход для `ErasedCallable::fromStateAndFn` — тип результата
 /// фиксируется в `pyCallbackDecode` по `returnType`.
 /// 
-/// Паника ловится `catch_unwind` в трэмполине `chillffi` ⟶ `CallbackPanicked` ⟶ `FFIError`. todo CallbackPanicked нет в py
+/// Паника ловится `catch_unwind` в трэмполине `Zygote clone` ⟶ `RuntimeError` на хосте.
 fn callPyCallback<T: chillffi::ffi::types::primitive::FfiPrimitive + PyCallbackResult>(
   state: &PyCallbackState,
   args: &DynamicList

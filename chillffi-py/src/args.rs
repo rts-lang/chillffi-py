@@ -28,7 +28,6 @@ pub enum FfiArgValue
   // todo Здесь вопрос `None` должжен быть или нет. В самом `chillffi` он есть, поэтому
   //  например его использует RTS для работы. Поэтому я думаю, что и Python это может быть
   //  важно. Например для проверок или получения значений `None`.
-  //  Описание будет:
   //  `Just an empty value.`
   
   // -----------------------------------------------------------------------------------------------
@@ -120,6 +119,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   // Структура по значению (`chillffi.StructValue([...])`) ⟶ `Value::Struct`.
   //
   // Вложенные структуры — рекурсивно (поля уже сконвертированы в `#[new]`).
+  //
   else if let Ok(structRef) = object.cast::<crate::structs::PyStructValue>() {
     return Ok(FfiArgValue::Struct(structRef.borrow().fields.clone()));
   }
@@ -165,6 +165,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   // Ширина от значения не зависит: маленький `int` — тоже 64 бита.
   //
   // Своя ширина — только через явный тип: `chillffi.I32(...)`, `chillffi.F32(...)`.
+  //
   else if object.is_instance_of::<pyo3::types::PyInt>() {
     return match object.extract::<i64>()
     {
@@ -185,12 +186,13 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
 
   // -----------------------------------------------------------------------------------------------
   
-  // `str` ⟶ `String` (`ptr`+`len`): один питоновский аргумент, `Zygote clone` развернёт в два
-  // C-аргумента (`const char*`, `size_t`) — как `&str` в Rust (`Value::String`).
+  // `str` ⟶ `String` (`ptr`+`len`): один питоновский аргумент,
+  // `Zygote clone` развернёт в два C-аргумента (`const char*`, `size_t`).
   //
   // `NUL` внутри легален: длина идёт рядом, `NUL`-терминация не требуется.
   //
   // `NUL`-терминированные параметры — явно `chillffi.CString(...)` (ветка выше).
+  //
   else if let Ok(s) = object.extract::<String>() {
     return Ok(FfiArgValue::String(s));
   }
@@ -241,13 +243,19 @@ macro_rules! pushTyped
 }
 
 /// Приклеивает один аргумент к `CallBuilder` через typed `.arg::<T>()`.
-pub fn pushArg<'a, 'g>(builder: CallBuilder<'a, 'g>, arg: &FfiArgValue) -> CallBuilder<'a, 'g>
+pub fn pushArg<'a, 'g>(
+  builder: CallBuilder<'a, 'g>,
+  arg: &FfiArgValue
+) -> CallBuilder<'a, 'g>
 {
   pushTyped!(builder, arg)
 }
 
 /// Тот же `pushArg` для вариативной части вызова.
-pub fn pushVariadicArg<'a, 'g>(builder: VariadicCallBuilder<'a, 'g>, arg: &FfiArgValue) -> VariadicCallBuilder<'a, 'g>
+pub fn pushVariadicArg<'a, 'g>(
+  builder: VariadicCallBuilder<'a, 'g>,
+  arg: &FfiArgValue
+) -> VariadicCallBuilder<'a, 'g>
 {
   pushTyped!(builder, arg)
 }

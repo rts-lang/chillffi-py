@@ -24,7 +24,7 @@ use pyo3::types::{PyAny, PyBool};
 use crate::error::toPyErr;
 // =================================================================================================
 
-/// Форма раскладки вложенной структуры — аналог `Type::structure([...])` в Rust.
+/// Форма раскладки вложенной структуры.
 ///
 /// Скаляры в списке формы — классы нашего типа (`chillffi.I32`,
 /// `chillffi.Pointer`, ...), вложенное — `chillffi.Structure([...])`.
@@ -76,9 +76,9 @@ impl PyStructure
 // =================================================================================================
 
 /// Рекурсивный repr: `chillffi.Structure([chillffi.I32, ...])`.
-fn typeRepr(t: &FfiType) -> String
+fn typeRepr(ffiType: &FfiType) -> String
 {
-  match t
+  match ffiType
   {
     FfiType::Struct(fields) => format!(
       "chillffi.Structure([{}])",
@@ -93,7 +93,7 @@ fn typeRepr(t: &FfiType) -> String
 /// 
 /// Скаляр — класс нашего типа (`chillffi.I32`, `chillffi.Pointer`), вложенная
 /// структура — `chillffi.Structure([...])`.
-pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
+pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult< Vec<FfiType> >
 {
   let mut shape: Vec<FfiType> = Vec::new();
   for item in object.try_iter()?
@@ -125,12 +125,10 @@ pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
 // =================================================================================================
 
 /// Структура: по значению в `.arg()` и результат `.resultStruct([...])` /
-/// `scope.readDynamicStruct(...)` — один класс, как в ядре (`DynamicList` и
-/// `StructValue` там — одна representation).
+/// `scope.readDynamicStruct(...)` возвращает тот же класс.
 ///
 /// Построение — список полей, типы inferred из значений (`StructValue::new`
-/// в Rust: `Arg::from(10i32)` здесь `chillffi.I32(10)` — голый `int` ушёл бы
-/// как `i64` и сломал бы ABI-классификацию):
+/// `chillffi.I32(10)`: голый `int` ушёл бы как `i64` и сломал бы ABI-классификацию):
 ///
 /// ```python
 /// point = chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])
@@ -138,9 +136,8 @@ pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult<Vec<FfiType>>
 /// ```
 ///
 /// Поле-указатель — `chillffi.Pointer(...)` с адресом `Zygote clone` (`Memory.address()`
-/// или адрес, вернувшийся от C). Строка-поле — `chillffi.CString(...)`/
-/// `bytes` (один указатель); голый `str` (ptr+len, два C-аргумента) полем
-/// быть не может — как в Rust (`Value::String cannot be a field`).
+/// или адрес, вернувшийся от C). Строка-поле — `chillffi.CString(...)`/ `bytes` (один указатель);
+/// голый `str` (`ptr`+`len`, два C-аргумента) полем быть не может.
 ///
 /// Чтение — по индексу: `out.get(0)`, вложенное — `out.getStruct(0)`,
 /// размер — `len(out)` / `out.isEmpty()`.
@@ -154,7 +151,7 @@ pub struct PyStructValue
 
   /// Готовые Python-значения — только у полученного
   /// (`.readDynamicStruct()`/`.resultStruct()`). `.get()`/`.getStruct()` читают их.
-  values: Option<Vec<Py<PyAny>>>
+  values: Option< Vec<Py<PyAny>> >
 }
 
 #[pymethods]
@@ -187,9 +184,9 @@ impl PyStructValue
   }
 
   /// Поле по индексу (прочитанное значение: `int`/`float`/`bool`/`адрес`/`StructValue`).
-  fn get(&self, py: Python<'_>, index: isize) -> PyResult<Py<PyAny>>
+  fn get(&self, py: Python<'_>, index: isize) -> PyResult< Py<PyAny> >
   {
-    let values: &Vec<Py<PyAny>> = self.received()?;
+    let values: &Vec< Py<PyAny> > = self.received()?;
     match values.get(indexMax(index, values.len())?)
     {
       Some(value) => Ok(value.clone_ref(py)),
@@ -198,9 +195,9 @@ impl PyStructValue
   }
 
   /// Вложенное поле-структура по индексу (`.getStruct()` ядра).
-  fn getStruct(&self, py: Python<'_>, index: isize) -> PyResult<Py<Self>>
+  fn getStruct(&self, py: Python<'_>, index: isize) -> PyResult< Py<Self> >
   {
-    let values: &Vec<Py<PyAny>> = self.received()?;
+    let values: &Vec< Py<PyAny> > = self.received()?;
     let i: usize = indexMax(index, values.len())?;
     match values.get(i)
     {
@@ -250,13 +247,13 @@ impl PyStructValue
 
 // =================================================================================================
 
-/// Индекс с проверкой границ (отрицательные — как в ядре: out of bounds).
+/// Индекс с проверкой границ (отрицательные: `out of bounds`).
 fn indexMax(index: isize, len: usize) -> PyResult<usize>
 {
-  if index < 0 || index as usize >= len
-  {
+  if index < 0 || index as usize >= len {
     return Err(boundError(index, len));
   }
+  
   Ok(index as usize)
 }
 
@@ -279,7 +276,7 @@ pub fn structValueToPython(
   py: Python<'_>,
   structValue: &FfiStructValue,
   shape: &[FfiType]
-) -> PyResult<Py<PyAny>>
+) -> PyResult< Py<PyAny> >
 {
   let fields: Vec<FfiArgValue> = structFields(structValue, shape)?;
   let mut values: Vec<Py<PyAny>> = Vec::with_capacity(shape.len());
@@ -383,7 +380,9 @@ pub fn structValueToPython(
 
 /// FFI-поля прочитанной структуры, восстановленные по форме (ширины — те,
 /// под которыми `Zygote clone` читал): `.arg()` примет её обратно без искажений.
-fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec<FfiArgValue>>
+/// 
+/// todo Тут важна последовательность определения? Если нет, то можно выровнять как у остальных список.
+fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult< Vec<FfiArgValue> >
 {
   let mut fields: Vec<FfiArgValue> = Vec::with_capacity(shape.len());
   for (field, index) in shape.iter().zip(0..)
@@ -418,7 +417,7 @@ fn structFields(structValue: &FfiStructValue, shape: &[FfiType]) -> PyResult<Vec
 
 /// Построенная в Python структура ⟶ `Vec<Arg>` ядра
 /// (для `Scope::writeDynamicStruct` — значения полей там идут списком `Arg`).
-pub fn argsFromPy(values: &Bound<'_, PyAny>) -> PyResult<Vec<chillffi::ffi::types::primitive::Arg>>
+pub fn argsFromPy(values: &Bound<'_, PyAny>) -> PyResult< Vec<chillffi::ffi::types::primitive::Arg> >
 {
   let mut args: Vec<chillffi::ffi::types::primitive::Arg> = Vec::new();
   for item in values.try_iter()?

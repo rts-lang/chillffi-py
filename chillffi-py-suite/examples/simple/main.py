@@ -21,6 +21,7 @@ from platformData import LibcPath, LibmPath # noqa: E402
 # `sqrt` из `libm`: тип результата объявляет финализатор — как
 # `.result::<f64>()` в Rust-примере: из значений аргументов тип возврата
 # не выводится, короткой записи нет.
+#
 def sqrt() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)
@@ -39,6 +40,7 @@ def sqrt() -> None:
 # финализатор (`.result("i32")`), как в Rust-примере `.result::<i32>()`:
 # без явного `i32` отрицательный `-5` читался бы как `4294967291` — старшие биты
 # rax вне `ABI`-контракта.
+#
 def multipleCallsSameScope() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)

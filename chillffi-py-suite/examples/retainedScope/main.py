@@ -32,6 +32,7 @@ from platformData import ( # noqa: E402
 # файла читается из него по смещению `st_size`. И `.load()`, и `.alloc()`, и вызов
 # stat идут в одном `Zygote clone` — pid `Zygote clone` не меняется от вызова к вызову
 # (в Rust это и есть `FFIScope::enter`).
+#
 def retainedScopeAcrossMultipleOperations() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)

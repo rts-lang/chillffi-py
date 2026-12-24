@@ -22,8 +22,11 @@ from platformData import GetPidSymbolName, LibcPath, LibmPath # noqa: E402
 
 # ======================================================================================================================
 
-# Скоуп привязан к потоку: с чужого потока вызов и `.close()` — ошибка, а не вызов
-# в чужой `Zygote clone`. Хозяин при этом продолжает работать, `Zygote clone` цел.
+# Скоуп привязан к потоку: с чужого потока вызов и `.close()` — ошибка,
+# а не вызов в чужой `Zygote clone`.
+# 
+# Хозяин при этом продолжает работать, `Zygote clone` цел.
+#
 def foreignThreadIsRejected() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)

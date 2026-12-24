@@ -29,6 +29,7 @@ from platformData import platformExt # noqa: E402
 # Ширина аргумента: голый `int` уходит `i64`, а C ждёт `int32` — `chillffi.I32` объявляет ширину.
 #
 # `neg32`: `int32`-аргумент и `int32`-результат; `roll8`: `uint8`.
+#
 def typedWidths() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
@@ -93,7 +94,8 @@ def typedFloatBool() -> None:
 #
 # - `RawString`.
 #
-# `countBytes`/`firstByte`: `(const char*, size_t)` из одного `chillffi.String`.
+# `countBytes`/`firstByte`: один `chillffi.String` — `ptr` + `len`.
+#
 def typedStrings() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
@@ -195,6 +197,7 @@ def ctypesInterop() -> None:
 # Границы: свои типы проверяют диапазон; `ctypes`-адреса хоста отклоняются.
 #
 # `I8(300)` — ошибка диапазона; `c_void_p`(адрес хоста) — ошибка изоляции.
+#
 def boundaries() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(TypedDir)
@@ -238,6 +241,7 @@ def boundaries() -> None:
 # Опечатки в типе и загрузка модуля.
 #
 # Типы есть, `repr`-ы осмысленные, `.result()` ловит незнакомые токены.
+#
 def moduleSurface() -> None:
   assert chillffi.I32(-7).value == -7 and int(chillffi.U8(255)) == 255
   assert chillffi.F32(2.5).value == 2.5 and chillffi.Bool(True).value is True

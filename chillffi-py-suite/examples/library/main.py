@@ -31,9 +31,8 @@ def loadCallAndPath() -> None:
 
 # Явный `.unload()` — проброс `Library::unload`: хэндл забирается, дальше им пользоваться нельзя.
 #
-# Rust: `libm.unload()` забирает `self` — дальше `libm` это ошибка компиляции.
+# После `libm.unload()` любое обращение — `RuntimeError`.
 #
-# В Python компилятора нет, то же самое — `RuntimeError` на любом обращении.
 def explicitUnload() -> None:
   def assertUnloaded(what, action) -> None:
     try:
