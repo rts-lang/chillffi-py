@@ -20,7 +20,7 @@ import sys
 
 # ======================================================================================================================
 
-# Rust-макрос `platformExt!("libX")` ⟶ `libX.so` / `libX.dylib` / `libX.dll`.
+# `platformExt("libX")` ⟶ `libX.so` / `libX.dylib` / `libX.dll`.
 def platformExt(name):
   if sys.platform == "darwin":
     return name + ".dylib"
@@ -157,7 +157,7 @@ elif sys.platform in ("win32", "cygwin"):
 else:
   raise RuntimeError(f"`chillffi-py` tests: unsupported platform `{sys.platform}`.")
 
-# Константы наружу — как `use crate::platform::...` в Rust-примерах.
+# Константы наружу.
 IsWindows = Current.IsWindows
 
 LibcPath = Current.LibcPath

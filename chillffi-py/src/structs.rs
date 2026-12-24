@@ -127,8 +127,8 @@ pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult< Vec<FfiType> >
 /// Структура: по значению в `.arg()` и результат `.resultStruct([...])` /
 /// `scope.readDynamicStruct(...)` возвращает тот же класс.
 ///
-/// Построение — список полей, типы inferred из значений (`StructValue::new`
-/// `chillffi.I32(10)`: голый `int` ушёл бы как `i64` и сломал бы ABI-классификацию):
+/// Построение — список полей, типы inferred из значений
+/// (`chillffi.I32(10)`: голый `int` ушёл бы как `i64` и сломал бы ABI-классификацию):
 ///
 /// ```python
 /// point = chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])

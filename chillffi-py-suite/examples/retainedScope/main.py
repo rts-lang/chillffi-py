@@ -1,8 +1,7 @@
 """
 Здесь примеры удерживаемого `scope`.
 
-`FFIScope::enter` — то же самое, что `ffi!`, но жизненным циклом скоупа
-управляешь сам. В Python аналог — блок `with chillffi.Scope() as scope:`:
+Жизненным циклом скоупа управляет блок `with chillffi.Scope() as scope:`:
 внутри блока живёт один `Zygote clone` (Scope Retention), снаружи — следующий.
 """
 # ======================================================================================================================
@@ -28,10 +27,11 @@ from platformData import ( # noqa: E402
 
 # Один `scope` — несколько операций.
 #
-# `stat("/etc/hostname")` через libc: out-параметр в буфере `Zygote clone`, размер
-# файла читается из него по смещению `st_size`. И `.load()`, и `.alloc()`, и вызов
-# stat идут в одном `Zygote clone` — pid `Zygote clone` не меняется от вызова к вызову
-# (в Rust это и есть `FFIScope::enter`).
+# `stat("/etc/hostname")` через `libc`: out-параметр в буфере `Zygote clone`, размер
+# файла читается из него по смещению `st_size`.
+# 
+# И `.load()`, и `.alloc()`, и вызов `stat` идут в одном `Zygote clone` —
+# `pid` `Zygote clone` не меняется от вызова к вызову.
 #
 def retainedScopeAcrossMultipleOperations() -> None:
   with chillffi.Scope() as scope:
@@ -40,8 +40,7 @@ def retainedScopeAcrossMultipleOperations() -> None:
     clonePid: int = getattr(libc, GetPidSymbolName).result("i32")
 
     statMem: chillffi.Memory = scope.alloc(StatSize)
-    # Rust: `EtcHostnameCString` — литерал `c"..."` (`&CStr`, один `NUL`-указатель);
-    # в Python та же семантика — явный `chillffi.CString(str)` (голый `str` — `String`, `ptr`+`len`).
+    # Явный `chillffi.CString(str)` — один `NUL`-указатель (голый `str` — `String`, `ptr`+`len`).
     result: int = getattr(libc, StatSymbolName).arg(chillffi.CString(EtcHostnameCString)).arg(statMem).result("i32")
     assert result == 0, f"`stat()` returned {result}"
 

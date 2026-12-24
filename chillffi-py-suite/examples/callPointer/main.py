@@ -8,8 +8,7 @@
 в `Zygote clone` невалидны), только через FFI в `Zygote clone`.
 
 Возвращает тот же `CallBuilder`, что и `lib.имя`; тип результата объявляет
-финализатор. Дальше обычная цепочка, `errno` сводится в неё же: `callPointer`
-билдера нет — `errno` там отдельный метод, здесь всё сводится на одну цепочку):
+финализатор. Дальше обычная цепочка, `errno` тоже входит в неё:
 
   scope.pointer(addr).arg(...).result()         ~ `Scope::callvPointer` (`void`)
   scope.pointer(addr).arg(...).result("i32")    ~ `Scope::callPointer::<i32>`
@@ -34,7 +33,7 @@ HandlerAddress: int = 0
 # ======================================================================================================================
 # Вызов по адресу, который вернул `signal()`.
 
-# Rust: `println!` внутри замыкания — печать из `Zygote clone` доходит до хоста (stderr).
+# Печать из `Zygote clone` доходит до хоста (`stderr`).
 def signalHandlerBody(signum: int) -> None:
   import sys
   # На Windows stderr `Zygote clone` может быть недоступен: исключение из `write` стало бы
@@ -44,10 +43,8 @@ def signalHandlerBody(signum: int) -> None:
   except OSError:
     pass
 
-# Rust: `callback!(scope, |signum: i32|)` ⟶ `libc.signal.arg(SignalNumber).arg(handler)`,
-# затем `libc.signal.arg(SignalNumber).arg(Pointer(0)).result(Pointer)` возвращает адрес
-# прежнего обработчика, и `scope.pointer(old).arg(SignalNumber).result()` зовёт
-# его напрямую.
+# `signal()` возвращает адрес прежнего обработчика,
+# и `scope.pointer(old).arg(SignalNumber).result()` зовёт его напрямую.
 def callPointerOnSignalReturnedHandler() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
@@ -74,7 +71,7 @@ def callPointerOnSignalReturnedHandler() -> None:
 # ======================================================================================================================
 # Тот же адрес + запись в память `Zygote clone`.
 
-# Rust: `unsafe{ *(addr as *mut i32) = signum; }` — deref в `Zygote clone`.
+# Запись по адресу в `Zygote clone`.
 def roundtripHandler(signum: int) -> None:
   import ctypes
   ctypes.c_int.from_address(HandlerAddress).value = signum

@@ -3,7 +3,7 @@
 
 Динамические структуры: раскладка задаётся в рантайме списком классов
 (`chillffi.I32`, `chillffi.Pointer`, ...) и `chillffi.Structure([...])`,
-Rust-типа (и питоновского класса раскладки) не требуется.
+отдельного класса раскладки не требуется.
 
 Размер, смещения и выравнивание считает `Zygote clone` той же `ABI`-математикой `libffi`,
 что и вызовы:
@@ -37,11 +37,10 @@ DynamicDir: str = os.path.join(TestDir, "dynamicStruct")
 
 # Чтение out-параметра ОС (структура timespec) по форме, известной в рантайме.
 #
-# Rust: `Scope::readDynamicStruct(mem.address(), &[Type::I64, Type::I64])`.
-#
 # Форма — список классов (`chillffi.I32`, ...); поля возвращаются тем типом, под которым
-# их прочитал `Zygote clone` (`fields.get(0)` ⟶ int). Без `struct.Struct`: раскладку
-# и смещения считает движок ядра.
+# их прочитал `Zygote clone` (`fields.get(0)` ⟶ int).
+# 
+# Без `struct.Struct`: раскладку и смещения считает движок ядра.
 def readDynamicStruct() -> None:
   with chillffi.Scope() as scope:
     clockLib: chillffi.Library = scope.load(TimeLibPath)
@@ -73,8 +72,6 @@ def readDynamicStruct() -> None:
 # Структура как аргумент вызова.
 #
 # C: `struct Data { int size; int *values; }; void process(struct Data *data);`
-#
-# Rust: `Scope::allocStruct(&dataShape)` + `Scope::writeDynamicStruct(...)`.
 #
 # Размер структуры не считается на вызывающем: его отдаёт `Zygote clone`
 # (`ABI`-математика, `4` байта `int` + `4` байта выравнивания + `8` байт указателя = `16` на x86_64).
@@ -111,9 +108,8 @@ def structAsCallParameter() -> None:
 #
 # C: `struct Data { int size; int *values; }; struct Data *process(void);`
 #
-# Rust: `Scope::readDynamicStruct(dataPtr, &[Type::I32, Type::Pointer])` —
-# тот же движок читает структуру по указателю, вернувшемуся из C; массив
-# значений дочитывается `Scope::readMemory(valuesPtr, size * 4)`.
+# Тот же движок читает структуру по указателю, вернувшемуся из C;
+# массив значений дочитывается `scope.readMemory()`.
 def structAsCallResult() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(DynamicDir)
@@ -144,10 +140,9 @@ def structAsCallResult() -> None:
 
 # Вложенная форма.
 #
-# Rust: `Scope::allocStruct` со вложенным `Type::Struct` — движок раскладки
-# сам считает размер с учётом выравнивания (`ffi_get_struct_offsets`).
+# Движок раскладки сам считает размер с учётом выравнивания (`ffi_get_struct_offsets`).
 #
-# Вложенность задаётся `chillffi.Structure([...])` (аналог `Type::structure([...])` в Rust). 
+# Вложенность задаётся `chillffi.Structure([...])`.
 # 
 # Вложенное поле читается `.getStruct()`, скаляры внутри него — обычным `.get()`.
 #

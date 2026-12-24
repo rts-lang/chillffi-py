@@ -1,11 +1,10 @@
 """
 Здесь примеры типизированного доступа к буферу.
 
-Типизированный доступ к буферу: `.readStruct()` / `.writeStruct()` в Rust
-(`#[repr(C)]` + `Pod`), здесь — те же методы на `Memory`, а роль
-`#[repr(C)]`-типа играет подкласс `ctypes.Structure` (`_fields_` — та же
-декларация C-раскладки; раскладку считает `ctypes` по правилам C ABI,
-`from_buffer_copy` — аналог `pod_read_unaligned`).
+Методы `.readStruct()` / `.writeStruct()` на `Memory`.
+
+Тип задаёт подкласс `ctypes.Structure` (`_fields_` — декларация C-раскладки;
+раскладку считает `ctypes` по правилам C ABI, `from_buffer_copy` переинтерпретирует байты).
 """
 # ======================================================================================================================
 
@@ -24,11 +23,11 @@ from platformData import ( # noqa: E402
   TimeSymbolName,
 )
 
-# Разбор `timespec: { time_t tv_sec; long tv_nsec; }` — `#[repr(C)] Clock`
-# в Rust: раскладку декларирует `ctypes` (`c_long` = `64` бита на `unix LP64`).
+# Разбор `timespec: { time_t tv_sec; long tv_nsec; }`: раскладку декларирует
+# `ctypes` (`c_long` = `64` бита на `unix LP64`).
 #
 # `_fields_` фиксируется при определении класса — формы задаются условно,
-# как два `#[cfg(unix)]`/`#[cfg(windows)]`-варианта `struct Clock` в Rust.
+# по платформам.
 #
 if FileTimeUnixEpoch is None:
   class Clock(ctypes.Structure):
@@ -74,10 +73,8 @@ def manualByteParsing() -> None:
 
 # То же самое через `.readStruct()` — без ручного разбора байт.
 #
-# Rust: `mem.readStruct::<Clock>()` — раскладку берёт из `#[repr(C)]` `POD`.
-# Здесь `mem.readStruct(Clock)`: читаются только байты, которые нужны типу
-# (`ctypes.sizeof(Clock)`, как `size_of::<T>()` в Rust), размер блока
-# проверяется с тем же текстом ошибки.
+# `mem.readStruct(Clock)`: читаются только байты, которые нужны типу
+# (`ctypes.sizeof(Clock)`), размер блока проверяется.
 #
 def readStructRemovesManualParsing() -> None:
   with chillffi.Scope() as scope:
@@ -114,7 +111,7 @@ def writeThenReadStructRoundtrip() -> None:
 
 # Недостаточно большой буфер — ошибка с текстом ядра.
 #
-# Rust-тест `readStructBufferTooSmall`: буфер меньше `size_of::<T>`
+# `readStructBufferTooSmall`: буфер меньше размера типа
 # отказывается читать — проверка на стороне обвязки.
 #
 def readStructBufferTooSmall() -> None:

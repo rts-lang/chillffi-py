@@ -81,8 +81,6 @@ def callErrnoDirectCall() -> None:
 # `.setReadErrno(true)` на скоупе — каждый вызов в блоке захватывает `errno`,
 # пока вызов не перебил флаг сам.
 # 
-# Rust: `scope.setReadErrno(true)` + `Scope::lastErrno()`.
-# 
 # Приоритет политики:
 #
 # - Per-call (`.errno()`/`.noErrno()`) >
@@ -127,9 +125,7 @@ def scopeErrno() -> None:
 
 # Глобальный `setGlobalReadErrno(true)` — нижний уровень политики.
 #
-# Rust: `chillffi::errnoPolicy::setGlobalReadErrno(true)`;
-# `chillffi.setGlobalReadErrno(enabled)` — глобальный дефолт, настройка
-# процесса (как в ядре).
+# `chillffi.setGlobalReadErrno(enabled)` — глобальный дефолт, настройка процесса.
 # 
 # Голый вызов — без `.errno()`/`.noErrno()` и скоупа без `.setReadErrno()` —
 # наследует его; оба верхних уровня перебивают глобальный в обе стороны.
@@ -229,9 +225,10 @@ def globalErrno() -> None:
 # ======================================================================================================================
 
 # Windows: тот же `.errno()` захватывает `GetLastError` ⟶ `scope.lastOsError()`.
+#
 # На Unix метода нет — функция не вызывается.
 #
-# Rust: `Scope::lastOsError()` (канал `GetLastError`, только Windows).
+# `scope.lastOsError()`: канал `GetLastError`, только Windows.
 #
 def callOsError() -> None:
   with chillffi.Scope() as scope:

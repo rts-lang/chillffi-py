@@ -49,7 +49,7 @@ def rustOwnedInput() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
     # `NUL`-терминированный параметр `strlen` — явный `chillffi.CString`
-    # (как `c"..."` в Rust; голый `str` был бы `String` = ptr+len, два C-аргумента).
+    # (голый `str` был бы `String` = `ptr+len`, два C-аргумента).
     length: int = libc.strlen.arg(chillffi.CString("hello from rust")).result("usize")
 
   assert length == 15, f"`strlen` != 15 ({length})"
@@ -70,10 +70,12 @@ def chillffiAllocation() -> None:
     libc: chillffi.Library = scope.load(LibcPath)
 
     # `int pipefd[2];` — out-параметр, который заполняет `pipe()`.
+    #
     # Имена символов платформозависимы (Windows: `_pipe`) — берём из `platformData`.
+    #
     pipe = getattr(libc, PipeSymbolName)
     fdsMem: chillffi.Memory = scope.alloc(8)
-    # Rust: `#[cfg(windows)]` — `_pipe(int *pfds, unsigned psize, int textmode)`:
+    # Windows: `_pipe(int *pfds, unsigned psize, int textmode)`:
     # размер буфера и режим (`_O_BINARY`) обязательны, иначе `CRT` падает (fast fail).
     if IsWindows:
       result: int = pipe.arg(fdsMem).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result("i32")
@@ -88,7 +90,7 @@ def chillffiAllocation() -> None:
     # Второй буфер, который мы тоже владеем — C пишет в него через `read()`.
     bufMem: chillffi.Memory = scope.alloc(2)
 
-    # Rust: `.arg::<usize>(2)` на unix, `.arg::<u32>(2)` на Windows (`_read`/`_write` берут `unsigned`).
+    # Unix: `usize`, Windows: `u32` (`_read`/`_write` берут `unsigned`).
     count = chillffi.U32(2) if IsWindows else 2
     getattr(libc, WriteSymbolName).arg(writeFd).arg(b"hi").arg(count).result()
     getattr(libc, ReadSymbolName).arg(readFd).arg(bufMem).arg(count).result()
@@ -136,12 +138,10 @@ def chillffiAlignedAllocation() -> None:
 # `Memory` тут нет и автоматического освобождения не будет — владение
 # остаётся за аллокатором C, пока блок не отпущен явно.
 #
-# Rust: `Scope::readMemory` / `Scope::writeMemory` / `Scope::free`;
-#
-# Python: `scope.readMemory(addr, n)` / `scope.writeMemory(addr, bytes)` /
-# `scope.free(addr)` — тот же набор по произвольному адресу `Zygote clone`
-# (`Memory.read()`/`write()` работает только по своему блоку). Адрес —
-# из пространства `Zygote clone` (то, что вернул `strdup`), передаётся как `int`.
+# `scope.readMemory(addr, n)` / `scope.writeMemory(addr, bytes)` / `scope.free(addr)` —
+# тот же набор по произвольному адресу `Zygote clone` (`Memory.read()`/`write()` работает только по своему блоку).
+# 
+# Адрес — из пространства `Zygote clone` (то, что вернул `strdup`), передаётся как `int`.
 #
 def cAllocationWeFree() -> None:
   with chillffi.Scope() as scope:
@@ -152,17 +152,16 @@ def cAllocationWeFree() -> None:
     ptr: int = strdup.arg(chillffi.CString("owned by C")).result("usize")
     assert ptr != 0, "`strdup` returned null."
 
-    # Читаем байты, не забирая владение аллокацией (`Scope::readMemory` в Rust).
+    # Читаем байты, не забирая владение аллокацией.
     bytesOut: bytes = scope.readMemory(ptr, 10)
     assert bytesOut == b"owned by C", f"unexpected bytes: {bytesOut!r}."
 
-    # Опциональная мутация через тот же канал (`Scope::writeMemory` в Rust).
+    # Опциональная мутация через тот же канал.
     scope.writeMemory(ptr, b"OWNED BY C")
     after: bytes = scope.readMemory(ptr, 10)
     assert after == b"OWNED BY C", f"unexpected bytes: {after!r}."
 
-    # Ручное освобождение — мы не аллокатор, `Drop` нам не поможет
-    # (`Scope::free` в Rust).
+    # Ручное освобождение — мы не аллокатор, `Drop` нам не поможет.
     scope.free(ptr)
 
   print("ok: C alloc, we free   — `strdup` + `.readMemory()`/`.writeMemory()`/`.free()`, bytes =", bytesOut)

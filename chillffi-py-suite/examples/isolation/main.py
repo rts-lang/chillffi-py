@@ -48,7 +48,7 @@ def abortIsContained() -> None:
 
 # После двух упавших `Zygote clone` обычный блок `with` всё ещё работает:
 # новый `with`-блок = новый `Zygote clone`, упавший `Zygote clone` из прошлого
-# блока не тянет за собой остальное (в Rust это отдельный `ffi!`-блок).
+# блока не тянет за собой остальное.
 def runtimeSurvivesAfterCrash() -> None:
   with chillffi.Scope() as scope:
     libm: chillffi.Library = scope.load(LibmPath)

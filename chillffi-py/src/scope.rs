@@ -574,9 +574,8 @@ impl Scope
     }).map_err(toPyErr)?.map_err(toPyErr)
   }
 
-  /// `chillffi` `Scope::free` (статический в Rust) — освобождает блок по
-  /// адресу: аллокация C (`strdup`, `malloc`), на которую у нас нет `Memory`
-  /// и RAII.
+  /// `chillffi` `Scope::free` (статический) — освобождает блок по адресу:
+  /// аллокация C (`strdup`, `malloc`), на которую у нас нет `Memory` и RAII.
   /// 
   /// Блоки `scope.alloc()`/`.allocStruct()` освобождаются сами
   /// (`Memory.drop`), явный `.free()` — для чужих аллокаций.
