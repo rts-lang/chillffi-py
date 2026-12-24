@@ -46,7 +46,7 @@ def typedWidths() -> None:
     except RuntimeError as error:
       shortError = str(error)
 
-    # Явный тип аргумента и результата: `.arg::<i32>(7)`, `.result::<i32>()`.
+    # Явный тип аргумента и результата: `.arg(chillffi.I32(7))`, `.result("i32")`.
     typedResult: int = libtyped.neg32.arg(chillffi.I32(7)).result(chillffi.I32)
 
     # `uint8`: `255 + 1 = 0` ровно потому, что аргумент ушёл как `u8`.

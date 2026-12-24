@@ -10,9 +10,11 @@
 Возвращает тот же `CallBuilder`, что и `lib.имя`; тип результата объявляет
 финализатор. Дальше обычная цепочка, `errno` тоже входит в неё:
 
-  scope.pointer(addr).arg(...).result()         ~ `Scope::callvPointer` (`void`)
-  scope.pointer(addr).arg(...).result("i32")    ~ `Scope::callPointer::<i32>`
-  scope.pointer(addr).arg(...).errno().result() ~ `Scope::callPointerErrno`
+  - `scope.pointer(addr).arg(...).result()`;
+
+  - `scope.pointer(addr).arg(...).result("i32")`;
+
+  - `scope.pointer(addr).arg(...).errno().result()`.
     (`errno` читается `scope.lastErrno()`)
 """
 # ======================================================================================================================

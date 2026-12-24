@@ -81,7 +81,7 @@ macro_rules! typedFloat
   ($class:ident, $pyName:literal, $rust:ty) =>
   {
     #[doc = concat!("Явно типизированный FFI-аргумент `", $pyName,
-                    "` — C-тип `", stringify!($rust), "`.\n\n",
+                    "` — тип `", stringify!($rust), "`.\n\n",
                     "Принимает int и float; значение, не влезающее в ", $pyName,
                     ", становится inf (как у ctypes).")]
     #[pyclass(name = $pyName)]

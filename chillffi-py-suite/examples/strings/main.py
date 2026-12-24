@@ -19,11 +19,8 @@ from platformData import LibcPath # noqa: E402
 
 # ======================================================================================================================
 
-# `String`/`&str` ⟶ указатель + длина.
-#
 # Голый `str` маппится в `String` (`ptr`+`len`), что и есть сигнатура `strnlen(s, len)`:
 # один питоновский аргумент, `Zygote clone` разворачивает его в два C-аргумента.
-#
 def string() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
@@ -34,11 +31,8 @@ def string() -> None:
 
 # ======================================================================================================================
 
-# `CString`/`&CStr` ⟶ один `\0`-терминированный указатель.
-#
-# Нужен явный `chillffi.CString(...)`: голый `str` — это `String` (`ptr`+`len`),
+# `chillffi.CString(...)`: голый `str` — это `String` (`ptr`+`len`),
 # а `strlen` принимает один указатель.
-#
 def cString() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
@@ -49,10 +43,7 @@ def cString() -> None:
 
 # ======================================================================================================================
 
-# `Vec<u8>`/`&[u8]` ⟶ сырой указатель.
-#
 # `bytes` ⟶ `RawString`: один C-аргумент (указатель на байты), без авто-`NUL` и без длины.
-#
 def rawString() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
