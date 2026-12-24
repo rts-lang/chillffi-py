@@ -1,5 +1,5 @@
 """
-`dynamicStruct` — зеркало` chillffi/examples/dynamicStruct/main.rs`.
+Здесь примеры динамических структур.
 
 Динамические структуры: раскладка задаётся в рантайме списком классов
 (`chillffi.I32`, `chillffi.Pointer`, ...) и `chillffi.Structure([...])`,

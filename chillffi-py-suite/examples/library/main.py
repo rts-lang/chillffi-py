@@ -1,5 +1,5 @@
 """
-`library` — зеркало `chillffi/examples/library/main.rs.`
+Здесь примеры работы с `Library`.
 
 `Library`: `.load()`, `.path()`, `.unload()` и ошибки загрузки/поиска символа.
 """

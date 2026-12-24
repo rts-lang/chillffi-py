@@ -1,5 +1,5 @@
 """
-`errno` — зеркало `chillffi/examples/errno/main.rs`.
+Здесь примеры захвата `errno`.
 
 Захват `errno`: на уровне вызова, скоупа и глобально (`chillffi.setGlobalReadErrno()`).
 Приоритет: `вызов` > `скоуп` > `глобальный`.

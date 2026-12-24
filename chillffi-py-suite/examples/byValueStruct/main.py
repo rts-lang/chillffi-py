@@ -1,5 +1,5 @@
 """
-`byValueStruct` — зеркало `chillffi/examples/byValueStruct/main.rs`.
+Здесь примеры структур по значению.
 
 Структуры по значению: передача и возврат C-структур без out-параметра.
 Поля строятся из явных типов (`chillffi.I32(10)` — как `Arg::from(10i32)`
@@ -134,7 +134,7 @@ def nestedStruct() -> None:
       chillffi.F32(1.5),
     ])
 
-    # Форма возврата зеркалит C-определение, включая вложенный `Point`.
+    # Форма возврата соответствует C-определению, включая вложенный `Point`.
     out: chillffi.StructValue = (
       lib.nestedDouble
       .arg(nested2)

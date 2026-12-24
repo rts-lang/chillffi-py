@@ -1,5 +1,5 @@
 """
-`callPointer` — зеркало `chillffi/examples/callPointer/main.rs`.
+Здесь примеры вызова по адресу.
 
 `scope.pointer(адрес)` — старт цепочки по известному адресу, без `dlopen`:
 адрес вернулся из предыдущего вызова C (`signal()` отдаёт прежний handler)
@@ -71,8 +71,7 @@ def callPointerOnSignalReturnedHandler() -> None:
   print("ok: the pointer `signal()` returned was a real, callable callback")
 
 # ======================================================================================================================
-# Тот же адрес + запись в память `Zygote clone` — зеркало unit-теста
-# `chillffi/src/ffi/scope.rs::callPointerAndCallvPointerRoundtrip`.
+# Тот же адрес + запись в память `Zygote clone`.
 
 # Rust: `unsafe{ *(addr as *mut i32) = signum; }` — deref в `Zygote clone`.
 def roundtripHandler(signum: int) -> None:

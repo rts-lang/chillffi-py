@@ -1,5 +1,5 @@
 """
-`callback` — зеркало `chillffi/examples/callback/main.rs`.
+Здесь примеры `callback`.
 
 `callback!` в Rust переправляет `closure` в `Zygote clone` бит-копией состояния.
 
@@ -27,8 +27,7 @@ code `pointer`, тело исполняется в `Zygote clone` — там ж�
   
 - Тело не должно звать `chillffi` — оно выполняется внутри C-вызова;
 
-- Исключение Python ⟶ `traceback` в `stderr` `Zygote clone` ⟶ `RuntimeError` на хосте
-  (зеркально панике `closure`, `CallbackPanicked`).
+- Исключение Python ⟶ `traceback` в `stderr` `Zygote clone` ⟶ `RuntimeError` на хосте (`CallbackPanicked`). todo CallbackPanicked нет в py
 """
 # ======================================================================================================================
 
@@ -46,7 +45,7 @@ Data: bytes = struct.pack("5i", 3, 1, 4, 1, 5)
 
 # ======================================================================================================================
 
-# Компаратор без захватов — зеркало `noCaptures()` из `chillffi`.
+# Компаратор без захватов.
 def noCaptures() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
@@ -78,9 +77,7 @@ def flip() -> None:
   global Descending
   Descending = False
 
-# Захваты глобальных имён — зеркало `multipleCapturedVariables()`
-# из `chillffi` (там `closure` захватывает `i32` и `bool`; здесь —
-# `picklable` глобальные имена).
+# Захваты `picklable` глобальных имён.
 def multipleCapturedVariables() -> None:
   global Descending
   with chillffi.Scope() as scope:

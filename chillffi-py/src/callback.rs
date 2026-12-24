@@ -759,7 +759,7 @@ fn runCallbackPython(
         Err(err) =>
         {
           // Исключение Python тела: `traceback` в `stderr` `Zygote clone`
-          // (виден на терминале), затем ошибка уходит как `CallbackPanicked` ⟶ `FFIError` на хосте.
+          // (виден на терминале), затем ошибка уходит как `CallbackPanicked` ⟶ `FFIError` на хосте. todo CallbackPanicked нет в py
           err.print(py);
           Err(format!("python callback failed: {err}."))
         }
@@ -780,7 +780,7 @@ fn runCallbackPython(
 /// Типизированный вход для `ErasedCallable::fromStateAndFn` — тип результата
 /// фиксируется в `pyCallbackDecode` по `returnType`.
 /// 
-/// Паника ловится `catch_unwind` в трэмполине `chillffi` ⟶ `CallbackPanicked` ⟶ `FFIError`.
+/// Паника ловится `catch_unwind` в трэмполине `chillffi` ⟶ `CallbackPanicked` ⟶ `FFIError`. todo CallbackPanicked нет в py
 fn callPyCallback<T: chillffi::ffi::types::primitive::FfiPrimitive + PyCallbackResult>(
   state: &PyCallbackState,
   args: &DynamicList
