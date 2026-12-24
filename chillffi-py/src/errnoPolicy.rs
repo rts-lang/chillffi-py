@@ -3,9 +3,9 @@
 //!
 //! Приоритет уровней:
 //! 
-//! - Per-call (`.errno()`/`.noErrno()`, `library.rs`) >
+//! - Per-call (`.errno()`/`.noErrno()`) >
 //! 
-//! - `scope` (`scope.setReadErrno()`, `scope.rs`) >
+//! - `scope` (`scope.setReadErrno()`) >
 //! 
 //! - Глобальный дефолт (этот файл).
 //! 

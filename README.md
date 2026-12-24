@@ -59,7 +59,7 @@ however their statuses may differ due to the peculiarities of Python.
 | Sandbox (FS protection)                                                      | ⏳ [#45](https://github.com/rts-lang/chillffi/issues/45).                                                 |
 | Libraries from bytes                                                         | ⏳ [#42](https://github.com/rts-lang/chillffi/issues/42).                                                 |
 
-The repository provides a `workspace` to separate the Python examples and tests from `cdynlib` in Rust.
+The repository provides a `workspace` to separate the Python examples and tests from `cdylib` in Rust.
 
 The examples demonstrate specific `features` by analogy with the Rust version.
 

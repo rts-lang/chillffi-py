@@ -7,11 +7,10 @@ Python тело бит-копией переправить нельзя (`PyObje
 `ctypes` отпустил `GIL` на время `chillffiRunZygote`, и трэмполин возвращает его `PyGILState_Ensure`-ом.
 
 Всё остальное — механика `chillffi`: `scope.callback(...)` строит `Sendable`
-со статическим декодером этого `.so` (у хоста и `Zygote clone` один файл —
-`moduleBase() + offset` из `callback/addressing.rs`), `Zygote clone` декодирует
-его при `RegisterCallback` и оборачивает в `libffi-closure`. C-код (`qsort`) зовёт
-code `pointer`, тело исполняется в `Zygote clone` — там же, где данные, поэтому
-указатели в аргументах валидны и разыменовываются честно (`ctypes`).
+со статическим декодером этого `.so` (у хоста и `Zygote clone` один файл),
+`Zygote clone` декодирует его при `RegisterCallback` и оборачивает в `libffi-closure`.
+C-код (`qsort`) зовёт code `pointer`, тело исполняется в `Zygote clone` — там же,
+где данные, поэтому указатели в аргументах валидны и разыменовываются честно (`ctypes`).
 
 Семантика захватов:
 

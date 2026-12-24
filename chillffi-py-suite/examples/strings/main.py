@@ -30,14 +30,14 @@ def string() -> None:
     result: int = libc.strnlen.arg("hello world").result("usize")
 
   assert result == 11, f"`strnlen` != 11 ({result})"
-  print('ok: `strnlen("hello world")` =', result, " (ptr + len: one argument = 2 C arguments, like `&str` in Rust)")
+  print('ok: `strnlen("hello world")` =', result, " (one argument = 2 C arguments: `ptr` + `len`)")
 
 # ======================================================================================================================
 
 # `CString`/`&CStr` ⟶ один `\0`-терминированный указатель.
 #
 # Нужен явный `chillffi.CString(...)`: голый `str` — это `String` (`ptr`+`len`),
-# у `strlen` из-за него были бы два лишних C-аргумента. todo Оправдание в этой строке? Но к чему оправдание?
+# а `strlen` принимает один указатель.
 #
 def cString() -> None:
   with chillffi.Scope() as scope:
@@ -45,7 +45,7 @@ def cString() -> None:
     result: int = libc.strlen.arg(chillffi.CString("chillffi")).result("usize")
 
   assert result == 8, f"`strlen` != 8 ({result})"
-  print('ok: `strlen(chillffi.CString("chillffi"))` =', result, " (1 C argument: pointer, like `c\"...\"` in Rust)")
+  print('ok: `strlen(chillffi.CString("chillffi"))` =', result, " (1 C argument: pointer)")
 
 # ======================================================================================================================
 

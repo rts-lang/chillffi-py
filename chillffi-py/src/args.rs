@@ -18,7 +18,7 @@ use pyo3::types::PyAny;
 /// Типизированный аргумент, который можно положить в `CallBuilder::arg::<T>`.
 ///
 /// The internal Rust form of what Python passes to a call: `chillffi.I32(-7)`,
-/// `chillffi.CString("...")`, `bytes`, `str` (`pytypes.rs`).
+/// `chillffi.CString("...")`, `bytes`, `str`.
 ///
 /// How it reaches C is defined by the variants below; how a Python object
 /// becomes one of them — `pyToFfiArg`, under the `GIL`, before it is released.
@@ -265,7 +265,7 @@ pub fn pushVariadicArg<'a, 'g>(
 /// Общий конвертер для всех путей:
 /// - Поля `StructValue`;
 /// - Значения `Scope::writeDynamicStruct`;
-/// - Пути через `Scope::callPointer` (`bridge.rs`).
+/// - Пути через `Scope::callPointer`.
 /// 
 /// `Struct` — рекурсивно.
 pub fn valueToArg(value: &FfiArgValue) -> Arg

@@ -1,7 +1,7 @@
 //!
 //! Механизм глобального резолва путей.
 //!
-//! Уровней два: локальный — `scope.addSearchPath(dir)` (`scope.rs`),
+//! Уровней два: локальный — `scope.addSearchPath(dir)`,
 //! глобальный — `chillffi.addGlobalSearchPath(dir)` (этот файл).
 //! 
 //! Сам резолв выполняет ядро в `Scope::load`:

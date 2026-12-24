@@ -7,11 +7,11 @@
 //!   и вложенная `chillffi.Structure([...])`;
 //! 
 //! - Динамические — `scope.allocStruct()` / `.readDynamicStruct()` /
-//!   `.writeDynamicStruct()` (`scope.rs`): раскладку считает `Zygote clone` — та же
+//!   `.writeDynamicStruct()`: раскладку считает `Zygote clone` — та же
 //!   `ABI`-математика `libffi`, что и у вызовов;
 //! 
 //! - По значению — `chillffi.StructValue([...])` в `.arg()` и
-//!   `.resultStruct([...])` на билдере (`library.rs`).
+//!   `.resultStruct([...])` на билдере.
 //!
 // =================================================================================================
 use crate::args::{FfiArgValue, pyToFfiArg, valueToArg};

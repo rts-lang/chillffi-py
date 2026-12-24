@@ -26,7 +26,7 @@ use std::sync::Arc;
 /// раскладку задаёт `ctypes.Structure` (`_fields_`).
 /// 
 /// Динамические формы —
-/// `scope.allocStruct()`/`.readDynamicStruct()`/ `.writeDynamicStruct()` (`scope.rs`);
+/// `scope.allocStruct()`/`.readDynamicStruct()`/ `.writeDynamicStruct()`;
 /// по значению — `chillffi.StructValue`.
 #[pyclass(name = "Memory")]
 pub struct PyMemory

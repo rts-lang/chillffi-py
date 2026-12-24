@@ -192,7 +192,7 @@ pub struct PyCall
   fixedArgs: Option<usize>,
 
   /// `errno`-режим: `None` — решить по политике: скоуп (`Scope::setReadErrno`),
-  /// затем глобальный дефолт (`chillffi.setGlobalReadErrno()`, `errnoPolicy.rs`).
+  /// затем глобальный дефолт (`chillffi.setGlobalReadErrno()`).
   errno: Option<bool>
 }
 
@@ -418,7 +418,7 @@ impl PyCall
     let args: Vec<FfiArgValue> = self.args.clone();
     let fixedArgs: Option<usize> = self.fixedArgs;
     // `errno`-политика: `per-call` ⟶ скоуп ⟶ глобальный дефолт
-    // (`chillffi.setGlobalReadErrno()`, `errnoPolicy.rs`): явный `.noErrno()`
+    // (`chillffi.setGlobalReadErrno()`): явный `.noErrno()`
     // не перебивается глобальным, голый вызов наследует дефолт.
     let errno: bool = self.errno.or_else(|| slot.readErrno()).unwrap_or_else(globalReadErrno);
 

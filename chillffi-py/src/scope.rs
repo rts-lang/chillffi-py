@@ -98,7 +98,7 @@ pub struct ScopeSlot
   owner: Mutex<Option<ThreadId>>,
 
   /// `scope`-уровень `errno`-политики: `Some(v)` — переопределение для всех
-  /// вызовов `скоупа`. Приоритет уровней — `errnoPolicy.rs`.
+  /// вызовов `скоупа`. Приоритет уровней — `per-call` ⟶ `scope` ⟶ глобальный.
   readErrno: Mutex<Option<bool>>,
 
   /// `LastErrno` ядра — `thread-local` `потока` скоупа.
@@ -214,7 +214,7 @@ impl ScopeSlot
 
   /// Чтение уровня `скоупа` для резолва политики в `PyCall::finish`:
   /// `None` — не переопределён, решает глобальный дефолт
-  /// (`chillffi.setGlobalReadErrno()`, `errnoPolicy.rs`).
+  /// (`chillffi.setGlobalReadErrno()`).
   pub fn readErrno(&self) -> Option<bool>
   {
     *self.readErrno.lock().expect("errno mutex poisoned")

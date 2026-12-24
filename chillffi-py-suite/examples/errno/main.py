@@ -47,7 +47,7 @@ def callErrno() -> None:
 
 # Короткой записи `liberrno.failWithErrno(9)` больше нет: тип результата
 # C-функции не выводится из значений аргументов, вызов билдера как функции —
-# ошибка с подсказкой (см. `library.rs`); явный тип + захват `errno` даёт
+# ошибка с подсказкой; явный тип + захват `errno` даёт
 # честные `-1` и `errno=9`.
 def callErrnoDirectCall() -> None:
   with chillffi.Scope() as scope:
