@@ -8,8 +8,8 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import SprintfLibPath # noqa: E402
@@ -23,11 +23,11 @@ from platformData import SprintfLibPath # noqa: E402
 def sprintfVariadic() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(SprintfLibPath)
-    mem: chillffi.Memory = scope.alloc(64)
+    memory: chillffi.Memory = scope.alloc(64)
 
     written: int = (
       libc.sprintf
-      .arg(mem)                              # char *str          — фиксированный 1
+      .arg(memory)                              # char *str          — фиксированный 1
       .arg(chillffi.CString("Hello %s %d!")) # const char *fmt    — фиксированный 2 (`NUL`-терминированный)
       .variadic()                            # ⟵ всё после этого — вариативное
       .arg(chillffi.CString("world"))        # %s — тоже `NUL`-указатель, один C-аргумент
@@ -35,8 +35,8 @@ def sprintfVariadic() -> None:
       .result("i32")
     )
 
-    # mem.read() отдаёт весь блок (мусор после `NUL`), длину даёт `sprintf`.
-    data: bytes = mem.read()
+    # memory.read() отдаёт весь блок (мусор после `NUL`), длину даёт `sprintf`.
+    data: bytes = memory.read()
 
   text: str = data[:written].decode("utf-8")
   assert text == "Hello world 42!", f"unexpected `sprintf` output: {text!r}."
@@ -55,9 +55,9 @@ def variadicWithoutFixedArgsFails() -> None:
     try:
       libc.sprintf.variadic().arg(chillffi.CString("hello")).result("i32")
       raise SystemExit("variadic call without fixed arguments did not fail - bad.")
-    except RuntimeError as e:
-      assert "variadic" in str(e).lower(), f"unexpected error: {e}."
-      print("ok: variadic without fixed args ->", str(e)[:90])
+    except RuntimeError as error:
+      assert "variadic" in str(error).lower(), f"unexpected error: {error}."
+      print("ok: variadic without fixed args ->", str(error)[:90])
 
 # ======================================================================================================================
 

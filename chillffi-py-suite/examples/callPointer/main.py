@@ -22,8 +22,8 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import LibcPath, SignalNumber # noqa: E402
@@ -86,8 +86,8 @@ def callPointerAndCallvPointerRoundtrip() -> None:
 
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    mem: chillffi.Memory = scope.alloc(4)
-    HandlerAddress = mem.address()
+    memory: chillffi.Memory = scope.alloc(4)
+    HandlerAddress = memory.address()
 
     handler: chillffi.Callback = scope.callback("void(i32)", roundtripHandler)
 
@@ -97,13 +97,13 @@ def callPointerAndCallvPointerRoundtrip() -> None:
 
     # void-вариант (`callvPointer`): прямой вызов по адресу — буфер получил `11`.
     scope.pointer(old).arg(chillffi.I32(11)).result()
-    first: int = int.from_bytes(mem.read(), sys.byteorder)
+    first: int = int.from_bytes(memory.read(), sys.byteorder)
     assert first == 11, f"first read != 11 ({first})"
 
     # `errno`-вариант (`callPointerErrno`): буфер получил `22`.
     scope.pointer(old).arg(chillffi.I32(22)).errno().result()
     errno: int | None = scope.lastErrno()
-    second: int = int.from_bytes(mem.read(), sys.byteorder)
+    second: int = int.from_bytes(memory.read(), sys.byteorder)
     assert second == 22, f"second read != 22 ({second})"
 
   print("ok: `scope.pointer(...).result()` wrote 11, `.errno().result()` wrote 22 (errno =", errno, ")")

@@ -30,18 +30,18 @@ use crate::error::toPyErr;
 /// `chillffi.Pointer`, ...), вложенное — `chillffi.Structure([...])`.
 /// 
 /// Форма нужна движку структур: `scope.allocStruct([...])`,
-/// `scope.readDynamicStruct(addr, [...])`, `scope.writeDynamicStruct(...)`,
+/// `scope.readDynamicStruct(address, [...])`, `scope.writeDynamicStruct(...)`,
 /// `.resultStruct([...])`.
 ///
 /// ```python
 /// shape = [chillffi.Structure([chillffi.I32, chillffi.I32]), chillffi.F32]
-/// mem = scope.allocStruct(shape)
+/// memory = scope.allocStruct(shape)
 /// ```
 #[pyclass(name = "Structure")]
 pub struct PyStructure
 {
   /// Форма в представлении ядра `Type::Struct`.
-  pub(crate) t: FfiType
+  pub(crate) ffiType: FfiType
 }
 
 #[pymethods]
@@ -53,13 +53,13 @@ impl PyStructure
   fn new(fields: &Bound<'_, PyAny>) -> PyResult<Self>
   {
     let shape: Vec<FfiType> = shapeFromPy(fields)?;
-    Ok(Self { t: FfiType::Struct(shape.into_boxed_slice()) })
+    Ok(Self { ffiType: FfiType::Struct(shape.into_boxed_slice()) })
   }
 
   /// Отладка: `chillffi.Structure([...])`.
   fn __repr__(&self) -> String
   {
-    typeRepr(&self.t)
+    typeRepr(&self.ffiType)
   }
 
   /// Сравнение форм (ядро не даёт `PartialEq` для `Type` наружу — сравниваем канонический `Debug`).
@@ -67,7 +67,7 @@ impl PyStructure
   {
     match other.cast::<Self>()
     {
-      Ok(o) => Ok(format!("{:?}", self.t) == format!("{:?}", o.borrow().t)),
+      Ok(o) => Ok(format!("{:?}", self.ffiType) == format!("{:?}", o.borrow().ffiType)),
       Err(_) => Ok(false)
     }
   }
@@ -100,20 +100,20 @@ pub fn shapeFromPy(object: &Bound<'_, PyAny>) -> PyResult< Vec<FfiType> >
   {
     let item: Bound<PyAny> = item?;
 
-    if let Ok(t) = item.extract::<PyRef<PyStructure>>()
+    if let Ok(structure) = item.extract::<PyRef<PyStructure>>()
     {
-      shape.push(t.t.clone());
+      shape.push(structure.ffiType.clone());
       continue;
     }
 
-    if let Some(t) = scalarShapeOf(item.py(), &item)
+    if let Some(ffiType) = scalarShapeOf(item.py(), &item)
     {
-      shape.push(t);
+      shape.push(ffiType);
       continue;
     }
 
     let name: String = item.get_type().name()
-      .map(|n| n.to_string_lossy().into_owned())
+      .map(|name| name.to_string_lossy().into_owned())
       .unwrap_or_else(|_| "?".to_string());
     return Err(PyRuntimeError::new_err(format!(
       "expected a `chillffi` class (`chillffi.I32`, `chillffi.Pointer`) or `chillffi.Structure([...])`, got `{name}`."
@@ -198,8 +198,7 @@ impl PyStructValue
   fn getStruct(&self, py: Python<'_>, index: isize) -> PyResult< Py<Self> >
   {
     let values: &Vec< Py<PyAny> > = self.received()?;
-    let i: usize = indexMax(index, values.len())?;
-    match values.get(i)
+    match values.get(indexMax(index, values.len())?)
     {
       Some(value) => match value.bind(py).clone().cast_into::<Self>()
       {
@@ -222,7 +221,7 @@ impl PyStructValue
       Some(values) =>
       {
         let items: Vec<String> = values.iter()
-          .map(|v| v.bind(py).repr().map(|r| r.to_string_lossy().into_owned()).unwrap_or_else(|_| "<unrepr>".to_string()))
+          .map(|value| value.bind(py).repr().map(|repr| repr.to_string_lossy().into_owned()).unwrap_or_else(|_| "<unrepr>".to_string()))
           .collect();
         format!("chillffi.StructValue([{}])", items.join(", "))
       }
@@ -248,19 +247,19 @@ impl PyStructValue
 // =================================================================================================
 
 /// Индекс с проверкой границ (отрицательные: `out of bounds`).
-fn indexMax(index: isize, len: usize) -> PyResult<usize>
+fn indexMax(index: isize, length: usize) -> PyResult<usize>
 {
-  if index < 0 || index as usize >= len {
-    return Err(boundError(index, len));
+  if index < 0 || index as usize >= length {
+    return Err(boundError(index, length));
   }
   
   Ok(index as usize)
 }
 
 /// Ошибка выхода за границы списка полей.
-fn boundError(index: isize, len: usize) -> PyErr
+fn boundError(index: isize, length: usize) -> PyErr
 {
-  PyRuntimeError::new_err(format!("field index {index} out of bounds (len {len})."))
+  PyRuntimeError::new_err(format!("field index {index} out of bounds (len {length})."))
 }
 
 // =================================================================================================
@@ -292,20 +291,20 @@ pub fn structValueToPython(
       //
       FfiType::F32 =>
       {
-        let v: f32 = structValue.get::<f32>(index).map_err(toPyErr)?;
-        f64::from(v).into_pyobject(py)?.into_any().unbind()
+        let value: f32 = structValue.get::<f32>(index).map_err(toPyErr)?;
+        f64::from(value).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::F64 =>
       {
-        let v: f64 = structValue.get::<f64>(index).map_err(toPyErr)?;
-        v.into_pyobject(py)?.into_any().unbind()
+        let value: f64 = structValue.get::<f64>(index).map_err(toPyErr)?;
+        value.into_pyobject(py)?.into_any().unbind()
       }
 
       // Адрес (Pointer) — как `.result("pointer")`: наружу Python `int`.
       FfiType::Pointer =>
       {
-        let v: FfiPointer = structValue.get::<FfiPointer>(index).map_err(toPyErr)?;
-        v.0.into_pyobject(py)?.into_any().unbind()
+        let value: FfiPointer = structValue.get::<FfiPointer>(index).map_err(toPyErr)?;
+        value.0.into_pyobject(py)?.into_any().unbind()
       }
 
       // Вложенная структура — рекурсивно по вложенной форме.
@@ -318,53 +317,53 @@ pub fn structValueToPython(
       // Целые: знак по семантике типа (`i64` ⟶ `Int`, `u64` ⟶ `UInt`).
       FfiType::I8 =>
       {
-        let v: i8 = structValue.get::<i8>(index).map_err(toPyErr)?;
-        i64::from(v).into_pyobject(py)?.into_any().unbind()
+        let value: i8 = structValue.get::<i8>(index).map_err(toPyErr)?;
+        i64::from(value).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::I16 =>
       {
-        let v: i16 = structValue.get::<i16>(index).map_err(toPyErr)?;
-        i64::from(v).into_pyobject(py)?.into_any().unbind()
+        let value: i16 = structValue.get::<i16>(index).map_err(toPyErr)?;
+        i64::from(value).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::I32 =>
       {
-        let v: i32 = structValue.get::<i32>(index).map_err(toPyErr)?;
-        i64::from(v).into_pyobject(py)?.into_any().unbind()
+        let value: i32 = structValue.get::<i32>(index).map_err(toPyErr)?;
+        i64::from(value).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::I64 =>
       {
-        let v: i64 = structValue.get::<i64>(index).map_err(toPyErr)?;
-        v.into_pyobject(py)?.into_any().unbind()
+        let value: i64 = structValue.get::<i64>(index).map_err(toPyErr)?;
+        value.into_pyobject(py)?.into_any().unbind()
       }
       FfiType::Isize =>
       {
-        let v: isize = structValue.get::<isize>(index).map_err(toPyErr)?;
-        (v as i64).into_pyobject(py)?.into_any().unbind()
+        let value: isize = structValue.get::<isize>(index).map_err(toPyErr)?;
+        (value as i64).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::U8 =>
       {
-        let v: u8 = structValue.get::<u8>(index).map_err(toPyErr)?;
-        u64::from(v).into_pyobject(py)?.into_any().unbind()
+        let value: u8 = structValue.get::<u8>(index).map_err(toPyErr)?;
+        u64::from(value).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::U16 =>
       {
-        let v: u16 = structValue.get::<u16>(index).map_err(toPyErr)?;
-        u64::from(v).into_pyobject(py)?.into_any().unbind()
+        let value: u16 = structValue.get::<u16>(index).map_err(toPyErr)?;
+        u64::from(value).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::U32 =>
       {
-        let v: u32 = structValue.get::<u32>(index).map_err(toPyErr)?;
-        u64::from(v).into_pyobject(py)?.into_any().unbind()
+        let value: u32 = structValue.get::<u32>(index).map_err(toPyErr)?;
+        u64::from(value).into_pyobject(py)?.into_any().unbind()
       }
       FfiType::U64 =>
       {
-        let v: u64 = structValue.get::<u64>(index).map_err(toPyErr)?;
-        v.into_pyobject(py)?.into_any().unbind()
+        let value: u64 = structValue.get::<u64>(index).map_err(toPyErr)?;
+        value.into_pyobject(py)?.into_any().unbind()
       }
       FfiType::Usize =>
       {
-        let v: usize = structValue.get::<usize>(index).map_err(toPyErr)?;
-        (v as u64).into_pyobject(py)?.into_any().unbind()
+        let value: usize = structValue.get::<usize>(index).map_err(toPyErr)?;
+        (value as u64).into_pyobject(py)?.into_any().unbind()
       }
 
       //

@@ -14,8 +14,8 @@ import sys
 import threading
 import time
 
-GilReleaseDir: str = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(GilReleaseDir, "..", "..", "..", "chillffi-py-suite", "examples", "platform"))
+GilReleaseDirectory: str = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(GilReleaseDirectory, "..", "..", "..", "chillffi-py-suite", "examples", "platform"))
 
 import chillffi # noqa: E402
 from platformData import platformExt # noqa: E402
@@ -23,9 +23,9 @@ from platformData import platformExt # noqa: E402
 # ======================================================================================================================
 
 # Сколько `Zygote clone` занят долгим вызовом.
-BusyMillis: int = 400
+BusyMilliseconds: int = 400
 
-# Допустимая пауза других потоков. Заметно меньше `BusyMillis`:
+# Допустимая пауза других потоков. Заметно меньше `BusyMilliseconds`:
 # с удержанным `GIL` пауза равна времени вызова (около 400 мс).
 MaxPauseSeconds: float = 0.15
 
@@ -47,14 +47,14 @@ def measurePause() -> float:
       last = now
 
   with chillffi.Scope() as scope:
-    scope.addSearchPath(GilReleaseDir)
-    lib: chillffi.Library = scope.load(platformExt("libgilRelease"))
-    lib.sleepMillis.arg(chillffi.U32(1)).result() # `Zygote clone` создан до замера.
+    scope.addSearchPath(GilReleaseDirectory)
+    library: chillffi.Library = scope.load(platformExt("libgilRelease"))
+    library.sleepMillis.arg(chillffi.U32(1)).result() # `Zygote clone` создан до замера.
 
     tickThread: threading.Thread = threading.Thread(target=ticker)
     tickThread.start()
     time.sleep(0.05)
-    lib.sleepMillis.arg(chillffi.U32(BusyMillis)).result()
+    library.sleepMillis.arg(chillffi.U32(BusyMilliseconds)).result()
     state["stop"] = True
     tickThread.join()
 

@@ -26,44 +26,44 @@ struct Nested {
   float scale;
 };
 
-ChillffiExport int32_t pointSum(struct Point p)
+ChillffiExport int32_t pointSum(struct Point point)
 {
-  return p.x + p.y;
+  return point.x + point.y;
 }
 
-ChillffiExport struct Point pointTranslate(struct Point p, int32_t dx, int32_t dy)
+ChillffiExport struct Point pointTranslate(struct Point point, int32_t dx, int32_t dy)
 {
   struct Point out;
-  out.x = p.x + dx;
-  out.y = p.y + dy;
+  out.x = point.x + dx;
+  out.y = point.y + dy;
   return out;
 }
 
-ChillffiExport double bigSum(struct Big b)
+ChillffiExport double bigSum(struct Big big)
 {
-  return b.a + b.b + b.c + (double)b.tag;
+  return big.a + big.b + big.c + (double)big.tag;
 }
 
-ChillffiExport struct Big bigScale(struct Big b, double k)
+ChillffiExport struct Big bigScale(struct Big big, double factor)
 {
   struct Big out;
-  out.a = b.a * k;
-  out.b = b.b * k;
-  out.c = b.c * k;
-  out.tag = b.tag;
+  out.a = big.a * factor;
+  out.b = big.b * factor;
+  out.c = big.c * factor;
+  out.tag = big.tag;
   return out;
 }
 
-ChillffiExport float nestedScale(struct Nested n)
+ChillffiExport float nestedScale(struct Nested nested)
 {
-  return n.scale * (float)(n.origin.x + n.origin.y);
+  return nested.scale * (float)(nested.origin.x + nested.origin.y);
 }
 
-ChillffiExport struct Nested nestedDouble(struct Nested n)
+ChillffiExport struct Nested nestedDouble(struct Nested nested)
 {
   struct Nested out;
-  out.origin.x = n.origin.x * 2;
-  out.origin.y = n.origin.y * 2;
-  out.scale = n.scale * 2.0f;
+  out.origin.x = nested.origin.x * 2;
+  out.origin.y = nested.origin.y * 2;
+  out.scale = nested.scale * 2.0f;
   return out;
 }

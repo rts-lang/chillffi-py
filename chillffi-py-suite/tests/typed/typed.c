@@ -40,29 +40,29 @@ ChillffiExport int truthy(_Bool b)
 
 // `const char*, size_t` — a (`ptr`, `len`) pair: chillffi.String passes one python
 // argument, `chillffi` unpacks it into two C arguments (`Value::String`).
-ChillffiExport size_t countBytes(const char *s, size_t len)
+ChillffiExport size_t countBytes(const char *string, size_t length)
 {
-  (void)s;
-  return len;
+  (void)string;
+  return length;
 }
 
 // The first byte of the same pair, or 0 for an empty string.
-ChillffiExport int8_t firstByte(const char *s, size_t len)
+ChillffiExport int8_t firstByte(const char *string, size_t length)
 {
-  return len > 0 ? (int8_t)s[0] : 0;
+  return length > 0 ? (int8_t)string[0] : 0;
 }
 
 // Pointers: write into the `Zygote clone`'s memory by address;
 // `NULL` is distinguished honestly.
-ChillffiExport void fill(char *p, size_t n, char c)
+ChillffiExport void fill(char *pointer, size_t length, char value)
 {
-  for (size_t i = 0; i < n; i++) {
-    p[i] = c;
+  for (size_t index = 0; index < length; index++) {
+    pointer[index] = value;
   }
 }
 
 // Reports whether the pointer is `NULL`.
-ChillffiExport int isNull(const void *p)
+ChillffiExport int isNull(const void *pointer)
 {
-  return p == NULL;
+  return pointer == NULL;
 }

@@ -20,8 +20,8 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import ( # noqa: E402
@@ -35,7 +35,7 @@ from platformData import ( # noqa: E402
   platformExt,
 )
 
-MemoryDirectory: str = os.path.join(TestDir, "memory")
+MemoryDirectory: str = os.path.join(TestDirectory, "memory")
 
 # ======================================================================================================================
 
@@ -49,7 +49,7 @@ def rustOwnedInput() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
     # `NUL`-терминированный параметр `strlen` — явный `chillffi.CString`
-    # (голый `str` был бы `String` = `ptr+len`, два C-аргумента).
+    # (голый `str` был бы `String` = `ptr`+`len`, два C-аргумента).
     length: int = libc.strlen.arg(chillffi.CString("hello from rust")).result("usize")
 
   assert length == 15, f"`strlen` != 15 ({length})"
@@ -74,33 +74,33 @@ def chillffiAllocation() -> None:
     # Имена символов платформозависимы (Windows: `_pipe`) — берём из `platformData`.
     #
     pipe = getattr(libc, PipeSymbolName)
-    fdsMem: chillffi.Memory = scope.alloc(8)
+    fdsMemory: chillffi.Memory = scope.alloc(8)
     # Windows: `_pipe(int *pfds, unsigned psize, int textmode)`:
     # размер буфера и режим (`_O_BINARY`) обязательны, иначе `CRT` падает (fast fail).
     if IsWindows:
-      result: int = pipe.arg(fdsMem).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result("i32")
+      result: int = pipe.arg(fdsMemory).arg(chillffi.U32(4096)).arg(chillffi.I32(0x8000)).result("i32")
     else:
-      result: int = pipe.arg(fdsMem).result("i32")
+      result: int = pipe.arg(fdsMemory).result("i32")
     assert result == 0, f"`pipe()` failed ({result})."
 
-    fdsBytes: bytes = fdsMem.read()
+    fdsBytes: bytes = fdsMemory.read()
     readFd: int = int.from_bytes(fdsBytes[0:4], sys.byteorder)
     writeFd: int = int.from_bytes(fdsBytes[4:8], sys.byteorder)
 
     # Второй буфер, который мы тоже владеем — C пишет в него через `read()`.
-    bufMem: chillffi.Memory = scope.alloc(2)
+    bufMemory: chillffi.Memory = scope.alloc(2)
 
     # Unix: `usize`, Windows: `u32` (`_read`/`_write` берут `unsigned`).
     count = chillffi.U32(2) if IsWindows else 2
     getattr(libc, WriteSymbolName).arg(writeFd).arg(b"hi").arg(count).result()
-    getattr(libc, ReadSymbolName).arg(readFd).arg(bufMem).arg(count).result()
+    getattr(libc, ReadSymbolName).arg(readFd).arg(bufMemory).arg(count).result()
 
-    readBytes: bytes = bufMem.read()
+    readBytes: bytes = bufMemory.read()
 
     getattr(libc, CloseSymbolName).arg(readFd).result()
     getattr(libc, CloseSymbolName).arg(writeFd).result()
 
-    # `fdsMem` и `bufMem` освобождаются сами при выходе из `with` (Drop объекта).
+    # `fdsMemory` и `bufMemory` освобождаются сами при выходе из `with` (Drop объекта).
     #
     # Вручную можно было бы освободить через `scope.free()` — как чужие аллокации ниже.
     #
@@ -149,20 +149,20 @@ def cAllocationWeFree() -> None:
 
     # `char *strdup(const char *s)` — C аллоцирует, мы получаем только адрес.
     strdup = getattr(libc, StrdupSymbolName)
-    ptr: int = strdup.arg(chillffi.CString("owned by C")).result("usize")
-    assert ptr != 0, "`strdup` returned null."
+    pointer: int = strdup.arg(chillffi.CString("owned by C")).result("usize")
+    assert pointer != 0, "`strdup` returned null."
 
     # Читаем байты, не забирая владение аллокацией.
-    bytesOut: bytes = scope.readMemory(ptr, 10)
+    bytesOut: bytes = scope.readMemory(pointer, 10)
     assert bytesOut == b"owned by C", f"unexpected bytes: {bytesOut!r}."
 
     # Опциональная мутация через тот же канал.
-    scope.writeMemory(ptr, b"OWNED BY C")
-    after: bytes = scope.readMemory(ptr, 10)
+    scope.writeMemory(pointer, b"OWNED BY C")
+    after: bytes = scope.readMemory(pointer, 10)
     assert after == b"OWNED BY C", f"unexpected bytes: {after!r}."
 
     # Ручное освобождение — мы не аллокатор, `Drop` нам не поможет.
-    scope.free(ptr)
+    scope.free(pointer)
 
   print("ok: C alloc, we free   — `strdup` + `.readMemory()`/`.writeMemory()`/`.free()`, bytes =", bytesOut)
 
@@ -178,13 +178,13 @@ def cAllocationWeFree() -> None:
 def cOwnsFullLifecycle() -> None:
   with chillffi.Scope() as scope:
     scope.addSearchPath(MemoryDirectory)
-    lib: chillffi.Library = scope.load(platformExt("libowned"))
+    library: chillffi.Library = scope.load(platformExt("libowned"))
 
     # `processOwned`: буфер живёт только внутри C на время вызова.
-    sumValue: int = lib.processOwned.result("i32")
+    sumValue: int = library.processOwned.result("i32")
 
     # `measureOwnedCopy`: внутренняя копия, освобождена до возврата.
-    length: int = lib.measureOwnedCopy.arg(chillffi.CString("hello")).result("i32")
+    length: int = library.measureOwnedCopy.arg(chillffi.CString("hello")).result("i32")
 
   assert sumValue == 60, f"`processOwned` != 60 ({sumValue})"
   assert length == 5, f"`measureOwnedCopy` != 5 ({length})"

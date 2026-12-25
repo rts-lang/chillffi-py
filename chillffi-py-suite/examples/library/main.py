@@ -8,8 +8,8 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import LibmPath # noqa: E402
@@ -37,8 +37,8 @@ def explicitUnload() -> None:
   def assertUnloaded(what, action) -> None:
     try:
       action()
-    except RuntimeError as e:
-      assert "LibraryNotFound" in str(e), f"{what}: unexpected error: {e}."
+    except RuntimeError as error:
+      assert "LibraryNotFound" in str(error), f"{what}: unexpected error: {error}."
       return
     raise SystemExit(f"{what}: use of an unloaded library did not fail - bad.")
 
@@ -85,9 +85,9 @@ def libraryLoadFailed() -> None:
     try:
       bogus.whatever.result()
       raise SystemExit("call to a missing library did not fail - bad.")
-    except RuntimeError as e:
-      assert "LibraryLoadFailed" in str(e), f"unexpected error: {e}."
-      print("ok: `LibraryLoadFailed` —", str(e)[:110])
+    except RuntimeError as error:
+      assert "LibraryLoadFailed" in str(error), f"unexpected error: {error}."
+      print("ok: `LibraryLoadFailed` —", str(error)[:110])
 
 # ======================================================================================================================
 
@@ -98,9 +98,9 @@ def symbolNotFound() -> None:
     try:
       libm.thisSymbolDoesNotExistAnywhere.result()
       raise SystemExit("call to a missing symbol did not fail - bad.")
-    except RuntimeError as e:
-      assert "SymbolNotFound" in str(e), f"unexpected error: {e}."
-      print("ok: `SymbolNotFound` —", str(e)[:110])
+    except RuntimeError as error:
+      assert "SymbolNotFound" in str(error), f"unexpected error: {error}."
+      print("ok: `SymbolNotFound` —", str(error)[:110])
 
 # ======================================================================================================================
 

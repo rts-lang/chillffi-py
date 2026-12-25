@@ -14,8 +14,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
-ThreadsDir: str = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(ThreadsDir, "..", "..", "..", "chillffi-py-suite", "examples", "platform"))
+ThreadsDirectory: str = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ThreadsDirectory, "..", "..", "..", "chillffi-py-suite", "examples", "platform"))
 
 import chillffi # noqa: E402
 from platformData import GetPidSymbolName, LibcPath, LibmPath # noqa: E402
@@ -58,7 +58,7 @@ def ownScopePerTask() -> None:
       return scope.load(LibmPath).sqrt.arg(value).result("f64")
 
   with ThreadPoolExecutor(4) as pool:
-    results = [f.result() for f in [pool.submit(task, 4.0) for _ in range(8)]]
+    results = [future.result() for future in [pool.submit(task, 4.0) for _ in range(8)]]
 
   for result in results:
     assert abs(result - 2.0) < 1e-12, f"`sqrt(4.0)` != 2.0 ({result})"
@@ -122,15 +122,15 @@ def twoScopesParallel() -> None:
       return root, pid
 
   with ThreadPoolExecutor(2) as pool:
-    a = pool.submit(run, 4.0)
-    b = pool.submit(run, 9.0)
-    rootA, pidA = a.result()
-    rootB, pidB = b.result()
+    first = pool.submit(run, 4.0)
+    second = pool.submit(run, 9.0)
+    rootFirst, pidFirst = first.result()
+    rootSecond, pidSecond = second.result()
 
-  assert abs(rootA - 2.0) < 1e-12
-  assert abs(rootB - 3.0) < 1e-12
-  assert pidA != pidB, f"expected distinct `Zygote clone`s, got {pidA} == {pidB}."
-  print("ok: two scopes in parallel, pids =", pidA, pidB)
+  assert abs(rootFirst - 2.0) < 1e-12
+  assert abs(rootSecond - 3.0) < 1e-12
+  assert pidFirst != pidSecond, f"expected distinct `Zygote clone`s, got {pidFirst} == {pidSecond}."
+  print("ok: two scopes in parallel, pids =", pidFirst, pidSecond)
 
 # ======================================================================================================================
 

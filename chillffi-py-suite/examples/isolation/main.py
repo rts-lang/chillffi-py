@@ -8,23 +8,23 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import LibmPath, platformExt # noqa: E402
 
-IsolationDir: str = os.path.join(TestDir, "isolation")
+IsolationDirectory: str = os.path.join(TestDirectory, "isolation")
 
 # ======================================================================================================================
 
 # `SIGSEGV` внутри `Zygote clone` ⟶ ошибка, главный процесс жив.
 def segfaultIsContained() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(IsolationDir)
-    lib: chillffi.Library = scope.load(platformExt("libcrash"))
+    scope.addSearchPath(IsolationDirectory)
+    library: chillffi.Library = scope.load(platformExt("libcrash"))
     try:
-      lib.triggerSegfault.result()
+      library.triggerSegfault.result()
       raise SystemExit("crashed `Zygote clone` did not report an error - bad.")
     except RuntimeError as e:
       assert "ZygoteCommunicationFailed" in str(e), f"unexpected error: {e}."
@@ -35,10 +35,10 @@ def segfaultIsContained() -> None:
 # То же самое для `abort()` (`SIGABRT`).
 def abortIsContained() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(IsolationDir)
-    lib: chillffi.Library = scope.load(platformExt("libcrash"))
+    scope.addSearchPath(IsolationDirectory)
+    library: chillffi.Library = scope.load(platformExt("libcrash"))
     try:
-      lib.triggerAbort.result()
+      library.triggerAbort.result()
       raise SystemExit("crashed `Zygote clone` did not report an error - bad.")
     except RuntimeError as e:
       assert "ZygoteCommunicationFailed" in str(e), f"unexpected error: {e}."

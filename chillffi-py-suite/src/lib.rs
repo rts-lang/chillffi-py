@@ -587,8 +587,8 @@ impl Harness
       #[cfg(not(windows))]
       let output: PathBuf =
       {
-        let (_, ext) = sharedLibSpec();
-        path.with_file_name(format!("lib{stem}.{ext}"))
+        let (_, extension) = sharedLibSpec();
+        path.with_file_name(format!("lib{stem}.{extension}"))
       };
 
       if isFresh(&path, &output) {

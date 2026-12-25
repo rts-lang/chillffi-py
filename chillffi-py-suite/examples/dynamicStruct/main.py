@@ -8,7 +8,7 @@
 Размер, смещения и выравнивание считает `Zygote clone` той же `ABI`-математикой `libffi`,
 что и вызовы:
 - `scope.allocStruct([...])`;
-- `scope.readDynamicStruct(addr, [...])`;
+- `scope.readDynamicStruct(address, [...])`;
 - `scope.writeDynamicStruct(...)`.
 
 Поля-указатели — `chillffi.Pointer(...)` с адресом `Zygote clone`;
@@ -19,8 +19,8 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import ( # noqa: E402
@@ -31,7 +31,7 @@ from platformData import ( # noqa: E402
   platformExt,
 )
 
-DynamicDir: str = os.path.join(TestDir, "dynamicStruct")
+DynamicDirectory: str = os.path.join(TestDirectory, "dynamicStruct")
 
 # ======================================================================================================================
 
@@ -43,23 +43,23 @@ DynamicDir: str = os.path.join(TestDir, "dynamicStruct")
 # Без `struct.Struct`: раскладку и смещения считает движок ядра.
 def readDynamicStruct() -> None:
   with chillffi.Scope() as scope:
-    clockLib: chillffi.Library = scope.load(TimeLibPath)
-    mem: chillffi.Memory = scope.alloc(16)
+    clockLibrary: chillffi.Library = scope.load(TimeLibPath)
+    memory: chillffi.Memory = scope.alloc(16)
 
     secs: int
     nanos: int
 
     if FileTimeUnixEpoch is None:
       # Unix: `clock_gettime(CLOCK_REALTIME, struct timespec { i64, i64 })`.
-      getattr(clockLib, TimeSymbolName).arg(ClockRealtime).arg(mem).result()
+      getattr(clockLibrary, TimeSymbolName).arg(ClockRealtime).arg(memory).result()
       fields: chillffi.StructValue = scope.readDynamicStruct(
-        mem.address(), [chillffi.I64, chillffi.I64]
+        memory.address(), [chillffi.I64, chillffi.I64]
       )
       secs, nanos = fields.get(0), fields.get(1)
     else:
       # Windows: `GetSystemTimeAsFileTime(FILETIME { u64 ticks })`.
-      getattr(clockLib, TimeSymbolName).arg(mem).result()
-      fields: chillffi.StructValue = scope.readDynamicStruct(mem.address(), [chillffi.U64])
+      getattr(clockLibrary, TimeSymbolName).arg(memory).result()
+      fields: chillffi.StructValue = scope.readDynamicStruct(memory.address(), [chillffi.U64])
       ticks: int = fields.get(0)
       sinceEpoch: int = max(0, ticks - FileTimeUnixEpoch)
       secs = sinceEpoch // 10_000_000
@@ -76,28 +76,28 @@ def readDynamicStruct() -> None:
 # Размер структуры не считается на вызывающем: его отдаёт `Zygote clone`
 # (`ABI`-математика, `4` байта `int` + `4` байта выравнивания + `8` байт указателя = `16` на x86_64).
 #
-# Поле-указатель — `chillffi.Pointer(valuesMem)` с адресом `Zygote clone`.
+# Поле-указатель — `chillffi.Pointer(valuesMemory)` с адресом `Zygote clone`.
 def structAsCallParameter() -> None:
   dataShape: list = [chillffi.I32, chillffi.Pointer]
   values: tuple[int, ...] = (10, 20, 30)
 
   with chillffi.Scope() as scope:
-    scope.addSearchPath(DynamicDir)
-    lib: chillffi.Library = scope.load(platformExt("libparameter"))
+    scope.addSearchPath(DynamicDirectory)
+    library: chillffi.Library = scope.load(platformExt("libparameter"))
 
-    valuesMem: chillffi.Memory = scope.alloc(len(values) * 4)
-    valuesMem.write(b"".join(v.to_bytes(4, sys.byteorder, signed=True) for v in values))
+    valuesMemory: chillffi.Memory = scope.alloc(len(values) * 4)
+    valuesMemory.write(b"".join(value.to_bytes(4, sys.byteorder, signed=True) for value in values))
 
-    dataMem: chillffi.Memory = scope.allocStruct(dataShape)
-    scope.writeDynamicStruct(dataMem.address(), dataShape,
-                             [chillffi.I32(len(values)), chillffi.Pointer(valuesMem)])
-    assert dataMem.length() == 16, f"`allocStruct` returned {dataMem.length()} bytes (expected 16)"
+    dataMemory: chillffi.Memory = scope.allocStruct(dataShape)
+    scope.writeDynamicStruct(dataMemory.address(), dataShape,
+                             [chillffi.I32(len(values)), chillffi.Pointer(valuesMemory)])
+    assert dataMemory.length() == 16, f"`allocStruct` returned {dataMemory.length()} bytes (expected 16)"
 
-    lib.process.arg(dataMem).result()
+    library.process.arg(dataMemory).result()
 
     # `process()` только читал из `data` — владение аллокацией осталось у нас,
     # блоки освобождаются сами при выходе из `with`.
-    sumValue: int = lib.getSum.result("i32")
+    sumValue: int = library.getSum.result("i32")
 
   assert sumValue == 60, f"`sum` != 60 ({sumValue})"
   print("ok: dynamic struct as a call parameter -> sum =", sumValue)
@@ -112,18 +112,18 @@ def structAsCallParameter() -> None:
 # массив значений дочитывается `scope.readMemory()`.
 def structAsCallResult() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(DynamicDir)
-    lib: chillffi.Library = scope.load(platformExt("libresult"))
+    scope.addSearchPath(DynamicDirectory)
+    library: chillffi.Library = scope.load(platformExt("libresult"))
 
-    dataPtr: int = lib.process.result("pointer")
-    assert dataPtr != 0, "`process()` returned `NULL`."
+    dataPointer: int = library.process.result("pointer")
+    assert dataPointer != 0, "`process()` returned `NULL`."
 
     dataShape: list = [chillffi.I32, chillffi.Pointer]
-    fields: chillffi.StructValue = scope.readDynamicStruct(dataPtr, dataShape)
+    fields: chillffi.StructValue = scope.readDynamicStruct(dataPointer, dataShape)
     size: int = fields.get(0)
-    valuesPtr: int = fields.get(1)
+    valuesPointer: int = fields.get(1)
 
-    bytesOut: bytes = scope.readMemory(valuesPtr, size * 4)
+    bytesOut: bytes = scope.readMemory(valuesPointer, size * 4)
     values: tuple[int, ...] = tuple(
       int.from_bytes(bytesOut[i:i + 4], sys.byteorder, signed=True) for i in range(0, len(bytesOut), 4)
     )
@@ -131,7 +131,7 @@ def structAsCallResult() -> None:
     # `process()` аллоцировал и структуру, и массив — освобождаем через
     # собственный destroy-API стороны C (`freeData`), потому что только C
     # знает истинную форму аллокации.
-    lib.freeData.arg(dataPtr).result()
+    library.freeData.arg(dataPointer).result()
 
   assert values == (10, 20, 30), f"unexpected values: {values}."
   print("ok: dynamic struct as a call result ->", values)
@@ -159,21 +159,21 @@ def nestedStructShapeIsSized() -> None:
   ])
 
   with chillffi.Scope() as scope:
-    mem: chillffi.Memory = scope.allocStruct(shape)
-    size: int = mem.length()
-    scope.writeDynamicStruct(mem.address(), shape, [inner, chillffi.I8(-2), chillffi.I64(99)])
-    fields: chillffi.StructValue = scope.readDynamicStruct(mem.address(), shape)
+    memory: chillffi.Memory = scope.allocStruct(shape)
+    size: int = memory.length()
+    scope.writeDynamicStruct(memory.address(), shape, [inner, chillffi.I8(-2), chillffi.I64(99)])
+    fields: chillffi.StructValue = scope.readDynamicStruct(memory.address(), shape)
     nested: chillffi.StructValue = fields.getStruct(0)
-    a: int = nested.get(0)
-    b: int = nested.get(1)
-    c: float = nested.get(2)
+    first: int = nested.get(0)
+    second: int = nested.get(1)
+    third: float = nested.get(2)
     tail: int = fields.get(1)
     last: int = fields.get(2)
 
   assert size > 0, f"`allocStruct` returned size {size}"
-  assert (a, b, tail, last) == (7, 3, -2, 99), f"nested fields = {(a, b, tail, last)}"
-  assert abs(c - 1.5) < 1e-12, f"nested `f64` = {c}"
-  print(f"ok: nested `chillffi.Structure` -> {size} bytes, `getStruct` ->", (a, b, c), tail, last)
+  assert (first, second, tail, last) == (7, 3, -2, 99), f"nested fields = {(first, second, tail, last)}"
+  assert abs(third - 1.5) < 1e-12, f"nested `f64` = {third}"
+  print(f"ok: nested `chillffi.Structure` -> {size} bytes, `getStruct` ->", (first, second, third), tail, last)
 
 # ======================================================================================================================
 

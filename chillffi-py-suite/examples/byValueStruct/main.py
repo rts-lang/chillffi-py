@@ -15,13 +15,13 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import platformExt # noqa: E402
 
-ByValueDir: str = os.path.join(TestDir, "byValueStruct")
+ByValueDirectory: str = os.path.join(TestDirectory, "byValueStruct")
 
 # ======================================================================================================================
 
@@ -31,13 +31,13 @@ ByValueDir: str = os.path.join(TestDir, "byValueStruct")
 #
 def pointSum() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ByValueDir)
-    lib: chillffi.Library = scope.load(platformExt("libbyvalue"))
+    scope.addSearchPath(ByValueDirectory)
+    library: chillffi.Library = scope.load(platformExt("libbyvalue"))
 
     point: chillffi.StructValue = chillffi.StructValue([chillffi.I32(10), chillffi.I32(32)])
     assert len(point) == 2 and not point.isEmpty(), "`StructValue` built incorrectly."
 
-    sumValue: int = lib.pointSum.arg(point).result("i32")
+    sumValue: int = library.pointSum.arg(point).result("i32")
 
   assert sumValue == 42, f"`pointSum` != 42 ({sumValue})"
   print("ok: `pointSum(by-value)` ->", sumValue)
@@ -52,13 +52,13 @@ def pointSum() -> None:
 #
 def pointTranslate() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ByValueDir)
-    lib: chillffi.Library = scope.load(platformExt("libbyvalue"))
+    scope.addSearchPath(ByValueDirectory)
+    library: chillffi.Library = scope.load(platformExt("libbyvalue"))
 
     point: chillffi.StructValue = chillffi.StructValue([chillffi.I32(1), chillffi.I32(2)])
 
     out: chillffi.StructValue = (
-      lib.pointTranslate
+      library.pointTranslate
       .arg(point)
       .arg(chillffi.I32(10))
       .arg(chillffi.I32(20))
@@ -80,8 +80,8 @@ def pointTranslate() -> None:
 #
 def bigStruct() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ByValueDir)
-    lib: chillffi.Library = scope.load(platformExt("libbyvalue"))
+    scope.addSearchPath(ByValueDirectory)
+    library: chillffi.Library = scope.load(platformExt("libbyvalue"))
 
     # `struct Big { f64 a; f64 b; f64 c; i32 tag; }` — padding после `tag`
     # заполняет `structLayout/libffi`, не вызывающий.
@@ -89,15 +89,15 @@ def bigStruct() -> None:
       chillffi.F64(1.5), chillffi.F64(2.5), chillffi.F64(3.0), chillffi.I32(7),
     ])
 
-    sumValue: float = lib.bigSum.arg(big).result("f64")
+    sumValue: float = library.bigSum.arg(big).result("f64")
 
-    big2: chillffi.StructValue = chillffi.StructValue([
+    bigScaleInput: chillffi.StructValue = chillffi.StructValue([
       chillffi.F64(1.0), chillffi.F64(2.0), chillffi.F64(3.0), chillffi.I32(4),
     ])
 
     out: chillffi.StructValue = (
-      lib.bigScale
-      .arg(big2)
+      library.bigScale
+      .arg(bigScaleInput)
       .arg(chillffi.F64(2.0))
       .resultStruct([chillffi.F64, chillffi.F64, chillffi.F64, chillffi.I32])
     )
@@ -121,8 +121,8 @@ def bigStruct() -> None:
 #
 def nestedStruct() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ByValueDir)
-    lib: chillffi.Library = scope.load(platformExt("libbyvalue"))
+    scope.addSearchPath(ByValueDirectory)
+    library: chillffi.Library = scope.load(platformExt("libbyvalue"))
 
     # `Nested { Point { i32, i32 }, f32 }` — вложенный `StructValue` = одно поле.
     nested: chillffi.StructValue = chillffi.StructValue([
@@ -130,17 +130,17 @@ def nestedStruct() -> None:
       chillffi.F32(2.5),
     ])
 
-    scale: float = lib.nestedScale.arg(nested).result("f32")
+    nestedScale: float = library.nestedScale.arg(nested).result("f32")
 
-    nested2: chillffi.StructValue = chillffi.StructValue([
+    nestedDoubleInput: chillffi.StructValue = chillffi.StructValue([
       chillffi.StructValue([chillffi.I32(5), chillffi.I32(6)]),
       chillffi.F32(1.5),
     ])
 
     # Форма возврата соответствует C-определению, включая вложенный `Point`.
     out: chillffi.StructValue = (
-      lib.nestedDouble
-      .arg(nested2)
+      library.nestedDouble
+      .arg(nestedDoubleInput)
       .resultStruct([
         chillffi.Structure([chillffi.I32, chillffi.I32]),
         chillffi.F32,
@@ -149,16 +149,16 @@ def nestedStruct() -> None:
 
     # Поле `0` — сама структура: достаём `.getStruct()`, затем скаляры.
     origin: chillffi.StructValue = out.getStruct(0)
-    ox: int = origin.get(0)
-    oy: int = origin.get(1)
-    sc: float = out.get(1)
+    originX: int = origin.get(0)
+    originY: int = origin.get(1)
+    scale: float = out.get(1)
 
-  assert abs(scale - 17.5) < 1e-5, f"`nestedScale` = {scale}"
-  print("ok: `nestedScale(by-value nested)` ->", scale)
+  assert abs(nestedScale - 17.5) < 1e-5, f"`nestedScale` = {nestedScale}"
+  print("ok: `nestedScale(by-value nested)` ->", nestedScale)
 
-  assert (ox, oy) == (10, 12), f"origin = {(ox, oy)}"
-  assert abs(sc - 3.0) < 1e-5, f"scale = {sc}"
-  print("ok: `nestedDouble(by-value nested return)` -> origin =", (ox, oy), "scale =", sc)
+  assert (originX, originY) == (10, 12), f"origin = {(originX, originY)}"
+  assert abs(scale - 3.0) < 1e-5, f"scale = {scale}"
+  print("ok: `nestedDouble(by-value nested return)` -> origin =", (originX, originY), "scale =", scale)
 
 # ======================================================================================================================
 

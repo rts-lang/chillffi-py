@@ -12,8 +12,8 @@ import ctypes
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import ( # noqa: E402
@@ -53,17 +53,17 @@ class Sample(ctypes.Structure):
 # Ручной разбор: слайсы и `from_ne_bytes`.
 def manualByteParsing() -> None:
   with chillffi.Scope() as scope:
-    clockLib: chillffi.Library = scope.load(TimeLibPath)
-    mem: chillffi.Memory = scope.alloc(ctypes.sizeof(Clock))
+    clockLibrary: chillffi.Library = scope.load(TimeLibPath)
+    memory: chillffi.Memory = scope.alloc(ctypes.sizeof(Clock))
 
     if FileTimeUnixEpoch is None:
       # Unix: `clock_gettime(CLOCK_REALTIME, struct timespec *)`.
-      getattr(clockLib, TimeSymbolName).arg(ClockRealtime).arg(mem).result()
+      getattr(clockLibrary, TimeSymbolName).arg(ClockRealtime).arg(memory).result()
     else:
       # Windows: `GetSystemTimeAsFileTime(FILETIME*)` — один указатель.
-      getattr(clockLib, TimeSymbolName).arg(mem).result()
+      getattr(clockLibrary, TimeSymbolName).arg(memory).result()
 
-    bytesOut: bytes = mem.read()
+    bytesOut: bytes = memory.read()
     clock: Clock = Clock.from_buffer_copy(bytesOut)
     secs, nanos = clock.split()
 
@@ -73,20 +73,20 @@ def manualByteParsing() -> None:
 
 # То же самое через `.readStruct()` — без ручного разбора байт.
 #
-# `mem.readStruct(Clock)`: читаются только байты, которые нужны типу
+# `memory.readStruct(Clock)`: читаются только байты, которые нужны типу
 # (`ctypes.sizeof(Clock)`), размер блока проверяется.
 #
 def readStructRemovesManualParsing() -> None:
   with chillffi.Scope() as scope:
-    clockLib: chillffi.Library = scope.load(TimeLibPath)
-    mem: chillffi.Memory = scope.alloc(ctypes.sizeof(Clock))
+    clockLibrary: chillffi.Library = scope.load(TimeLibPath)
+    memory: chillffi.Memory = scope.alloc(ctypes.sizeof(Clock))
 
     if FileTimeUnixEpoch is None:
-      getattr(clockLib, TimeSymbolName).arg(ClockRealtime).arg(mem).result()
+      getattr(clockLibrary, TimeSymbolName).arg(ClockRealtime).arg(memory).result()
     else:
-      getattr(clockLib, TimeSymbolName).arg(mem).result()
+      getattr(clockLibrary, TimeSymbolName).arg(memory).result()
 
-    clock: Clock = mem.readStruct(Clock)
+    clock: Clock = memory.readStruct(Clock)
     secs, nanos = clock.split()
 
   print(f"typed:   realtime = {secs}.{nanos:09}")
@@ -96,12 +96,12 @@ def readStructRemovesManualParsing() -> None:
 # `.writeStruct()` ⟶ `.readStruct()` roundtrip.
 def writeThenReadStructRoundtrip() -> None:
   with chillffi.Scope() as scope:
-    mem: chillffi.Memory = scope.alloc(ctypes.sizeof(Sample))
+    memory: chillffi.Memory = scope.alloc(ctypes.sizeof(Sample))
 
     original: Sample = Sample(a=1_700_000_000, b=123_456_789)
-    mem.writeStruct(original)
+    memory.writeStruct(original)
 
-    readBack: Sample = mem.readStruct(Sample)
+    readBack: Sample = memory.readStruct(Sample)
 
   assert (original.a, original.b) == (readBack.a, readBack.b), \
     f"roundtrip mismatch: {(original.a, original.b)} != {(readBack.a, readBack.b)}"
@@ -117,11 +117,11 @@ def writeThenReadStructRoundtrip() -> None:
 def readStructBufferTooSmall() -> None:
   refused: str | None = None
   with chillffi.Scope() as scope:
-    mem: chillffi.Memory = scope.alloc(8) # Sample требует `16`.
+    memory: chillffi.Memory = scope.alloc(8) # Sample требует `16`.
     try:
-      mem.readStruct(Sample)
-    except RuntimeError as e:
-      refused = str(e)
+      memory.readStruct(Sample)
+    except RuntimeError as error:
+      refused = str(error)
 
   assert refused and "`.readStruct()`: buffer is" in refused, f"small buffer not rejected: {refused}."
   print("ok: `.readStruct()` into a small buffer ->", refused[:80])

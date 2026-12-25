@@ -20,8 +20,8 @@ import ctypes
 import os
 import sys
 
-TypedDir: str = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(TypedDir, "..", "..", "..", "chillffi-py-suite", "examples", "platform"))
+TypedDirectory: str = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(TypedDirectory, "..", "..", "..", "chillffi-py-suite", "examples", "platform"))
 
 import chillffi # noqa: E402
 from platformData import platformExt # noqa: E402
@@ -34,7 +34,7 @@ from platformData import platformExt # noqa: E402
 #
 def typedWidths() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(TypedDir)
+    scope.addSearchPath(TypedDirectory)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
     # Короткой записи нет: тип результата не угадывается — API требует
@@ -71,7 +71,7 @@ def typedWidths() -> None:
 #
 def typedFloatBool() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(TypedDir)
+    scope.addSearchPath(TypedDirectory)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
     half: float = libtyped.halff.arg(chillffi.F32(3.0)).result(chillffi.F32)
@@ -100,12 +100,12 @@ def typedFloatBool() -> None:
 #
 def typedStrings() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(TypedDir)
+    scope.addSearchPath(TypedDirectory)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
     # `str` / `chillffi.String` ⟶ `FfiArgValue::String` ⟶ (ptr, len).
     #
-    # `libtyped.countBytes.arg(String("hello world"))` вместо ручных arg(mem).arg(len).
+    # `libtyped.countBytes.arg(String("hello world"))` вместо ручных arg(memory).arg(length).
     #
     length: int = libtyped.countBytes.arg(chillffi.String("hello world")).result(chillffi.Usize)
     first: int = libtyped.firstByte.arg(chillffi.String("abc")).result(chillffi.I8)
@@ -128,27 +128,27 @@ def typedStrings() -> None:
 #
 def typedPointers() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(TypedDir)
+    scope.addSearchPath(TypedDirectory)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
-    mem: chillffi.Memory = scope.alloc(8)
+    memory: chillffi.Memory = scope.alloc(8)
 
-    # `Pointer(mem)` и `Pointer(mem.address())` — одно и то же: адрес `Zygote clone`.
-    libtyped.fill.arg(chillffi.Pointer(mem)).arg(chillffi.Usize(8)).arg(chillffi.I8(ord("A"))).result()
-    filled: bytes = mem.read()
-    libtyped.fill.arg(chillffi.Pointer(mem.address())).arg(chillffi.Usize(4)).arg(chillffi.I8(ord("B"))).result()
-    refilled: bytes = mem.read()
+    # `Pointer(memory)` и `Pointer(memory.address())` — одно и то же: адрес `Zygote clone`.
+    libtyped.fill.arg(chillffi.Pointer(memory)).arg(chillffi.Usize(8)).arg(chillffi.I8(ord("A"))).result()
+    filled: bytes = memory.read()
+    libtyped.fill.arg(chillffi.Pointer(memory.address())).arg(chillffi.Usize(4)).arg(chillffi.I8(ord("B"))).result()
+    refilled: bytes = memory.read()
 
     # `NULL`-указатель (`Pointer(0)`) — валиден: C честно видит `NULL`.
     null: int = libtyped.isNull.arg(chillffi.Pointer(0)).result(chillffi.I32)
-    nonNull: int = libtyped.isNull.arg(chillffi.Pointer(mem)).result(chillffi.I32)
+    nonNull: int = libtyped.isNull.arg(chillffi.Pointer(memory)).result(chillffi.I32)
 
-  assert filled == b"AAAAAAAA", f"`fill(Pointer(mem))` != b'AAAAAAAA' ({filled})"
-  assert refilled == b"BBBBAAAA", f"`fill(Pointer(mem.address()))` != b'BBBBAAAA' ({refilled})"
+  assert filled == b"AAAAAAAA", f"`fill(Pointer(memory))` != b'AAAAAAAA' ({filled})"
+  assert refilled == b"BBBBAAAA", f"`fill(Pointer(memory.address()))` != b'BBBBAAAA' ({refilled})"
   assert null == 1 and nonNull == 0, f"`isNull`: `NULL`={null}, nonNULL={nonNull}"
-  print("ok: `fill(Pointer(mem), 8, 'A')` ->", filled)
-  print("ok: `fill(Pointer(mem.address()), 4, 'B')` ->", refilled)
-  print("ok: `isNull(Pointer(0))` ->", null, "; `isNull(Pointer(mem))` ->", nonNull)
+  print("ok: `fill(Pointer(memory), 8, 'A')` ->", filled)
+  print("ok: `fill(Pointer(memory.address()), 4, 'B')` ->", refilled)
+  print("ok: `isNull(Pointer(0))` ->", null, "; `isNull(Pointer(memory))` ->", nonNull)
 
 # ======================================================================================================================
 
@@ -166,7 +166,7 @@ def typedPointers() -> None:
 #
 def ctypesInterop() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(TypedDir)
+    scope.addSearchPath(TypedDirectory)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
     # `ctypes`-инстанс = явный тип: `c_int32(7)` уходит как `i32`, а не `i64`.
@@ -202,7 +202,7 @@ def ctypesInterop() -> None:
 #
 def boundaries() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(TypedDir)
+    scope.addSearchPath(TypedDirectory)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
 
     rangeError: str | None = None
@@ -253,7 +253,7 @@ def moduleSurface() -> None:
 
   unknownToken: str | None = None
   with chillffi.Scope() as scope:
-    scope.addSearchPath(TypedDir)
+    scope.addSearchPath(TypedDirectory)
     libtyped: chillffi.Library = scope.load(platformExt("libtyped"))
     try:
       libtyped.neg32.arg(chillffi.I32(7)).result("i3")

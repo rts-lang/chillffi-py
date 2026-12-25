@@ -14,20 +14,20 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import platformExt # noqa: E402
 
-ErrnoDir: str = os.path.join(TestDir, "errno")
+ErrnoDirectory: str = os.path.join(TestDirectory, "errno")
 
 # ======================================================================================================================
 
 # `.errno()` на одном вызове ⟶ `errno` `CRT` через `scope.lastErrno()`.
 def callErrno() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ErrnoDir)
+    scope.addSearchPath(ErrnoDirectory)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
     result: int = (
@@ -51,7 +51,7 @@ def callErrno() -> None:
 # честные `-1` и `errno=9`.
 def callErrnoDirectCall() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ErrnoDir)
+    scope.addSearchPath(ErrnoDirectory)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
     # Короткая запись отклоняется — подсказка ведёт в цепочку.
@@ -91,7 +91,7 @@ def callErrnoDirectCall() -> None:
 #
 def scopeErrno() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ErrnoDir)
+    scope.addSearchPath(ErrnoDirectory)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
     scope.setReadErrno(True)
@@ -133,7 +133,7 @@ def scopeErrno() -> None:
 def globalErrno() -> None:
   # Дефолт выключен: вызов без переопределений `errno` не захватывает.
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ErrnoDir)
+    scope.addSearchPath(ErrnoDirectory)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
     beforeResult: int = (
@@ -152,7 +152,7 @@ def globalErrno() -> None:
   chillffi.setGlobalReadErrno(True)
 
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ErrnoDir)
+    scope.addSearchPath(ErrnoDirectory)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
     # Голый вызов (без `.errno()` и без скоупа) — наследует глобальный дефолт.
@@ -207,7 +207,7 @@ def globalErrno() -> None:
   chillffi.setGlobalReadErrno(False)
 
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ErrnoDir)
+    scope.addSearchPath(ErrnoDirectory)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
     afterResult: int = (
@@ -232,7 +232,7 @@ def globalErrno() -> None:
 #
 def callOsError() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(ErrnoDir)
+    scope.addSearchPath(ErrnoDirectory)
     liberrno: chillffi.Library = scope.load(platformExt("liberrno"))
 
     result: int = (

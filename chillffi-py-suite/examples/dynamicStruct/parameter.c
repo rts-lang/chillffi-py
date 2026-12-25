@@ -18,8 +18,8 @@ static int lastSum = 0;
 
 ChillffiExport void process(struct Data *data) {
   int sum = 0;
-  for (int i = 0; i < data->size; i++) {
-    sum += data->values[i];
+  for (int index = 0; index < data->size; index++) {
+    sum += data->values[index];
   }
   lastSum = sum;
 }

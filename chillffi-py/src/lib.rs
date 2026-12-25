@@ -37,14 +37,14 @@ use pyo3::types::PyModule;
 fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
 {
   // Замороженные сборки (`PyInstaller`/`cx_Freeze`/`Nuitka`) пока не поддерживаются:
-  // в них `sys.executable` — это `exe` приложения, а не интерпретатор, так что
-  // команда `Main zygote` (`exe -I -c bootstrap`) не имеет смысла: загрузчик `PyInstaller`
+  // в них `sys.executable` — это `executable` приложения, а не интерпретатор, так что
+  // команда `Main zygote` (`executable -I -c bootstrap`) не имеет смысла: загрузчик `PyInstaller`
   // игнорирует флаги и просто перезапускает всё приложение.
   // 
   // Падаем сразу с понятной ошибкой.
   let frozen: bool = py.import("sys").ok()
     .and_then(|sys| sys.getattr("frozen").ok())
-    .and_then(|v| v.is_truthy().ok())
+    .and_then(|value| value.is_truthy().ok())
     .unwrap_or(false);
 
   if frozen
@@ -59,12 +59,12 @@ fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
   // `Main zygote` = этот же интерпретатор в изолированном режиме: он `dlopen`-ит
   // этот же `.so` и входит в цикл `Main zygote`. Один и тот же `.so` у хоста и
   // у `Main zygote` — обязателен для колбэков (`moduleBase()` + `offset`).
-  let soFile: Option<String> = module.getattr("__file__").ok().and_then(|v| v.extract().ok());
-  let exe: Option<String> = py.import("sys").ok()
+  let soFile: Option<String> = module.getattr("__file__").ok().and_then(|value| value.extract().ok());
+  let executable: Option<String> = py.import("sys").ok()
     .and_then(|sys| sys.getattr("executable").ok())
-    .and_then(|v| v.extract().ok());
+    .and_then(|value| value.extract().ok());
 
-  let (Some(soPath), Some(exe)) = (soFile, exe) else
+  let (Some(soPath), Some(executable)) = (soFile, executable) else
   {
     return Err(pyo3::exceptions::PyRuntimeError::new_err(
       "`chillffi`: the `Main zygote` cannot be started: `__file__` or `sys.executable` is not available."
@@ -78,10 +78,10 @@ fn setup(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
     // падает (`DLL load failed while importing _ctypes: The handle is invalid`),
     // а загруженный до `Zygote clone` модуль клонируется уже в памяти.
     let bootstrap: String = format!(
-      "import ctypes; import importlib.util as u; s = u.spec_from_file_location('chillffi', {soPath:?}); m = u.module_from_spec(s); s.loader.exec_module(m)"
+      "import ctypes; import importlib.util as utility; specification = utility.spec_from_file_location('chillffi', {soPath:?}); module = utility.module_from_spec(specification); specification.loader.exec_module(module)"
     );
     let command: (std::ffi::OsString, Vec<std::ffi::OsString>) = (
-      std::ffi::OsString::from(exe),
+      std::ffi::OsString::from(executable),
       vec![
         std::ffi::OsString::from("-I"),
         std::ffi::OsString::from("-c"),

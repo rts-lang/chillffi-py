@@ -9,8 +9,8 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import ( # noqa: E402
@@ -39,12 +39,12 @@ def retainedScopeAcrossMultipleOperations() -> None:
 
     clonePid: int = getattr(libc, GetPidSymbolName).result("i32")
 
-    statMem: chillffi.Memory = scope.alloc(StatSize)
+    statMemory: chillffi.Memory = scope.alloc(StatSize)
     # Явный `chillffi.CString(str)` — один `NUL`-указатель (голый `str` — `String`, `ptr`+`len`).
-    result: int = getattr(libc, StatSymbolName).arg(chillffi.CString(EtcHostnameCString)).arg(statMem).result("i32")
+    result: int = getattr(libc, StatSymbolName).arg(chillffi.CString(EtcHostnameCString)).arg(statMemory).result("i32")
     assert result == 0, f"`stat()` returned {result}"
 
-    bytesOut: bytes = statMem.read()
+    bytesOut: bytes = statMemory.read()
 
     # Тот же `Zygote clone`: `pid` не изменился.
     clonePidAgain: int = getattr(libc, GetPidSymbolName).result("i32")

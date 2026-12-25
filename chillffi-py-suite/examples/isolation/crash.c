@@ -13,8 +13,8 @@
 
 ChillffiExport void triggerSegfault(void)
 {
-  volatile int *p = (int *)0;
-  *p = 1;
+  volatile int *pointer = (int *)0;
+  *pointer = 1;
 }
 
 ChillffiExport void triggerAbort(void)

@@ -32,8 +32,8 @@ import os
 import struct
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import LibcPath # noqa: E402
@@ -46,21 +46,21 @@ Data: bytes = struct.pack("5i", 3, 1, 4, 1, 5)
 def noCaptures() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    buf: chillffi.Memory = scope.alloc(20) # `AllocatedMemory`: данные в `Zygote clone`.
+    buffer: chillffi.Memory = scope.alloc(20) # `AllocatedMemory`: данные в `Zygote clone`.
 
-    buf.write(Data)
+    buffer.write(Data)
 
-    def compar(a: int, b: int) -> int:
+    def comparator(a: int, b: int) -> int:
       import ctypes
-      av: int = ctypes.cast(a, ctypes.POINTER(ctypes.c_int)).contents.value
-      bv: int = ctypes.cast(b, ctypes.POINTER(ctypes.c_int)).contents.value
-      return (av > bv) - (av < bv)
+      aValue: int = ctypes.cast(a, ctypes.POINTER(ctypes.c_int)).contents.value
+      bValue: int = ctypes.cast(b, ctypes.POINTER(ctypes.c_int)).contents.value
+      return (aValue > bValue) - (aValue < bValue)
 
-    cmp: chillffi.Callback = scope.callback("i32(pointer,pointer)", compar)
+    comparatorCallback: chillffi.Callback = scope.callback("i32(pointer,pointer)", comparator)
 
-    libc.qsort.arg(buf).arg(5).arg(4).arg(cmp).result()
+    libc.qsort.arg(buffer).arg(5).arg(4).arg(comparatorCallback).result()
 
-    sortedData: tuple[int, ...] = struct.unpack("5i", buf.read())
+    sortedData: tuple[int, ...] = struct.unpack("5i", buffer.read())
 
   assert sortedData == (1, 1, 3, 4, 5)
   print("ok: no-capture comparator ->", sortedData)
@@ -79,38 +79,38 @@ def multipleCapturedVariables() -> None:
   global Descending
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    buf: chillffi.Memory = scope.alloc(20)
+    buffer: chillffi.Memory = scope.alloc(20)
 
-    buf.write(Data)
+    buffer.write(Data)
 
-    def compar(a: int, b: int) -> int:
+    def comparator(a: int, b: int) -> int:
       import ctypes
-      av: int = ctypes.cast(a, ctypes.POINTER(ctypes.c_int)).contents.value
-      bv: int = ctypes.cast(b, ctypes.POINTER(ctypes.c_int)).contents.value
-      av += Bias
-      bv += Bias
+      aValue: int = ctypes.cast(a, ctypes.POINTER(ctypes.c_int)).contents.value
+      bValue: int = ctypes.cast(b, ctypes.POINTER(ctypes.c_int)).contents.value
+      aValue += Bias
+      bValue += Bias
       if Descending:
-        return (bv > av) - (bv < av)
-      return (av > bv) - (av < bv)
+        return (bValue > aValue) - (bValue < aValue)
+      return (aValue > bValue) - (aValue < bValue)
 
     registeredAt: bool = Descending  # состояние окружения на момент регистрации.
-    cmp: chillffi.Callback = scope.callback("i32(pointer,pointer)", compar)
+    comparatorCallback: chillffi.Callback = scope.callback("i32(pointer,pointer)", comparator)
 
-    libc.qsort.arg(buf).arg(5).arg(4).arg(cmp).result()
-    sortedData: tuple[int, ...] = struct.unpack("5i", buf.read())
+    libc.qsort.arg(buffer).arg(5).arg(4).arg(comparatorCallback).result()
+    sortedData: tuple[int, ...] = struct.unpack("5i", buffer.read())
 
     # Copy-семантика: флип на хосте после регистрации тело не видит —
     # повторный прогон с тем же хэндлом сортирует по старому снимку.
     flip()
-    buf.write(Data)
-    libc.qsort.arg(buf).arg(5).arg(4).arg(cmp).result()
-    frozen: tuple[int, ...] = struct.unpack("5i", buf.read())
+    buffer.write(Data)
+    libc.qsort.arg(buffer).arg(5).arg(4).arg(comparatorCallback).result()
+    frozen: tuple[int, ...] = struct.unpack("5i", buffer.read())
 
     # Перерегистрация снимает окружение заново.
-    buf.write(Data)
-    cmp2: chillffi.Callback = scope.callback("i32(pointer,pointer)", compar)
-    libc.qsort.arg(buf).arg(5).arg(4).arg(cmp2).result()
-    refreshed: tuple[int, ...] = struct.unpack("5i", buf.read())
+    buffer.write(Data)
+    reRegisteredCallback: chillffi.Callback = scope.callback("i32(pointer,pointer)", comparator)
+    libc.qsort.arg(buffer).arg(5).arg(4).arg(reRegisteredCallback).result()
+    refreshed: tuple[int, ...] = struct.unpack("5i", buffer.read())
 
   assert sortedData == (5, 4, 3, 1, 1), sortedData
   assert frozen == (5, 4, 3, 1, 1), frozen
@@ -126,29 +126,29 @@ def multipleCapturedVariables() -> None:
 def errors() -> None:
   with chillffi.Scope() as scope:
     libc: chillffi.Library = scope.load(LibcPath)
-    buf: chillffi.Memory = scope.alloc(20)
+    buffer: chillffi.Memory = scope.alloc(20)
 
     def boom(a: int, b: int) -> int:
       raise ValueError("boom from the `Zygote clone`")
 
     bad: chillffi.Callback = scope.callback("i32(pointer,pointer)", boom)
-    buf.write(Data)
+    buffer.write(Data)
     try:
-      libc.qsort.arg(buf).arg(5).arg(4).arg(bad).result()
+      libc.qsort.arg(buffer).arg(5).arg(4).arg(bad).result()
       raise SystemExit("callback exception did not propagate - bad.")
-    except RuntimeError as e:
-      print("ok: exception containment ->", str(e)[:60], "...")
+    except RuntimeError as error:
+      print("ok: exception containment ->", str(error)[:60], "...")
 
-    def compar(a: int, b: int) -> int:
+    def comparator(a: int, b: int) -> int:
       import ctypes
-      av: int = ctypes.cast(a, ctypes.POINTER(ctypes.c_int)).contents.value
-      bv: int = ctypes.cast(b, ctypes.POINTER(ctypes.c_int)).contents.value
-      return (av > bv) - (av < bv)
+      aValue: int = ctypes.cast(a, ctypes.POINTER(ctypes.c_int)).contents.value
+      bValue: int = ctypes.cast(b, ctypes.POINTER(ctypes.c_int)).contents.value
+      return (aValue > bValue) - (aValue < bValue)
 
-    good: chillffi.Callback = scope.callback("i32(pointer,pointer)", compar)
-    buf.write(Data)
-    libc.qsort.arg(buf).arg(5).arg(4).arg(good).result()
-    after: tuple[int, ...] = struct.unpack("5i", buf.read())
+    good: chillffi.Callback = scope.callback("i32(pointer,pointer)", comparator)
+    buffer.write(Data)
+    libc.qsort.arg(buffer).arg(5).arg(4).arg(good).result()
+    after: tuple[int, ...] = struct.unpack("5i", buffer.read())
 
   assert after == (1, 1, 3, 4, 5)
   print("ok: `Zygote clone` alive after callback panic ->", after)

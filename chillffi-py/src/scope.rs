@@ -328,8 +328,8 @@ impl Scope
   fn __exit__(
     &self,
     _excType: &Bound<'_, PyAny>,
-    _exc: &Bound<'_, PyAny>,
-    _tb: &Bound<'_, PyAny>
+    _excValue: &Bound<'_, PyAny>,
+    _traceback: &Bound<'_, PyAny>
   ) -> PyResult<()>
   {
     self.slot.exitBlock(true).map_err(toPyErr)
@@ -396,11 +396,11 @@ impl Scope
       slot.withScope(move |ffiScope: &FFIScope|
       {
         let scope: ChillScope<'_> = ffiScope.scope();
-        let mem: AllocatedMemory = scope.alloc(length)?;
-        let pair: (usize, usize) = (mem.address(), mem.length());
+        let memory: AllocatedMemory = scope.alloc(length)?;
+        let pair: (usize, usize) = (memory.address(), memory.length());
         // `AllocatedMemory::drop` отправил бы `Free` немедленно — RAII переносим
         // на `PyMemory::drop` (`free` по сборке объекта / закрытию `скоупа`).
-        std::mem::forget(mem);
+        std::mem::forget(memory);
         Ok(pair)
       })
     }).map_err(toPyErr)?.map_err(toPyErr)?;
@@ -422,10 +422,10 @@ impl Scope
       slot.withScope(move |ffiScope: &FFIScope|
       {
         let scope: ChillScope<'_> = ffiScope.scope();
-        let mem: AllocatedMemory = scope.allocAligned(length, alignment)?;
-        let pair: (usize, usize) = (mem.address(), mem.length());
+        let memory: AllocatedMemory = scope.allocAligned(length, alignment)?;
+        let pair: (usize, usize) = (memory.address(), memory.length());
         // RAII переносим на `PyMemory::drop`, как в `.alloc()`.
-        std::mem::forget(mem);
+        std::mem::forget(memory);
         Ok(pair)
       })
     }).map_err(toPyErr)?.map_err(toPyErr)?;
@@ -440,7 +440,7 @@ impl Scope
   /// как для `.readDynamicStruct()`/`.writeDynamicStruct()`.
   ///
   /// ```python
-  /// mem = scope.allocStruct([chillffi.I32, chillffi.Pointer])
+  /// memory = scope.allocStruct([chillffi.I32, chillffi.Pointer])
   /// ```
   fn allocStruct(&self, py: Python<'_>, fields: &Bound<'_, PyAny>) -> PyResult<PyMemory>
   {
@@ -452,10 +452,10 @@ impl Scope
       slot.withScope(move |ffiScope: &FFIScope|
       {
         let scope: ChillScope<'_> = ffiScope.scope();
-        let mem: AllocatedMemory = scope.allocStruct(&shape)?;
-        let pair: (usize, usize) = (mem.address(), mem.length());
+        let memory: AllocatedMemory = scope.allocStruct(&shape)?;
+        let pair: (usize, usize) = (memory.address(), memory.length());
         // RAII переносим на `PyMemory::drop` — как в `.alloc()` выше.
-        std::mem::forget(mem);
+        std::mem::forget(memory);
         Ok(pair)
       })
     }).map_err(toPyErr)?.map_err(toPyErr)?;
@@ -469,7 +469,7 @@ impl Scope
   /// `out.getStruct(0)`, размер — `len(out)`.
   ///
   /// ```python
-  /// fields = scope.readDynamicStruct(mem.address(), [chillffi.I64, chillffi.I64])
+  /// fields = scope.readDynamicStruct(memory.address(), [chillffi.I64, chillffi.I64])
   /// secs, nanos = fields.get(0), fields.get(1)
   /// ```
   fn readDynamicStruct(
@@ -534,8 +534,8 @@ impl Scope
   /// про адреса, вернувшиеся из C (поле-указатель структуры, `calloc`, ...).
   ///
   /// ```python
-  /// valuesPtr = fields.get(1)  # int *values из struct Data
-  /// bytesOut = scope.readMemory(valuesPtr, size * 4)
+  /// valuesPointer = fields.get(1)  # int *values из struct Data
+  /// bytesOut = scope.readMemory(valuesPointer, size * 4)
   /// ```
   fn readMemory(
     &self,
@@ -603,13 +603,13 @@ impl Scope
     &self,
     py: Python<'_>,
     signature: String,
-    callbackFn: Bound<'_, PyAny>
+    callbackFunction: Bound<'_, PyAny>
   ) -> PyResult<PyCallback>
   {
     self.checkOpen()?;
     let (argTypes, returnType): (Vec<(PayloadTag, FfiType)>, (PayloadTag, FfiType)) =
       parseCallbackSignature(&signature)?;
-    let sendable: Sendable = buildCallbackSendable(py, &callbackFn, argTypes, returnType)?;
+    let sendable: Sendable = buildCallbackSendable(py, &callbackFunction, argTypes, returnType)?;
     let slot: Arc<ScopeSlot> = self.slot.clone();
     let handle: FfiCallback = py.detach(move ||
     {
@@ -669,8 +669,8 @@ impl Scope
       slot.withScope(move |ffiScope: &FFIScope|
       {
         let scope: ChillScope<'_> = ffiScope.scope();
-        let lib: Library<'_> = scope.load(&libraryPath)?;
-        Ok(lib.path().to_string())
+        let library: Library<'_> = scope.load(&libraryPath)?;
+        Ok(library.path().to_string())
       })
     }).map_err(toPyErr)?.map_err(toPyErr)?;
     Ok(PyLib { slot: self.slot.clone(), path: resolved, unloaded: Arc::new(AtomicBool::new(false)) })
@@ -700,9 +700,9 @@ impl Scope
 /// Голый `int`: валидность адреса — на вызывающем (изоляция переживёт промах).
 fn addressValue(object: &Bound<'_, PyAny>) -> PyResult<usize>
 {
-  if let Ok(v) = object.extract::<usize>() { return Ok(v); }
-  if let Ok(m) = object.cast::<PyMemory>() { return Ok(m.borrow().address); }
-  if let Ok(p) = object.cast::<TypedPointer>() { return Ok(p.borrow().address); }
+  if let Ok(address) = object.extract::<usize>() { return Ok(address); }
+  if let Ok(memory) = object.cast::<PyMemory>() { return Ok(memory.borrow().address); }
+  if let Ok(pointer) = object.cast::<TypedPointer>() { return Ok(pointer.borrow().address); }
   Err(PyRuntimeError::new_err(format!(
     "address: expected `int` (an address in the `Zygote clone` space), `Memory` or `chillffi.Pointer`, got `{}`.",
     object.get_type().name()?

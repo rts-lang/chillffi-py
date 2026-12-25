@@ -9,13 +9,13 @@
 import os
 import sys
 
-TestDir: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(TestDir, "platform"))
+TestDirectory: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(TestDirectory, "platform"))
 
 import chillffi # noqa: E402
 from platformData import platformExt # noqa: E402
 
-PathsDir: str = os.path.join(TestDir, "paths")
+PathsDirectory: str = os.path.join(TestDirectory, "paths")
 
 # ======================================================================================================================
 
@@ -24,7 +24,7 @@ PathsDir: str = os.path.join(TestDir, "paths")
 # Абсолютный путь из `__file__`, чтобы тест не зависел от текущего каталога.
 #
 def rawPath() -> None:
-  rawLibrary: str = os.path.join(PathsDir, platformExt("libprint"))
+  rawLibrary: str = os.path.join(PathsDirectory, platformExt("libprint"))
 
   with chillffi.Scope() as scope:
     libprint: chillffi.Library = scope.load(rawLibrary)
@@ -38,7 +38,7 @@ def rawPath() -> None:
 # Путь поиска скоупа — виден только внутри этого блока.
 def scopePath() -> None:
   with chillffi.Scope() as scope:
-    scope.addSearchPath(PathsDir)
+    scope.addSearchPath(PathsDirectory)
     libprint: chillffi.Library = scope.load(platformExt("libprint"))
     result: int = libprint.print.arg(b"scope path\n").arg(10).result("usize")
 
@@ -56,7 +56,7 @@ def scopePath() -> None:
 # локальный путь скоупа ⟶ глобальный ⟶ путь как дан.
 #
 def globalPath() -> None:
-  chillffi.addGlobalSearchPath(PathsDir)
+  chillffi.addGlobalSearchPath(PathsDirectory)
 
   # `scope` без локального `.addSearchPath()` — имя резолвится глобальным списком.
   with chillffi.Scope() as scope:

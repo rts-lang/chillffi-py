@@ -169,7 +169,7 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   else if object.is_instance_of::<pyo3::types::PyInt>() {
     return match object.extract::<i64>()
     {
-      Ok(v) => Ok(FfiArgValue::I64(v)),
+      Ok(value) => Ok(FfiArgValue::I64(value)),
       Err(_) => Ok(FfiArgValue::U64(object.extract::<u64>()?))
     };
   }
@@ -180,8 +180,8 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   // -----------------------------------------------------------------------------------------------
   
   // `bytes` ⟶ `RawString`: один указатель на байты, без `NUL` (бинарные буферы).
-  else if let Ok(b) = object.extract::<Vec<u8>>() {
-    return Ok(FfiArgValue::RawString(b));
+  else if let Ok(bytes) = object.extract::<Vec<u8>>() {
+    return Ok(FfiArgValue::RawString(bytes));
   }
 
   // -----------------------------------------------------------------------------------------------
@@ -193,8 +193,8 @@ pub fn pyToFfiArg(object: Bound<'_, PyAny>) -> PyResult<FfiArgValue>
   //
   // `NUL`-терминированные параметры — явно `chillffi.CString(...)` (ветка выше).
   //
-  else if let Ok(s) = object.extract::<String>() {
-    return Ok(FfiArgValue::String(s));
+  else if let Ok(string) = object.extract::<String>() {
+    return Ok(FfiArgValue::String(string));
   }
 
   // -----------------------------------------------------------------------------------------------
@@ -216,28 +216,28 @@ macro_rules! pushTyped
   {
     match $arg
     {
-      FfiArgValue::U64(v)       => $builder.arg::<u64>(*v),
-      FfiArgValue::U32(v)       => $builder.arg::<u32>(*v),
-      FfiArgValue::U16(v)       => $builder.arg::<u16>(*v),
-      FfiArgValue::U8(v)        => $builder.arg::<u8>(*v),
-      FfiArgValue::Usize(v)     => $builder.arg::<usize>(*v),
-      FfiArgValue::I64(v)       => $builder.arg::<i64>(*v),
-      FfiArgValue::I32(v)       => $builder.arg::<i32>(*v),
-      FfiArgValue::I16(v)       => $builder.arg::<i16>(*v),
-      FfiArgValue::I8(v)        => $builder.arg::<i8>(*v),
-      FfiArgValue::Isize(v)     => $builder.arg::<isize>(*v),
-      FfiArgValue::F64(v)       => $builder.arg::<f64>(*v),
-      FfiArgValue::F32(v)       => $builder.arg::<f32>(*v),
-      FfiArgValue::Bool(v)      => $builder.arg::<bool>(*v),
-      FfiArgValue::CString(v)   => $builder.arg::<std::ffi::CString>(v.clone()),
-      FfiArgValue::RawString(v) => $builder.arg::<Vec<u8>>(v.clone()),
-      FfiArgValue::String(v)    => $builder.arg::<String>(v.clone()),
-      FfiArgValue::Callback(v)  => $builder.arg::<FfiCallback>(*v),
-      FfiArgValue::Pointer(v)   => $builder.arg::<FfiPointer>(FfiPointer(*v)),
+      FfiArgValue::U64(value)       => $builder.arg::<u64>(*value),
+      FfiArgValue::U32(value)       => $builder.arg::<u32>(*value),
+      FfiArgValue::U16(value)       => $builder.arg::<u16>(*value),
+      FfiArgValue::U8(value)        => $builder.arg::<u8>(*value),
+      FfiArgValue::Usize(value)     => $builder.arg::<usize>(*value),
+      FfiArgValue::I64(value)       => $builder.arg::<i64>(*value),
+      FfiArgValue::I32(value)       => $builder.arg::<i32>(*value),
+      FfiArgValue::I16(value)       => $builder.arg::<i16>(*value),
+      FfiArgValue::I8(value)        => $builder.arg::<i8>(*value),
+      FfiArgValue::Isize(value)     => $builder.arg::<isize>(*value),
+      FfiArgValue::F64(value)       => $builder.arg::<f64>(*value),
+      FfiArgValue::F32(value)       => $builder.arg::<f32>(*value),
+      FfiArgValue::Bool(value)      => $builder.arg::<bool>(*value),
+      FfiArgValue::CString(value)   => $builder.arg::<std::ffi::CString>(value.clone()),
+      FfiArgValue::RawString(value) => $builder.arg::<Vec<u8>>(value.clone()),
+      FfiArgValue::String(value)    => $builder.arg::<String>(value.clone()),
+      FfiArgValue::Callback(value)  => $builder.arg::<FfiCallback>(*value),
+      FfiArgValue::Pointer(value)   => $builder.arg::<FfiPointer>(FfiPointer(*value)),
       // Структура по значению: поля ⟶ `Arg` ядра, собираем `StructValue` —
       // раскладку транзитного буфера считает `Zygote clone` (`structLayout`).
-      FfiArgValue::Struct(v)    => $builder.arg::<FfiStructValue>(
-        FfiStructValue::new(v.iter().map(valueToArg)))
+      FfiArgValue::Struct(value)    => $builder.arg::<FfiStructValue>(
+        FfiStructValue::new(value.iter().map(valueToArg)))
     }
   };
 }
@@ -273,39 +273,39 @@ pub fn valueToArg(value: &FfiArgValue) -> Arg
   match value
   {
     //
-    FfiArgValue::U8(v)    => Arg::from(*v),
-    FfiArgValue::U16(v)   => Arg::from(*v),
-    FfiArgValue::U32(v)   => Arg::from(*v),
-    FfiArgValue::U64(v)   => Arg::from(*v),
-    FfiArgValue::Usize(v) => Arg::from(*v),
+    FfiArgValue::U8(value)    => Arg::from(*value),
+    FfiArgValue::U16(value)   => Arg::from(*value),
+    FfiArgValue::U32(value)   => Arg::from(*value),
+    FfiArgValue::U64(value)   => Arg::from(*value),
+    FfiArgValue::Usize(value) => Arg::from(*value),
     
     //
-    FfiArgValue::I8(v)    => Arg::from(*v),
-    FfiArgValue::I16(v)   => Arg::from(*v),
-    FfiArgValue::I32(v)   => Arg::from(*v),
-    FfiArgValue::I64(v)   => Arg::from(*v),
-    FfiArgValue::Isize(v) => Arg::from(*v),
+    FfiArgValue::I8(value)    => Arg::from(*value),
+    FfiArgValue::I16(value)   => Arg::from(*value),
+    FfiArgValue::I32(value)   => Arg::from(*value),
+    FfiArgValue::I64(value)   => Arg::from(*value),
+    FfiArgValue::Isize(value) => Arg::from(*value),
     
     //
-    FfiArgValue::F64(v) => Arg::from(*v),
-    FfiArgValue::F32(v) => Arg::from(*v),
+    FfiArgValue::F64(value) => Arg::from(*value),
+    FfiArgValue::F32(value) => Arg::from(*value),
     
     //
-    FfiArgValue::Bool(v) => Arg::from(*v),
+    FfiArgValue::Bool(value) => Arg::from(*value),
     
     //
-    FfiArgValue::CString(v)   => Arg::from(v.clone()),
-    FfiArgValue::RawString(v) => Arg::from(v.clone()),
-    FfiArgValue::String(v)    => Arg::from(v.clone()),
+    FfiArgValue::CString(value)   => Arg::from(value.clone()),
+    FfiArgValue::RawString(value) => Arg::from(value.clone()),
+    FfiArgValue::String(value)    => Arg::from(value.clone()),
 
     //
-    FfiArgValue::Pointer(v) => Arg::from(FfiPointer(*v)),
+    FfiArgValue::Pointer(value) => Arg::from(FfiPointer(*value)),
     
     //
-    FfiArgValue::Callback(v) => Arg::from(*v),
+    FfiArgValue::Callback(value) => Arg::from(*value),
 
     //
-    FfiArgValue::Struct(v) => Arg::from(FfiStructValue::new(v.iter().map(valueToArg)))
+    FfiArgValue::Struct(value) => Arg::from(FfiStructValue::new(value.iter().map(valueToArg)))
   }
 }
 

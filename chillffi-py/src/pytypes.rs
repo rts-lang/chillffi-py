@@ -4,7 +4,7 @@
 // =================================================================================================
 use crate::args::FfiArgValue;
 use crate::memory::PyMemory;
-use chillffi::ffi::types::{Type as FfiType, Type};
+use chillffi::ffi::types::Type as FfiType;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyType};
@@ -15,14 +15,14 @@ use pyo3::types::{PyAny, PyType};
 /// Python `int` с проверкой диапазона (выход за границу — ошибка).
 macro_rules! typedInt
 {
-  ($class:ident, $pyName:literal, $rust:ty, $min:expr, $max:expr) =>
+  ($class:ident, $pyName:literal, $rustType:ty, $min:expr, $max:expr) =>
   {
-    #[doc = concat!("Явно типизированный FFI-аргумент `", $pyName, "` (`", stringify!($rust), "`).\n\n",
+    #[doc = concat!("Явно типизированный FFI-аргумент `", $pyName, "` (`", stringify!($rustType), "`).\n\n",
                     "Значение — Python int; выход за диапазон — ошибка, не обрезка.")]
     #[pyclass(name = $pyName)]
     pub struct $class
     {
-      value: $rust
+      value: $rustType
     }
 
     #[pymethods]
@@ -39,7 +39,7 @@ macro_rules! typedInt
             $pyName, value, $min, $max
           )));
         }
-        Ok(Self { value: value as $rust })
+        Ok(Self { value: value as $rustType })
       }
 
       /// Значение как Python `int`.
@@ -78,16 +78,16 @@ typedInt!(TypedUsize, "Usize", usize,  0,                  usize::MAX as i128);
 /// `F32`/`F64`: Python `float` — это `f64`; `F32` хранит и передаёт `f32`.
 macro_rules! typedFloat
 {
-  ($class:ident, $pyName:literal, $rust:ty) =>
+  ($class:ident, $pyName:literal, $rustType:ty) =>
   {
     #[doc = concat!("Явно типизированный FFI-аргумент `", $pyName,
-                    "` — тип `", stringify!($rust), "`.\n\n",
+                    "` — тип `", stringify!($rustType), "`.\n\n",
                     "Принимает int и float; значение, не влезающее в ", $pyName,
                     ", становится inf (как у ctypes).")]
     #[pyclass(name = $pyName)]
     pub struct $class
     {
-      value: $rust
+      value: $rustType
     }
 
     #[pymethods]
@@ -97,7 +97,7 @@ macro_rules! typedFloat
       #[new]
       const fn new(value: f64) -> Self
       {
-        Self { value: value as $rust }
+        Self { value: value as $rustType }
       }
 
       /// Значение как Python `float` (`f64`).
@@ -173,19 +173,19 @@ impl TypedBool
 ///
 /// ```python
 ///  ## Память `Zygote clone`.
-/// mem = scope.alloc(16)
-/// libc.memset.arg(Pointer(mem)).arg(65).arg(Usize(16)).result()
+/// memory = scope.alloc(16)
+/// libc.memset.arg(Pointer(memory)).arg(65).arg(Usize(16)).result()
 /// 
 /// ## Адрес, вернувшийся из C.
-/// addr = libc.calloc.arg(4).arg(8).result(Pointer)
+/// address = libc.calloc.arg(4).arg(8).result(Pointer)
 /// 
 /// ## Освободить там же.
-/// libc.free.arg(Pointer(addr)).result()
+/// libc.free.arg(Pointer(address)).result()
 /// ```
 #[pyclass(name = "Pointer")]
 pub struct TypedPointer
 {
-  /// Адрес в пространстве `Zygote clone`; `pub(crate)` — читается в `scope.pointer(addr)`.
+  /// Адрес в пространстве `Zygote clone`; `pub(crate)` — читается в `scope.pointer(address)`.
   pub(crate) address: usize
 }
 
@@ -323,7 +323,7 @@ impl TypedRawString
 /// 
 /// Один питоновский аргумент разворачивается в два C-аргумента силами
 /// `chillffi` (`Value::String`). Голый `str` в `.arg()` маппится сюда же
-/// `lib.call("strnlen").arg("hello world")` вместо ручного `arg(mem).arg(len)`.
+/// `lib.call("strnlen").arg("hello world")` вместо ручного `arg(memory).arg(length)`.
 /// 
 /// Явный тип — когда вид типа нужен в вызове.
 ///
@@ -365,23 +365,23 @@ impl TypedString
 /// по значению: `chillffi.I32(-7)` уходит как `.arg::<i32>()`, а не как `i64`.
 pub fn typedArg(object: &Bound<'_, PyAny>) -> PyResult<Option<FfiArgValue>>
 {
-  if let Ok(v) = object.cast::<TypedI8>()             { Ok(Some(FfiArgValue::I8(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedI16>()       { Ok(Some(FfiArgValue::I16(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedI32>()       { Ok(Some(FfiArgValue::I32(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedI64>()       { Ok(Some(FfiArgValue::I64(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedIsize>()     { Ok(Some(FfiArgValue::Isize(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedU8>()        { Ok(Some(FfiArgValue::U8(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedU16>()       { Ok(Some(FfiArgValue::U16(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedU32>()       { Ok(Some(FfiArgValue::U32(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedU64>()       { Ok(Some(FfiArgValue::U64(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedUsize>()     { Ok(Some(FfiArgValue::Usize(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedF32>()       { Ok(Some(FfiArgValue::F32(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedF64>()       { Ok(Some(FfiArgValue::F64(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedBool>()      { Ok(Some(FfiArgValue::Bool(v.borrow().value))) }
-  else if let Ok(v) = object.cast::<TypedPointer>()   { Ok(Some(FfiArgValue::Pointer(v.borrow().address))) }
-  else if let Ok(v) = object.cast::<TypedCString>()   { Ok(Some(FfiArgValue::CString(v.borrow().text.clone()))) }
-  else if let Ok(v) = object.cast::<TypedRawString>() { Ok(Some(FfiArgValue::RawString(v.borrow().bytes.clone()))) }
-  else if let Ok(v) = object.cast::<TypedString>()    { Ok(Some(FfiArgValue::String(v.borrow().text.clone()))) }
+  if let Ok(typed) = object.cast::<TypedI8>()             { Ok(Some(FfiArgValue::I8(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedI16>()       { Ok(Some(FfiArgValue::I16(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedI32>()       { Ok(Some(FfiArgValue::I32(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedI64>()       { Ok(Some(FfiArgValue::I64(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedIsize>()     { Ok(Some(FfiArgValue::Isize(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedU8>()        { Ok(Some(FfiArgValue::U8(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedU16>()       { Ok(Some(FfiArgValue::U16(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedU32>()       { Ok(Some(FfiArgValue::U32(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedU64>()       { Ok(Some(FfiArgValue::U64(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedUsize>()     { Ok(Some(FfiArgValue::Usize(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedF32>()       { Ok(Some(FfiArgValue::F32(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedF64>()       { Ok(Some(FfiArgValue::F64(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedBool>()      { Ok(Some(FfiArgValue::Bool(typed.borrow().value))) }
+  else if let Ok(typed) = object.cast::<TypedPointer>()   { Ok(Some(FfiArgValue::Pointer(typed.borrow().address))) }
+  else if let Ok(typed) = object.cast::<TypedCString>()   { Ok(Some(FfiArgValue::CString(typed.borrow().text.clone()))) }
+  else if let Ok(typed) = object.cast::<TypedRawString>() { Ok(Some(FfiArgValue::RawString(typed.borrow().bytes.clone()))) }
+  else if let Ok(typed) = object.cast::<TypedString>()    { Ok(Some(FfiArgValue::String(typed.borrow().text.clone()))) }
   else                                                { Ok(None) }
 }
 
@@ -397,7 +397,7 @@ pub fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiTyp
     return None;
   }
 
-  let t: Type =
+  let ffiType: FfiType =
        if object.is(py.get_type::<TypedI8>())      { FfiType::I8 }
   else if object.is(py.get_type::<TypedI16>())     { FfiType::I16 }
   else if object.is(py.get_type::<TypedI32>())     { FfiType::I32 }
@@ -414,7 +414,7 @@ pub fn scalarShapeOf(py: Python<'_>, object: &Bound<'_, PyAny>) -> Option<FfiTyp
   else if object.is(py.get_type::<TypedPointer>()) { FfiType::Pointer }
   else { return None };
 
-  Some(t)
+  Some(ffiType)
 }
 
 // =================================================================================================
@@ -539,7 +539,7 @@ pub fn ctypesArg(object: &Bound<'_, PyAny>) -> PyResult< Option<FfiArgValue> >
         Err(PyRuntimeError::new_err(
           "`ctypes` `c_void_p` with a non-zero address: a host address is invalid in the `Zygote clone` \
            (process isolation) — use `scope.alloc()` (`Memory`) or an address received from C \
-           within the same `with` block: `chillffi.Pointer(addr)`."
+           within the same `with` block: `chillffi.Pointer(address)`."
         ))
       }
     }
@@ -574,7 +574,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult< Option<FfiArgValue> >
   {
     return Err(PyRuntimeError::new_err(
       "`ctypes.byref(...)` gives a host address — invalid in the `Zygote clone` (process isolation). \
-       `Zygote clone` memory: `scope.alloc(n)` -> `.arg(mem)` / `.arg(chillffi.Pointer(mem))`."
+       `Zygote clone` memory: `scope.alloc(length)` -> `.arg(memory)` / `.arg(chillffi.Pointer(memory))`."
     ));
   }
 
@@ -588,13 +588,13 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult< Option<FfiArgValue> >
   
   let isArray: bool = ctypes
     .getattr("Array")
-    .and_then(|t| object.is_instance(&t))
+    .and_then(|ctypesType| object.is_instance(&ctypesType))
     .unwrap_or(false);
   if isArray
   {
     return Err(PyRuntimeError::new_err(
       "`ctypes.Array`: the data lives in host memory — invalid in the `Zygote clone`. \
-       Copy it into `Zygote clone` memory: `mem = scope.alloc(n); mem.write(bytes)`."
+       Copy it into `Zygote clone` memory: `memory = scope.alloc(length); memory.write(bytes)`."
     ));
   }
 
@@ -603,7 +603,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult< Option<FfiArgValue> >
   
   let isStructure: bool = ctypes
     .getattr("Structure")
-    .and_then(|t| object.is_instance(&t))
+    .and_then(|ctypesType| object.is_instance(&ctypesType))
     .unwrap_or(false);
   if isStructure
   {
@@ -620,7 +620,7 @@ fn nonCdataArg(object: &Bound<'_, PyAny>) -> PyResult< Option<FfiArgValue> >
   
   let isPointer: bool = ctypes
     .getattr("_Pointer")
-    .and_then(|t| object.is_instance(&t))
+    .and_then(|ctypesType| object.is_instance(&ctypesType))
     .unwrap_or(false);
   if isPointer
   {

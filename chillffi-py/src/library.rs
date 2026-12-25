@@ -77,8 +77,8 @@ impl PyLib
       slot.withScope(move |ffiScope: &FFIScope|
       {
         let scope: ChillScope<'_> = ffiScope.scope();
-        let lib: Library<'_> = scope.load(&path)?;
-        lib.unload()
+        let library: Library<'_> = scope.load(&path)?;
+        library.unload()
       })
     }).map_err(toPyErr)?.map_err(toPyErr)
   }
@@ -168,8 +168,8 @@ pub fn unloadedError(path: &str) -> PyErr
 ///
 /// Вызов по адресу из `Zygote clone`:
 /// ```python
-/// scope.pointer(addr).arg(x).result("i32")
-/// scope.pointer(addr).arg(x).result()
+/// scope.pointer(address).arg(value).result("i32")
+/// scope.pointer(address).arg(value).result()
 /// ```
 #[pyclass(name = "CallBuilder")]
 pub struct PyCall
@@ -218,7 +218,7 @@ impl PyCall
     {
       Target::Named { name, .. } => Ok(name.clone()),
       Target::Pointer { .. } => Err(PyRuntimeError::new_err(
-        "this `CallBuilder` was started by `scope.pointer(addr)`: it calls an address, not a named symbol."
+        "this `CallBuilder` was started by `scope.pointer(address)`: it calls an address, not a named symbol."
       ))
     }
   }
@@ -481,13 +481,13 @@ impl PyCall
       return Err(self.unloadedErr());
     }
     
-    if let Some(fixed) = self.fixedArgs
+    if let Some(fixedArgs) = self.fixedArgs
     {
-      if self.args.len() <= fixed
+      if self.args.len() <= fixedArgs
       {
         return Err(FFIError::Other(format!(
           "variadic call needs at least {} fixed argument(s) plus one variadic, got {}.",
-          fixed,
+          fixedArgs,
           self.args.len()
         )));
       }

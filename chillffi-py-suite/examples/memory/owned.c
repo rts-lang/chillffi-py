@@ -28,15 +28,15 @@ ChillffiExport int processOwned(void)
 
 // Takes a Rust/`IPC` string, makes an internal copy, measures it, frees the
 // copy before return. Again nothing for the caller to release.
-ChillffiExport int measureOwnedCopy(const char *s)
+ChillffiExport int measureOwnedCopy(const char *string)
 {
-  if (!s) return -1;
+  if (!string) return -1;
 
-  char *copy = (char *)malloc(strlen(s) + 1);
+  char *copy = (char *)malloc(strlen(string) + 1);
   if (!copy) return -1;
 
-  memcpy(copy, s, strlen(s) + 1);
-  int n = (int)strlen(copy);
+  memcpy(copy, string, strlen(string) + 1);
+  int length = (int)strlen(copy);
   free(copy);
-  return n;
+  return length;
 }

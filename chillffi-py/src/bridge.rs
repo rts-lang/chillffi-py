@@ -37,12 +37,12 @@ pub fn retValToPython(py: Python<'_>, outcome: Result<RetVal, FFIError>) -> PyRe
 {
   match outcome
   {
-    Ok(RetVal::Float(v)) => Ok(v.into_pyobject(py)?.into_any().unbind()),
-    Ok(RetVal::Int(v)) => Ok(v.into_pyobject(py)?.into_any().unbind()),
-    Ok(RetVal::UInt(v)) => Ok(v.into_pyobject(py)?.into_any().unbind()),
+    Ok(RetVal::Float(value)) => Ok(value.into_pyobject(py)?.into_any().unbind()),
+    Ok(RetVal::Int(value)) => Ok(value.into_pyobject(py)?.into_any().unbind()),
+    Ok(RetVal::UInt(value)) => Ok(value.into_pyobject(py)?.into_any().unbind()),
     // `bool` в `pyo3` `0.30` конвертируется в `Borrowed<PyBool>`
     // (синглтон `Py_True`/`Py_False`) — нужен `to_owned()` перед `unbind()`.
-    Ok(RetVal::Bool(v)) => Ok(pyo3::types::PyBool::new(py, v).to_owned().into_any().unbind()),
+    Ok(RetVal::Bool(value)) => Ok(pyo3::types::PyBool::new(py, value).to_owned().into_any().unbind()),
     Ok(RetVal::None) => Ok(py.None()),
     Err(error) => Err(toPyErr(error))
   }
@@ -76,10 +76,10 @@ pub fn callPointerWithScope(
 
     macro_rules! typedCall
     {
-      ($t:ty) =>
+      ($resultType:ty) =>
       {
-        if errno { scope.callPointerErrno::<$t>(address, ffiArgs.clone()) }
-        else     { scope.callPointer::<$t>(address, ffiArgs.clone()) }
+        if errno { scope.callPointerErrno::<$resultType>(address, ffiArgs.clone()) }
+        else     { scope.callPointer::<$resultType>(address, ffiArgs.clone()) }
       };
     }
 
@@ -87,21 +87,21 @@ pub fn callPointerWithScope(
     {
       "void" => typedCall!(()).map(|_| RetVal::None),
       "f64" | "double" => typedCall!(f64).map(RetVal::Float),
-      "f32" | "float" => typedCall!(f32).map(|v| RetVal::Float(f64::from(v))),
+      "f32" | "float" => typedCall!(f32).map(|value| RetVal::Float(f64::from(value))),
       // todo `long` — это `i64` только на Unix; в `MSVC` `long` 32 бита. Так задумано?
       "i64" | "long" => typedCall!(i64).map(RetVal::Int),
-      "i32" | "int" => typedCall!(i32).map(|v| RetVal::Int(i64::from(v))),
-      "i16" => typedCall!(i16).map(|v| RetVal::Int(i64::from(v))),
-      "i8" => typedCall!(i8).map(|v| RetVal::Int(i64::from(v))),
-      "isize" => typedCall!(isize).map(|v| RetVal::Int(v as i64)),
+      "i32" | "int" => typedCall!(i32).map(|value| RetVal::Int(i64::from(value))),
+      "i16" => typedCall!(i16).map(|value| RetVal::Int(i64::from(value))),
+      "i8" => typedCall!(i8).map(|value| RetVal::Int(i64::from(value))),
+      "isize" => typedCall!(isize).map(|value| RetVal::Int(value as i64)),
       "u64" => typedCall!(u64).map(RetVal::UInt),
-      "u32" => typedCall!(u32).map(|v| RetVal::UInt(u64::from(v))),
-      "u16" => typedCall!(u16).map(|v| RetVal::UInt(u64::from(v))),
-      "u8" => typedCall!(u8).map(|v| RetVal::UInt(u64::from(v))),
-      "usize" => typedCall!(usize).map(|v| RetVal::UInt(v as u64)),
+      "u32" => typedCall!(u32).map(|value| RetVal::UInt(u64::from(value))),
+      "u16" => typedCall!(u16).map(|value| RetVal::UInt(u64::from(value))),
+      "u8" => typedCall!(u8).map(|value| RetVal::UInt(u64::from(value))),
+      "usize" => typedCall!(usize).map(|value| RetVal::UInt(value as u64)),
       // Адрес, который вернул C (`signal()`/`calloc`/...) — читается как
       // `Pointer`, наружу Python `int`.
-      "pointer" | "ptr" => typedCall!(FfiPointer).map(|v| RetVal::UInt(v.0 as u64)),
+      "pointer" | "ptr" => typedCall!(FfiPointer).map(|value| RetVal::UInt(value.0 as u64)),
       "bool" => typedCall!(bool).map(RetVal::Bool),
       other => Err(FFIError::Other(format!(
         "unknown ret type `{other}`: expected `f64|f32|i64|i32|i16|i8|isize|u64|u32|u16|u8|usize|pointer|bool|void`."
@@ -203,8 +203,8 @@ where
     let scope: ChillScope<'_> = ffiScope.scope();
     // Библиотека грузится на каждый вызов: `dlopen` `Zygote clone` кэширует по пути,
     // на стороне хоста — только реестр.
-    let lib: Library<'_> = scope.load(&libraryPath)?;
-    let mut builder: CallBuilder<'_, '_> = lib.call(&methodName);
+    let library: Library<'_> = scope.load(&libraryPath)?;
+    let mut builder: CallBuilder<'_, '_> = library.call(&methodName);
 
     for arg in &args[..split] {
       builder = pushArg(builder, arg);
@@ -248,8 +248,8 @@ impl<'a, 'g> Expect<'a, 'g>
   {
     match self
     {
-      Expect::Normal(b) => b.result::<T>(),
-      Expect::Variadic(b) => b.result::<T>()
+      Expect::Normal(builder) => builder.result::<T>(),
+      Expect::Variadic(builder) => builder.result::<T>()
     }
   }
 
@@ -258,8 +258,8 @@ impl<'a, 'g> Expect<'a, 'g>
   {
     match self
     {
-      Expect::Normal(b) => b.void(),
-      Expect::Variadic(b) => b.void()
+      Expect::Normal(builder) => builder.void(),
+      Expect::Variadic(builder) => builder.void()
     }
   }
 
@@ -269,8 +269,8 @@ impl<'a, 'g> Expect<'a, 'g>
   {
     match self
     {
-      Expect::Normal(b) => b.resultStruct(fields),
-      Expect::Variadic(b) => b.resultStruct(fields)
+      Expect::Normal(builder) => builder.resultStruct(fields),
+      Expect::Variadic(builder) => builder.resultStruct(fields)
     }
   }
 }
@@ -289,25 +289,25 @@ fn dispatch(builder: Expect<'_, '_>, expect: &str) -> Result<RetVal, FFIError>
   match expect
   {
     "f64" | "double" => builder.result::<f64>().map(RetVal::Float),
-    "f32" | "float" => builder.result::<f32>().map(|v| RetVal::Float(f64::from(v))),
+    "f32" | "float" => builder.result::<f32>().map(|value| RetVal::Float(f64::from(value))),
     
     //
     "i64" | "long" => builder.result::<i64>().map(RetVal::Int),
-    "i32" | "int" => builder.result::<i32>().map(|v| RetVal::Int(i64::from(v))),
-    "i16" => builder.result::<i16>().map(|v| RetVal::Int(i64::from(v))),
-    "i8" => builder.result::<i8>().map(|v| RetVal::Int(i64::from(v))),
-    "isize" => builder.result::<isize>().map(|v| RetVal::Int(v as i64)),
+    "i32" | "int" => builder.result::<i32>().map(|value| RetVal::Int(i64::from(value))),
+    "i16" => builder.result::<i16>().map(|value| RetVal::Int(i64::from(value))),
+    "i8" => builder.result::<i8>().map(|value| RetVal::Int(i64::from(value))),
+    "isize" => builder.result::<isize>().map(|value| RetVal::Int(value as i64)),
     
     //
     "u64" => builder.result::<u64>().map(RetVal::UInt),
-    "u32" => builder.result::<u32>().map(|v| RetVal::UInt(u64::from(v))),
-    "u16" => builder.result::<u16>().map(|v| RetVal::UInt(u64::from(v))),
-    "u8" => builder.result::<u8>().map(|v| RetVal::UInt(u64::from(v))),
-    "usize" => builder.result::<usize>().map(|v| RetVal::UInt(v as u64)),
+    "u32" => builder.result::<u32>().map(|value| RetVal::UInt(u64::from(value))),
+    "u16" => builder.result::<u16>().map(|value| RetVal::UInt(u64::from(value))),
+    "u8" => builder.result::<u8>().map(|value| RetVal::UInt(u64::from(value))),
+    "usize" => builder.result::<usize>().map(|value| RetVal::UInt(value as u64)),
     
     // Адрес, который вернул C (`malloc`/`calloc`/...) —
     // читается как `Pointer`, наружу Python `int`.
-    "pointer" | "ptr" => builder.result::<FfiPointer>().map(|v| RetVal::UInt(v.0 as u64)),
+    "pointer" | "ptr" => builder.result::<FfiPointer>().map(|value| RetVal::UInt(value.0 as u64)),
     
     //
     "bool" => builder.result::<bool>().map(RetVal::Bool),
